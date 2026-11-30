@@ -327,6 +327,8 @@ export interface FreightForward {
   importBoeChecklistCheckedAt?: Partial<
     Record<keyof ImportBoeChecklist, Timestamp | Date | unknown>
   >;
+  /** Username who ticked each checklist item. */
+  importBoeChecklistCheckedBy?: Partial<Record<keyof ImportBoeChecklist, string>>;
   importBoeInOocCompleted?: boolean;
   importBoeInOocCompleteAudit?: ImportAuditStamp;
   importBoeFilingStatus?: ImportBoeFilingStatus;

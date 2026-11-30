@@ -11,7 +11,7 @@ import {
 import {
   BOE_CHECKLIST_ITEMS,
   getBoeFilingStatus,
-  isBoeChecklistComplete,
+  isBoeChecklistAllItemsDone,
   isBoeIgmInwardDone,
   isImportBoeInCompleted,
 } from "@/lib/import/boeInWorkflow";
@@ -193,15 +193,20 @@ function ztypeDetails(item: FreightForward): ImportProgressDetail[] {
   const rows: ImportProgressDetail[] = [
     detail(
       "Checklist",
-      isBoeChecklistComplete(item) ? "Complete" : "Pending",
+      isBoeChecklistAllItemsDone(item) ? "Complete" : "Pending",
       item.importBoeChecklistAudit
     ),
   ];
   BOE_CHECKLIST_ITEMS.forEach((entry) => {
     const checked = item.importBoeChecklist?.[entry.key] === true;
     const stamp = item.importBoeChecklistCheckedAt?.[entry.key];
+    const by = item.importBoeChecklistCheckedBy?.[entry.key];
     rows.push(
-      detail(entry.label, checked ? "Yes" : "No", stamp ? { updatedAt: stamp } : undefined)
+      detail(
+        entry.label,
+        checked ? "Yes" : "No",
+        stamp || by ? { updatedAt: stamp, updatedBy: by } : undefined
+      )
     );
   });
   rows.push(

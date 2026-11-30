@@ -45,6 +45,7 @@ import {
   getBoeFilingStatus,
   getImportBoeInRecords,
   ImportBoeInCard,
+  isBoeChecklistAllItemsDone,
   isBoeChecklistComplete,
   isBoeIgmInwardDone,
   isImportBoeInCompleted,
@@ -267,13 +268,13 @@ export default function ImportBoeInPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
                   Loading BOE In jobs...
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
                   No import jobs found.
                 </td>
               </tr>
@@ -403,7 +404,7 @@ function BoeRow({
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={26} className="p-0">
+          <td colSpan={27} className="p-0">
             <div
               className="sticky left-0 min-w-0 p-3"
               style={panelWidth ? { width: panelWidth } : undefined}
@@ -461,7 +462,8 @@ function BoeExpansion({
   const locked = completed && !(isAdmin && adminEdit);
   const readOnly = locked || !canAct;
   const checklistAttached = hasNamedAttachment(item.importBoeChecklistAttachment);
-  const readyToFile = checklistDone && igmInwardDone && checklistAttached;
+  const allItemsDone = isBoeChecklistAllItemsDone(item);
+  const readyToFile = allItemsDone && igmInwardDone && checklistAttached;
   const [inwardNo, setInwardNo] = useState(item.inwardBoeNo ?? "");
   const [inwardDate, setInwardDate] = useState(item.inwardBoeDate ?? "");
   const [clearance, setClearance] = useState<ImportBoeClearanceStatus>(
@@ -577,7 +579,7 @@ function BoeExpansion({
         <section className="rounded-xl border border-zinc-200 p-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
-              {checklistDone ? <Check size={14} strokeWidth={3} /> : "1"}
+              {allItemsDone ? <Check size={14} strokeWidth={3} /> : "1"}
             </span>
             <h3 className="text-sm font-semibold text-zinc-900">Checklist</h3>
           </div>
@@ -613,6 +615,9 @@ function BoeExpansion({
                       {formatImportAuditDate(
                         item.importBoeChecklistCheckedAt[entry.key]
                       )}
+                      {item.importBoeChecklistCheckedBy?.[entry.key]
+                        ? ` · ${item.importBoeChecklistCheckedBy[entry.key]}`
+                        : ""}
                     </span>
                   ) : null}
                 </span>
@@ -708,7 +713,7 @@ function BoeExpansion({
           {!checklistDone && !igmInwardDone ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              Complete checklist first
+              Tick Checklist first
             </p>
           ) : (
           <div
@@ -732,6 +737,9 @@ function BoeExpansion({
                     {formatImportAuditDate(
                       item.importBoeChecklistCheckedAt.igmInward
                     )}
+                    {item.importBoeChecklistCheckedBy?.igmInward
+                      ? ` · ${item.importBoeChecklistCheckedBy.igmInward}`
+                      : ""}
                   </span>
                 ) : null}
               </span>
@@ -770,8 +778,8 @@ function BoeExpansion({
           {!readyToFile ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              {!checklistDone
-                ? "Complete checklist first"
+              {!allItemsDone
+                ? "Tick all checklist items first"
                 : !igmInwardDone
                   ? "Mark IGM inward first"
                   : "Upload checklist attachment first"}

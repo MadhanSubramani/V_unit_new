@@ -245,13 +245,13 @@ export default function ImportTransportPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
                   Loading Transport jobs...
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
                   No import jobs found.
                 </td>
               </tr>
@@ -392,7 +392,7 @@ function TransportRow({
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={26} className="p-0">
+          <td colSpan={27} className="p-0">
             <div
               className="sticky left-0 min-w-0 p-3"
               style={panelWidth ? { width: panelWidth } : undefined}
@@ -541,7 +541,7 @@ function TruckDetailCard({
               {truck.containerNumber ? ` — ${truck.containerNumber}` : ""}
             </p>
             <div className="mt-3 flex gap-4 text-xs">
-              <span className="font-medium text-zinc-700">Stash</span>
+              <span className="font-medium text-zinc-700">Status</span>
               <label className="inline-flex items-center gap-1.5">
                 <input
                   type="radio"
@@ -570,11 +570,11 @@ function TruckDetailCard({
             </div>
             {stashYes && (
               <div className="mt-3 space-y-2 text-xs">
-                <p className="font-medium text-zinc-700">Stash attachment</p>
+                <p className="font-medium text-zinc-700">Status attachment</p>
                 {stashDocs.map((doc, docIndex) => (
                   <ImportDocumentLink
                     key={`${doc.url}-${docIndex}`}
-                    label={`Stash file ${stashDocs.length > 1 ? docIndex + 1 : ""}`.trim()}
+                    label={`Status file ${stashDocs.length > 1 ? docIndex + 1 : ""}`.trim()}
                     doc={doc}
                     removeDisabled={busy || !editable}
                     onRemove={() => {

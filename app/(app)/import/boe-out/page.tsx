@@ -263,13 +263,13 @@ export default function ImportBoeOutPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
                   Loading T type BE jobs...
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
                   No import jobs found.
                 </td>
               </tr>
@@ -396,7 +396,7 @@ function BoeOutRow({
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={26} className="p-0">
+          <td colSpan={27} className="p-0">
             <div
               className="sticky left-0 min-w-0 p-3"
               style={panelWidth ? { width: panelWidth } : undefined}
@@ -639,6 +639,17 @@ function BoeOutExpansion({
           )}
           <ImportAuditLine audit={item.importBoeOutInwardOccAudit} />
           <div className="mt-3" onClick={(event) => event.stopPropagation()}>
+            <ImportNamedFileField
+              item={item}
+              field="importOccAttachment"
+              label="Z BE OOC"
+              folder="import/z-be-ooc"
+              username={username}
+              disabled={busy || !canAct}
+              onUpdated={onUpdated}
+            />
+          </div>
+          <div className="mt-3" onClick={(event) => event.stopPropagation()}>
             <div className="space-y-1 rounded-lg border border-zinc-200 p-3">
               <div className="flex items-end gap-2">
                 <label className="block min-w-0 flex-1 text-xs">
@@ -753,7 +764,7 @@ function BoeOutExpansion({
                         <ImportNamedFileField
                           item={item}
                           field="importTTypeBoeAttachment"
-                          label="T type BE attachment"
+                          label="T BE OOC"
                           folder="import/t-type"
                           username={username}
                           disabled={busy || !canAct}
@@ -875,7 +886,7 @@ function BoeOutExpansion({
               )}
               {!hasNamedAttachment(item.importTTypeBoeAttachment) && (
                 <p className="text-[10px] text-amber-700">
-                  T type BE attachment is required to complete OOC.
+                  T BE OOC attachment is required to complete OOC.
                 </p>
               )}
             </div>
@@ -907,7 +918,7 @@ function BoeOutExpansion({
           {!dutyUnlocked ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              Complete T type first (OOC on all T types)
+              Save a T type status first
             </p>
           ) : (
             <div

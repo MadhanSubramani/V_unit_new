@@ -22,8 +22,8 @@ export function ImportJobShipmentBlock({
   mode,
   loadType,
   mbl,
-  mblFile,
-  mblDoc,
+  mblFiles,
+  mblDocs = [],
   hblDrafts,
   containers,
   containerSizes,
@@ -36,6 +36,7 @@ export function ImportJobShipmentBlock({
   onLoadTypeChange,
   onMblChange,
   onMblFileChange,
+  onRemoveMblFile,
   onClearMblDoc,
   onHblChange,
   onAddHbl,
@@ -49,8 +50,10 @@ export function ImportJobShipmentBlock({
   mode: ImportShipmentMode;
   loadType: ImportLoadType;
   mbl: string;
-  mblFile: File | null;
-  mblDoc?: FreightForwardDocument;
+  /** New MBL files picked in this form (uploaded on save). */
+  mblFiles: File[];
+  /** Already-saved MBL files. */
+  mblDocs?: FreightForwardDocument[];
   hblDrafts: HblDraft[];
   containers: FreightContainer[];
   containerSizes: ConfigItem[];
@@ -62,8 +65,10 @@ export function ImportJobShipmentBlock({
   onModeChange: (mode: ImportShipmentMode) => void;
   onLoadTypeChange: (loadType: ImportLoadType) => void;
   onMblChange: (value: string) => void;
+  /** Called once per picked file (multi-select appends). */
   onMblFileChange: (file: File | null) => void;
-  onClearMblDoc?: () => void;
+  onRemoveMblFile?: (index: number) => void;
+  onClearMblDoc?: (url: string) => void;
   onHblChange: (index: number, next: HblDraft) => void;
   onAddHbl: () => void;
   onRemoveHbl: (index: number) => void;
@@ -110,23 +115,44 @@ export function ImportJobShipmentBlock({
           className={fieldClass("mbl")}
         />
         {!readOnly && (
-          <FileInputWithClip onChange={onMblFileChange} />
+          <FileInputWithClip multiple onChange={onMblFileChange} />
         )}
-        {mblDoc && (
-          <div className="flex items-center justify-between text-[11px] text-zinc-600">
-            <a href={mblDoc.url} target="_blank" rel="noreferrer" className="underline">
-              {mblDoc.name || "Current file"}
+        {mblDocs.map((doc, index) => (
+          <div
+            key={`${doc.url}-${index}`}
+            className="flex items-center justify-between text-[11px] text-zinc-600"
+          >
+            <a href={doc.url} target="_blank" rel="noreferrer" className="underline">
+              {doc.name || `MBL file ${index + 1}`}
             </a>
             {onClearMblDoc && !readOnly && (
-              <button type="button" onClick={onClearMblDoc} className="text-zinc-400">
+              <button
+                type="button"
+                onClick={() => onClearMblDoc(doc.url)}
+                className="text-zinc-400"
+              >
                 <X size={12} />
               </button>
             )}
           </div>
-        )}
-        {mblFile && (
-          <p className="text-[11px] text-zinc-500">{mblFile.name}</p>
-        )}
+        ))}
+        {mblFiles.map((file, index) => (
+          <div
+            key={`${file.name}-${index}`}
+            className="flex items-center justify-between text-[11px] text-zinc-500"
+          >
+            <span>{file.name}</span>
+            {onRemoveMblFile && !readOnly && (
+              <button
+                type="button"
+                onClick={() => onRemoveMblFile(index)}
+                className="text-zinc-400"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        ))}
         {(errors.mbl || (requireMblFile && errors.mblFile)) && (
           <span className="text-[11px] text-red-500">
             {errors.mbl || errors.mblFile}

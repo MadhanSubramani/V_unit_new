@@ -94,6 +94,7 @@ import {
 import { getHblEntries, serializeHblEntries } from "@/lib/import/hbl";
 import { findDuplicateBlConflict } from "@/lib/import/uniqueBls";
 import {
+  isBoeChecklistAllItemsDone,
   isBoeChecklistComplete,
   isBoeIgmInwardDone,
   isImportBoeInCompleted,
@@ -1107,9 +1108,13 @@ export async function updateImportBoeChecklist(
     importBoeChecklist: next,
   });
   if (next.igmInward && !before.importBoeChecklist?.igmInward && !complete) {
-    throw new Error("Complete the checklist before marking IGM inward.");
+    throw new Error("Tick Checklist before marking IGM inward.");
   }
-  const audit = complete ? stamp(updatedBy) : before.importBoeChecklistAudit;
+  const allItemsDone = isBoeChecklistAllItemsDone({
+    ...before,
+    importBoeChecklist: next,
+  });
+  const audit = allItemsDone ? stamp(updatedBy) : before.importBoeChecklistAudit;
   const igmInwardChanged = next.igmInward !== !!before.importBoeChecklist?.igmInward;
   const igmInwardAudit = igmInwardChanged
     ? next.igmInward
@@ -1119,18 +1124,24 @@ export async function updateImportBoeChecklist(
   const checkedAt = {
     ...(before.importBoeChecklistCheckedAt ?? {}),
   };
+  const checkedBy: Partial<Record<keyof ImportBoeChecklist, string>> = {
+    ...(before.importBoeChecklistCheckedBy ?? {}),
+  };
   (Object.keys(next) as (keyof ImportBoeChecklist)[]).forEach((key) => {
     if (next[key] && !before.importBoeChecklist?.[key]) {
       checkedAt[key] = Timestamp.now();
+      checkedBy[key] = updatedBy;
     }
     if (!next[key]) {
       delete checkedAt[key];
+      delete checkedBy[key];
     }
   });
 
   await updateDoc(docRef, {
     importBoeChecklist: next,
     importBoeChecklistCheckedAt: checkedAt,
+    importBoeChecklistCheckedBy: checkedBy,
     ...(audit ? { importBoeChecklistAudit: audit } : {}),
     ...(igmInwardChanged
       ? { importBoeIgmInwardAudit: igmInwardAudit ?? deleteField() }
@@ -1144,6 +1155,7 @@ export async function updateImportBoeChecklist(
     ...before,
     importBoeChecklist: next,
     importBoeChecklistCheckedAt: checkedAt,
+    importBoeChecklistCheckedBy: checkedBy,
     importBoeChecklistAudit: audit,
     importBoeIgmInwardAudit: igmInwardAudit,
     updatedBy,
@@ -1156,8 +1168,8 @@ export async function updateImportBoeFiling(
   updatedBy: string
 ) {
   const { docRef, before } = await loadActiveImportJob(id);
-  if (!isBoeChecklistComplete(before)) {
-    throw new Error("Complete the checklist before updating BOE status.");
+  if (!isBoeChecklistAllItemsDone(before)) {
+    throw new Error("Tick all checklist items before updating BOE status.");
   }
   if (!hasNamedAttachment(before.importBoeChecklistAttachment)) {
     throw new Error("Upload the checklist attachment before updating BOE status.");
@@ -1201,8 +1213,8 @@ export async function saveImportBoeInInward(
   options?: { allowCompletedEdit?: boolean }
 ) {
   const { docRef, before } = await loadActiveImportJob(id);
-  if (!isBoeChecklistComplete(before)) {
-    throw new Error("Complete the checklist before saving inward BOE.");
+  if (!isBoeChecklistAllItemsDone(before)) {
+    throw new Error("Tick all checklist items before saving inward BOE.");
   }
   if (!hasNamedAttachment(before.importBoeChecklistAttachment)) {
     throw new Error("Upload the checklist attachment before saving inward BOE.");
@@ -1354,6 +1366,7 @@ export async function revertImportBoeInAdmin(
     patch.importBoeChecklistAudit = deleteField();
     patch.importBoeIgmInwardAudit = deleteField();
     patch.importBoeChecklistCheckedAt = deleteField();
+    patch.importBoeChecklistCheckedBy = deleteField();
     patch.importBoeChecklistAttachment = deleteField();
     patch.importZtypeOtherAttachments = deleteField();
     patch.importBoeFilingStatus = "unfiled";
@@ -1701,7 +1714,7 @@ export async function saveImportTTypeBoe(
   }
   // Save (non-OOC) works without the attachment; completing OOC requires it.
   if (allCompleted && !hasNamedAttachment(before.importTTypeBoeAttachment)) {
-    throw new Error("Upload the T type BE attachment before completing OOC.");
+    throw new Error("Upload the T BE OOC attachment before completing OOC.");
   }
   if (allCompleted) {
     payload.importTTypeOocCompleted = true;
@@ -1911,7 +1924,7 @@ export async function updateImportBoeOutDuty(
     throw new Error("T type BE job is already dispatched.");
   }
   if (!canUnlockImportDutySection(before)) {
-    throw new Error("Complete all T type BEs before updating duty.");
+    throw new Error("Save a T type status before updating duty.");
   }
   if (!["pending", "paid", "final"].includes(status)) {
     throw new Error("Invalid duty status.");

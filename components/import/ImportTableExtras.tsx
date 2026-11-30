@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, GripVertical } from "lucide-react";
 import { FreightForward } from "@/types/freightForward";
 import { Cfs } from "@/types/cfs";
 import { Sez } from "@/types/sez";
@@ -16,7 +16,6 @@ import { ImportTableCell } from "@/components/import/ImportJobTableCells";
 import ImportDocumentLink from "@/components/import/ImportDocumentLink";
 import { normalizeAttachments } from "@/lib/import/attachments";
 import { ImportLocationCell } from "@/components/import/ImportLocationCell";
-import ImportSortableHeader from "@/components/import/ImportSortableHeader";
 import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { formatEzDate, formatHblDisplay } from "@/lib/import/hbl";
 import {
@@ -35,6 +34,8 @@ import {
   type ImportDateField,
 } from "@/lib/import/dateFields";
 import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
+import { formatImportAuditDate } from "@/lib/import/auditDisplay";
+import { useImportColumnOrder } from "@/components/import/useImportColumnOrder";
 
 export function ImportDoTableCells({ item }: { item: FreightForward }) {
   return (
@@ -78,63 +79,23 @@ export const IMPORT_DO_TABLE_HEADERS = [
   "Place of delivery",
 ] as const;
 
-export const IMPORT_CORE_COLUMN_COUNT = 23;
+export const IMPORT_CORE_COLUMN_COUNT = 24;
 export const IMPORT_TABLE_HEAD_CLASS =
   "sticky top-0 z-[1] bg-zinc-50 text-[10px] uppercase tracking-wide text-zinc-500 shadow-[0_1px_0_0_#e4e4e7]";
 
-export function ImportCoreTableHeaders({
-  sortKey,
-  sortDir,
-  onSort,
-}: {
-  sortKey: ImportSortKey;
-  sortDir: ImportSortDir;
-  onSort: (key: ImportSortKey) => void;
-}) {
-  return (
-    <>
-      <ImportSortableHeader
-        label="Job No"
-        sortKey="jobNumber"
-        activeSortKey={sortKey}
-        sortDir={sortDir}
-        onSort={onSort}
-      />
-      <th className="px-3 py-3 font-semibold">EZ No</th>
-      <th className="px-3 py-3 font-semibold">EZ Date</th>
-      <th className="px-3 py-3 font-semibold">BL Type</th>
-      <th className="px-3 py-3 font-semibold">Trade Terms</th>
-      <th className="px-3 py-3 font-semibold">Location</th>
-      <th className="px-3 py-3 font-semibold">Vessel</th>
-      <ImportSortableHeader
-        label="ETA"
-        sortKey="eta"
-        activeSortKey={sortKey}
-        sortDir={sortDir}
-        onSort={onSort}
-      />
-      <th className="px-3 py-3 font-semibold">Consignee</th>
-      <th className="px-3 py-3 font-semibold">Client</th>
-      <th className="px-3 py-3 font-semibold">MBL</th>
-      <th className="px-3 py-3 font-semibold">HBL</th>
-      <th className="px-3 py-3 font-semibold">Containers</th>
-      <th className="px-3 py-3 font-semibold">DO Status</th>
-      <th className="px-3 py-3 font-semibold">Port</th>
-      <th className="px-3 py-3 font-semibold">Empty</th>
-      <th className="px-3 py-3 font-semibold">Place of delivery</th>
-      <th className="px-3 py-3 font-semibold">Z type BE No</th>
-      <th className="px-3 py-3 font-semibold">Z type BE Date</th>
-      <th className="px-3 py-3 font-semibold">EZ Ref</th>
-      <th className="px-3 py-3 font-semibold">T type BE No</th>
-      <th className="px-3 py-3 font-semibold">T type BE Date</th>
-      <th className="px-3 py-3 font-semibold">Desc of goods</th>
-    </>
-  );
-}
+type CoreColumn = {
+  key: string;
+  label: string;
+  sortKey?: ImportSortKey;
+  cell: (item: FreightForward) => ReactNode;
+};
 
-export function ImportCoreTableCells({ item }: { item: FreightForward }) {
-  return (
-    <>
+const CORE_COLUMNS: CoreColumn[] = [
+  {
+    key: "jobNumber",
+    label: "Job No",
+    sortKey: "jobNumber",
+    cell: (item) => (
       <td className="px-3 py-3">
         <span className="block truncate font-medium text-zinc-900" style={{ maxWidth: 105 }}>
           {getImportJobNo(item) || "—"}
@@ -145,21 +106,62 @@ export function ImportCoreTableCells({ item }: { item: FreightForward }) {
           </span>
         ) : null}
       </td>
-      <ImportTableCell value={item.ezRefNumber} width={105} />
-      <ImportTableCell value={formatEzDate(item)} width={90} />
-      <ImportTableCell value={item.blType} width={90} />
-      <ImportTableCell value={item.tradeTerms} width={110} />
-      <ImportLocationCell item={item} />
-      <ImportTableCell value={item.vesselName} />
-      <ImportTableCell value={item.eta} width={100} />
-      <ImportTableCell value={item.consignmentName} />
-      <ImportTableCell value={item.clientName} />
-      <ImportTableCell value={item.mbl} width={130} />
-      <ImportTableCell value={formatHblDisplay(item)} width={130} />
-      <ImportTableCell value={formatContainersDisplay(item)} width={170} />
-      <ImportDoTableCells item={item} />
-      <ImportTableCell value={item.inwardBoeNo} width={110} />
-      <ImportTableCell value={item.inwardBoeDate} width={100} />
+    ),
+  },
+  { key: "ezNo", label: "EZ No", cell: (item) => <ImportTableCell value={item.ezRefNumber} width={105} /> },
+  { key: "ezDate", label: "EZ Date", cell: (item) => <ImportTableCell value={formatEzDate(item)} width={90} /> },
+  { key: "blType", label: "BL Type", cell: (item) => <ImportTableCell value={item.blType} width={90} /> },
+  { key: "tradeTerms", label: "Trade Terms", cell: (item) => <ImportTableCell value={item.tradeTerms} width={110} /> },
+  { key: "location", label: "Location", cell: (item) => <ImportLocationCell item={item} /> },
+  { key: "vessel", label: "Vessel", cell: (item) => <ImportTableCell value={item.vesselName} /> },
+  { key: "eta", label: "ETA", sortKey: "eta", cell: (item) => <ImportTableCell value={item.eta} width={100} /> },
+  { key: "consignee", label: "Consignee", cell: (item) => <ImportTableCell value={item.consignmentName} /> },
+  { key: "client", label: "Client", cell: (item) => <ImportTableCell value={item.clientName} /> },
+  { key: "mbl", label: "MBL", cell: (item) => <ImportTableCell value={item.mbl} width={130} /> },
+  { key: "hbl", label: "HBL", cell: (item) => <ImportTableCell value={formatHblDisplay(item)} width={130} /> },
+  { key: "containers", label: "Containers", cell: (item) => <ImportTableCell value={formatContainersDisplay(item)} width={170} /> },
+  {
+    key: "doStatus",
+    label: "DO Status",
+    cell: (item) => (
+      <td className="px-3 py-3">
+        <span className="block text-[11px] font-medium text-zinc-800">
+          {getImportDoStatusLabel(item)}
+        </span>
+      </td>
+    ),
+  },
+  {
+    key: "port",
+    label: "Port",
+    cell: (item) => (
+      <td className="px-3 py-3">
+        <span className="block text-[11px]">{getImportDoPortDisplay(item)}</span>
+        {normalizeAttachments(item.importDoPortAttachment).map((doc, index) => (
+          <ImportDocumentLink key={`port-${doc.url}-${index}`} label="Port file" doc={doc} variant="icon" />
+        ))}
+      </td>
+    ),
+  },
+  {
+    key: "empty",
+    label: "Empty",
+    cell: (item) => (
+      <td className="px-3 py-3">
+        <span className="block text-[11px]">{getImportDoEmptyDisplay(item)}</span>
+        {normalizeAttachments(item.importDoEmptyAttachment).map((doc, index) => (
+          <ImportDocumentLink key={`empty-${doc.url}-${index}`} label="Empty file" doc={doc} variant="icon" />
+        ))}
+      </td>
+    ),
+  },
+  { key: "placeOfDelivery", label: "Place of delivery", cell: (item) => <ImportTableCell value={getImportDoPlaceOfDelivery(item)} width={140} /> },
+  { key: "zBeNo", label: "Z type BE No", cell: (item) => <ImportTableCell value={item.inwardBoeNo} width={110} /> },
+  { key: "zBeDate", label: "Z type BE Date", cell: (item) => <ImportTableCell value={item.inwardBoeDate} width={100} /> },
+  {
+    key: "ezRef",
+    label: "EZ Ref",
+    cell: (item) => (
       <td className="px-3 py-3">
         <span className="block truncate font-medium text-zinc-800" style={{ maxWidth: 110 }}>
           {item.ezRefNumber || "—"}
@@ -168,9 +170,108 @@ export function ImportCoreTableCells({ item }: { item: FreightForward }) {
           {formatEzDate(item) || "—"}
         </span>
       </td>
-      <ImportTableCell value={getTTypeBoeNoDisplay(item)} width={110} />
-      <ImportTableCell value={getTTypeBoeDateDisplay(item)} width={100} />
-      <ImportTableCell value={item.descriptionOfGoods} width={120} />
+    ),
+  },
+  { key: "tBeNo", label: "T type BE No", cell: (item) => <ImportTableCell value={getTTypeBoeNoDisplay(item)} width={110} /> },
+  { key: "tBeDate", label: "T type BE Date", cell: (item) => <ImportTableCell value={getTTypeBoeDateDisplay(item)} width={100} /> },
+  { key: "goods", label: "Desc of goods", cell: (item) => <ImportTableCell value={item.descriptionOfGoods} width={120} /> },
+  {
+    key: "createdBy",
+    label: "Created By",
+    cell: (item) => (
+      <td className="px-3 py-3">
+        <span className="block truncate font-medium text-zinc-800" style={{ maxWidth: 120 }}>
+          {item.createdBy || "—"}
+        </span>
+        <span className="mt-0.5 block truncate text-[10px] text-zinc-400" style={{ maxWidth: 120 }}>
+          {item.createdAt ? formatImportAuditDate(item.createdAt) : "—"}
+        </span>
+      </td>
+    ),
+  },
+];
+
+const CORE_COLUMN_KEYS = CORE_COLUMNS.map((column) => column.key);
+const CORE_COLUMN_MAP = new Map(CORE_COLUMNS.map((column) => [column.key, column]));
+const DRAG_TYPE = "application/x-import-column";
+
+/** Shared Import columns — drag a header to reorder; order is saved per browser. */
+export function ImportCoreTableHeaders({
+  sortKey,
+  sortDir,
+  onSort,
+}: {
+  sortKey: ImportSortKey;
+  sortDir: ImportSortDir;
+  onSort: (key: ImportSortKey) => void;
+}) {
+  const { order, moveColumn } = useImportColumnOrder(CORE_COLUMN_KEYS);
+  const [dragOver, setDragOver] = useState<string | null>(null);
+
+  return (
+    <>
+      {order.map((key) => {
+        const column = CORE_COLUMN_MAP.get(key);
+        if (!column) return null;
+        const active = column.sortKey && sortKey === column.sortKey;
+        const Icon = active ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+        return (
+          <th
+            key={key}
+            draggable
+            title="Drag to reorder column"
+            onDragStart={(event) => {
+              event.dataTransfer.setData(DRAG_TYPE, key);
+              event.dataTransfer.effectAllowed = "move";
+            }}
+            onDragOver={(event) => {
+              if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              if (dragOver !== key) setDragOver(key);
+            }}
+            onDragLeave={() => setDragOver((current) => (current === key ? null : current))}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragOver(null);
+              const from = event.dataTransfer.getData(DRAG_TYPE);
+              if (from) moveColumn(from, key);
+            }}
+            onDragEnd={() => setDragOver(null)}
+            className={`cursor-grab select-none px-3 py-3 font-semibold active:cursor-grabbing ${
+              dragOver === key ? "bg-zinc-200" : ""
+            }`}
+          >
+            <span className="inline-flex items-center gap-1">
+              <GripVertical size={11} className="text-zinc-300" />
+              {column.sortKey ? (
+                <button
+                  type="button"
+                  onClick={() => onSort(column.sortKey!)}
+                  className="inline-flex items-center gap-1 uppercase hover:text-zinc-800"
+                >
+                  {column.label}
+                  <Icon size={12} className={active ? "text-zinc-900" : "text-zinc-400"} />
+                </button>
+              ) : (
+                column.label
+              )}
+            </span>
+          </th>
+        );
+      })}
+    </>
+  );
+}
+
+export function ImportCoreTableCells({ item }: { item: FreightForward }) {
+  const { order } = useImportColumnOrder(CORE_COLUMN_KEYS);
+  return (
+    <>
+      {order.map((key) => {
+        const column = CORE_COLUMN_MAP.get(key);
+        return column ? <Fragment key={key}>{column.cell(item)}</Fragment> : null;
+      })}
     </>
   );
 }

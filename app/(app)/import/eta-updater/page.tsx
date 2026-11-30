@@ -19,6 +19,14 @@ import {
 import { getCfsList } from "@/lib/cfs/cfs";
 import { getSezList } from "@/lib/sez/sez";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import { normalizeEtaSort } from "@/lib/freightForward/etaSort";
+
+/** Only jobs whose current ETA is today or later (jobs without ETA are kept). */
+function onlyTodayOrFutureEta(rows: FreightForward[]) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return rows.filter((item) => normalizeEtaSort(item.eta) >= today);
+}
 
 export default function ImportEtaUpdaterPage() {
   const [vesselName, setVesselName] = useState("");
@@ -68,7 +76,7 @@ export default function ImportEtaUpdaterPage() {
     setSearching(true);
     try {
       const rows = await findImportJobsByVesselName(trimmed);
-      setMatches(filterImportRecordsByUserZones(rows, user, zones));
+      setMatches(onlyTodayOrFutureEta(filterImportRecordsByUserZones(rows, user, zones)));
     } catch {
       setError("Unable to search Import jobs for this vessel.");
       setMatches([]);
@@ -116,7 +124,7 @@ export default function ImportEtaUpdaterPage() {
       );
       setMessage(`Updated ETA to ${eta} on ${result.updated} Import job(s).`);
       const rows = await findImportJobsByVesselName(name);
-      setMatches(filterImportRecordsByUserZones(rows, user, zones));
+      setMatches(onlyTodayOrFutureEta(filterImportRecordsByUserZones(rows, user, zones)));
     } catch {
       setError("Unable to update ETA. Please try again.");
     } finally {

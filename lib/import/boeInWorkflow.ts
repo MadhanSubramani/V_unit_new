@@ -34,22 +34,27 @@ export function hasBoeChecklistAttachment(item: FreightForward) {
   return hasNamedAttachment(item.importBoeChecklistAttachment);
 }
 
-/** Checklist ticked + attachment + IGM inward — BOE can be filed. */
+/** All checklist checkboxes ticked (required before filing). */
+export function isBoeChecklistAllItemsDone(item: FreightForward) {
+  const checklist = item.importBoeChecklist ?? {};
+  return BOE_CHECKLIST_ITEMS.every((entry) => checklist[entry.key] === true);
+}
+
+/** All checklist items + attachment + IGM inward — BOE can be filed. */
 export function isBoeReadyToFile(item: FreightForward) {
   return (
-    isBoeChecklistComplete(item) &&
+    isBoeChecklistAllItemsDone(item) &&
     hasBoeChecklistAttachment(item) &&
     isBoeIgmInwardDone(item)
   );
 }
 
 /**
- * Checklist stage is done once every checklist checkbox is ticked (saved on tick).
- * The job then moves from Pending Checklist to Inward Pending.
+ * Checklist stage is done once the "Checklist" checkbox is ticked (saved on
+ * tick). The job then moves from Pending Checklist to Inward Pending.
  */
 export function isBoeChecklistComplete(item: FreightForward) {
-  const checklist = item.importBoeChecklist ?? {};
-  return BOE_CHECKLIST_ITEMS.every((entry) => checklist[entry.key] === true);
+  return item.importBoeChecklist?.checklist === true;
 }
 
 export function getBoeFilingStatus(item: FreightForward): ImportBoeFilingStatus {

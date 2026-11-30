@@ -166,7 +166,8 @@ export default function ImportLinerPage() {
     { key: "inProcess", label: "Joblist", value: counts.inProcess },
     { key: "next7Days", label: "Next 7 Days", value: counts.next7Days },
     { key: "movement", label: "Movement", value: counts.movement },
-    { key: "do", label: "DO incomplete", value: counts.do },
+    { key: "do", label: "DO Pending", value: counts.do },
+    { key: "doReceived", label: "DO Received", value: counts.doReceived },
     {
       key: "completed",
       label: "Completed",
@@ -319,7 +320,7 @@ export default function ImportLinerPage() {
         description="Ops workflow for Import jobs. Defaults to DO-incomplete; update Movement, IGM, and DO with remarks when pending."
       />
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {cards.map((card) => {
           const selected = activeCard === card.key;
           return (
@@ -402,13 +403,13 @@ export default function ImportLinerPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={28} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={29} className="px-4 py-10 text-center text-zinc-400">
                   Loading Import Liner jobs...
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={28} className="px-4 py-10 text-center text-zinc-400">
+                <td colSpan={29} className="px-4 py-10 text-center text-zinc-400">
                   No jobs found for this filter. Add jobs from Import Job List,
                   or enable “Use this job for Import” in Freight Forward.
                 </td>
@@ -601,7 +602,7 @@ function Row({
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={28} className="p-0">
+          <td colSpan={29} className="p-0">
             <div
               className="sticky left-0 min-w-0 p-3"
               style={panelWidth ? { width: panelWidth } : undefined}

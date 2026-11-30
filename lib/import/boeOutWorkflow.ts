@@ -104,8 +104,12 @@ export const T_TYPE_CLEARANCE_VALUES = T_TYPE_CLEARANCE_OPTIONS.map(
   (option) => option.value
 );
 
+/** Duty unlocks as soon as any T type status has been saved. */
 export function canUnlockImportDutySection(item: FreightForward) {
-  return isImportTTypeSectionCompleted(item);
+  if (isImportTTypeSectionCompleted(item)) return true;
+  return getImportTTypeEntries(item).some(
+    (entry) => (entry.statuses ?? []).length > 0
+  );
 }
 
 export function isImportTTypeOocCompleted(item: FreightForward) {

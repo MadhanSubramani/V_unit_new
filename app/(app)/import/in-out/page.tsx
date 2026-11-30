@@ -190,11 +190,11 @@ export default function ImportInOutPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">Loading In & Out...</td>
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">Loading In & Out...</td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={26} className="px-4 py-10 text-center text-zinc-400">No T type jobs yet.</td>
+                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">No T type jobs yet.</td>
               </tr>
             ) : (
               visibleRows.map((item) => {
@@ -220,7 +220,7 @@ export default function ImportInOutPage() {
                     </tr>
                     {canExpand && expanded && (
                       <tr className="border-t border-zinc-100 bg-zinc-100/70">
-                        <td colSpan={26} className="p-0">
+                        <td colSpan={27} className="p-0">
                           <div className="sticky left-0 min-w-0 p-3" style={panelWidth ? { width: panelWidth } : undefined}>
                             <ImportInOutPanel
                               item={item}

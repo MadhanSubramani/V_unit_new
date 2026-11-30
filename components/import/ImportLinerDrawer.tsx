@@ -80,7 +80,7 @@ export default function ImportLinerDrawer({
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [mblFile, setMblFile] = useState<File | null>(null);
+  const [mblFiles, setMblFiles] = useState<File[]>([]);
   const [hblDrafts, setHblDrafts] = useState<HblDraft[]>([]);
   const [otherDocs, setOtherDocs] = useState<OtherDocDraft[]>([
     { name: "", file: null },
@@ -197,7 +197,7 @@ export default function ImportLinerDrawer({
       next.consignmentName = "Consignee is required.";
     }
     if (!form.mbl?.trim()) next.mbl = "MBL is required.";
-    if (!mblFile) next.mblFile = "MBL file is required.";
+    if (!mblFiles.length) next.mblFile = "MBL file is required.";
     if (!form.eta?.trim()) next.eta = "ETA is required.";
     if (form.locationType === "cfs" && !form.cfs?.trim()) {
       next.location = "CFS is required.";
@@ -243,9 +243,12 @@ export default function ImportLinerDrawer({
       }
       const hblPayload = serializeHblEntries(uploadedHbls);
 
-      const [mblUrl] = await Promise.all([
-        uploadDocument(mblFile!, "freight-forward/mbl"),
-      ]);
+      const mblDocs: FreightForwardDocument[] = [];
+      for (const file of mblFiles) {
+        const uploaded = await uploadDocument(file, "freight-forward/mbl");
+        mblDocs.push({ name: file.name, url: uploaded.url });
+      }
+      const mblUrl = mblDocs[0];
 
       const otherDocuments: FreightForwardDocument[] = [];
       for (const draft of otherDocs) {
@@ -280,6 +283,7 @@ export default function ImportLinerDrawer({
             ? ""
             : normalizeContainerNumber(containers[0]?.containerNumber),
         mblUrl,
+        mblDocs,
         hblUrl: hblPayload.hblUrl,
         otherDocuments,
         useForImport: true,
@@ -539,7 +543,7 @@ export default function ImportLinerDrawer({
             mode={getShipmentMode(form)}
             loadType={getLoadType(form)}
             mbl={form.mbl ?? ""}
-            mblFile={mblFile}
+            mblFiles={mblFiles}
             hblDrafts={hblDrafts}
             containers={containers}
             containerSizes={containerSizes}
@@ -553,8 +557,11 @@ export default function ImportLinerDrawer({
               setForm({ ...form, mbl: value });
               clearError("mbl");
             }}
+            onRemoveMblFile={(index) =>
+              setMblFiles((current) => current.filter((_, i) => i !== index))
+            }
             onMblFileChange={(file) => {
-              setMblFile(file);
+              if (file) setMblFiles((current) => [...current, file]);
               clearError("mblFile");
             }}
             onHblChange={(index, next) => {

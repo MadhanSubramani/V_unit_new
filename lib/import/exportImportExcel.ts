@@ -12,6 +12,7 @@ import {
 } from "@/lib/import/linerWorkflow";
 import { getTTypeBoeDateDisplay, getTTypeBoeNoDisplay } from "@/lib/import/boeOutWorkflow";
 import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
+import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 
 export type ImportTableExportRow = Record<string, string>;
 
@@ -45,6 +46,8 @@ export function buildImportTableExportRows(
     "T type BE No": getTTypeBoeNoDisplay(item) === "—" ? "" : getTTypeBoeNoDisplay(item),
     "T type BE Date": getTTypeBoeDateDisplay(item) === "—" ? "" : getTTypeBoeDateDisplay(item),
     "Desc of goods": item.descriptionOfGoods ?? "",
+    "Created By": item.createdBy ?? "",
+    "Created At": item.createdAt ? formatImportAuditDate(item.createdAt) : "",
     ...(extraColumns ? extraColumns(item) : {}),
   }));
 }

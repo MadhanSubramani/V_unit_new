@@ -14,6 +14,7 @@ export type ImportLinerCard =
   | "movement"
   | "igm"
   | "do"
+  | "doReceived"
   | "completed";
 
 /** IMP* jobs or any job flagged for Import. */
@@ -130,6 +131,8 @@ export function matchesImportLinerCard(
       return !isIgmInward(item);
     case "do":
       return !isImportDoCompleted(item);
+    case "doReceived":
+      return isImportDoCompleted(item);
     case "completed":
       return completed;
   }
@@ -175,6 +178,9 @@ export function computeImportLinerCounts(records: FreightForward[]) {
     ).length,
     igm: records.filter((item) => matchesImportLinerCard(item, "igm")).length,
     do: records.filter((item) => matchesImportLinerCard(item, "do")).length,
+    doReceived: records.filter((item) =>
+      matchesImportLinerCard(item, "doReceived")
+    ).length,
     completed,
     incomplete: records.length - completed,
   };

@@ -43,6 +43,7 @@ import {
   serializeHblEntries,
 } from "@/lib/import/hbl";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 
 type OtherDocDraft = {
   name: string;
@@ -56,6 +57,12 @@ type Props = {
   onSaved: (updated: FreightForward) => void;
   username: string;
 };
+
+/** Saved MBL files: mblDocs (all) or the single legacy mblUrl. */
+function existingMblDocs(item: FreightForward): FreightForwardDocument[] {
+  if (item.mblDocs?.length) return item.mblDocs;
+  return item.mblUrl ? [item.mblUrl] : [];
+}
 
 export default function ImportJobEditDrawer({
   item,
@@ -89,9 +96,9 @@ export default function ImportJobEditDrawer({
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [mblFile, setMblFile] = useState<File | null>(null);
-  const [mblDoc, setMblDoc] = useState<FreightForwardDocument | undefined>(
-    item.mblUrl
+  const [mblFiles, setMblFiles] = useState<File[]>([]);
+  const [mblDocs, setMblDocs] = useState<FreightForwardDocument[]>(() =>
+    existingMblDocs(item)
   );
   const [hblDrafts, setHblDrafts] = useState<HblDraft[]>(() =>
     getHblEntries(item).map((entry) => ({
@@ -117,8 +124,8 @@ export default function ImportJobEditDrawer({
   const [kycList, setKycList] = useState<Kyc[]>([]);
 
   useEffect(() => {
-    setMblFile(null);
-    setMblDoc(item.mblUrl);
+    setMblFiles([]);
+    setMblDocs(existingMblDocs(item));
     setHblDrafts(
       getHblEntries(item).map((entry) => ({
         number: entry.number,
@@ -268,16 +275,12 @@ export default function ImportJobEditDrawer({
         return;
       }
 
-      const uploadIfNeeded = async (
-        file: File | null,
-        folder: string,
-        existing?: FreightForwardDocument
-      ) => {
-        if (!file) return existing;
-        return uploadDocument(file, folder);
-      };
-
-      const mblUrl = await uploadIfNeeded(mblFile, "freight-forward/mbl", mblDoc);
+      const allMblDocs: FreightForwardDocument[] = [...mblDocs];
+      for (const file of mblFiles) {
+        const uploaded = await uploadDocument(file, "freight-forward/mbl");
+        allMblDocs.push({ name: file.name, url: uploaded.url });
+      }
+      const mblUrl = allMblDocs[0];
       const uploadedHbls = [];
       for (const draft of hblDrafts) {
         if (!draft.number.trim() && !draft.file && !draft.existing) continue;
@@ -320,6 +323,7 @@ export default function ImportJobEditDrawer({
         liner: form.liner?.trim() ?? "",
         agent: form.agent?.trim() ?? "",
         mblUrl,
+        mblDocs: allMblDocs,
         hblUrl: hblPayload.hblUrl,
       };
 
@@ -381,6 +385,10 @@ export default function ImportJobEditDrawer({
               {readOnly
                 ? "shipment details and documents."
                 : "update shipment details and documents."}
+            </p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">
+              Created by {item.createdBy || "—"}
+              {item.createdAt ? ` · ${formatImportAuditDate(item.createdAt)}` : ""}
             </p>
           </div>
           <button
@@ -624,8 +632,8 @@ export default function ImportJobEditDrawer({
             mode={getShipmentMode(form)}
             loadType={getLoadType(form)}
             mbl={form.mbl ?? ""}
-            mblFile={mblFile}
-            mblDoc={mblDoc}
+            mblFiles={mblFiles}
+            mblDocs={mblDocs}
             hblDrafts={hblDrafts}
             containers={containers}
             containerSizes={containerSizes}
@@ -640,12 +648,14 @@ export default function ImportJobEditDrawer({
               clearError("mbl");
             }}
             onMblFileChange={(file) => {
-              setMblFile(file);
-              if (file) setMblDoc(undefined);
+              if (file) setMblFiles((current) => [...current, file]);
             }}
-            onClearMblDoc={() => {
-              void deleteStorageFileByUrl(mblDoc?.url);
-              setMblDoc(undefined);
+            onRemoveMblFile={(index) =>
+              setMblFiles((current) => current.filter((_, i) => i !== index))
+            }
+            onClearMblDoc={(url) => {
+              void deleteStorageFileByUrl(url);
+              setMblDocs((current) => current.filter((doc) => doc.url !== url));
             }}
             onHblChange={(index, next) => {
               const items = [...hblDrafts];
