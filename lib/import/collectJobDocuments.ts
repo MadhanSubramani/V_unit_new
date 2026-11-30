@@ -114,46 +114,6 @@ export function collectJobDocuments(item: FreightForward): FreightForwardDocumen
   return dedupe(docs);
 }
 
-/**
- * CMFC download / merge order:
- * IGM, INVOICE, PACKING LIST, MBL, HBL, OTHER DOCS (ztype other docs)
- */
-export function collectCmfcPrintDocuments(item: FreightForward): FreightForwardDocument[] {
-  const docs: FreightForwardDocument[] = [];
-
-  normalizeAttachments(item.importIgmAttachment).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `IGM${index ? `-${index + 1}` : ""}`))
-  );
-  normalizeAttachments(item.importCommercialInvoiceAttachment).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `INVOICE${index ? `-${index + 1}` : ""}`))
-  );
-  normalizeAttachments(item.importPackingListAttachment).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `PACKING LIST${index ? `-${index + 1}` : ""}`))
-  );
-
-  push(docs, item.mblUrl ? withFallbackName(item.mblUrl, "MBL") : undefined);
-  (item.mblDocs ?? []).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `MBL-${index + 1}`))
-  );
-
-  push(docs, item.hblUrl ? withFallbackName(item.hblUrl, "HBL") : undefined);
-  (item.hblDocs ?? []).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `HBL-${index + 1}`))
-  );
-  getHblEntries(item).forEach((entry, index) =>
-    push(docs, entry.file ? withFallbackName(entry.file, `HBL-${index + 1}`) : undefined)
-  );
-
-  normalizeAttachments(item.importZtypeOtherAttachments).forEach((doc, index) =>
-    push(
-      docs,
-      withFallbackName(doc, `OTHER DOCS${index ? `-${index + 1}` : ""}`)
-    )
-  );
-
-  return dedupe(docs);
-}
-
 export function buildZipEntryPaths(
   documents: FreightForwardDocument[],
   folderName: string

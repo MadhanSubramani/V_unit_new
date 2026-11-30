@@ -2,6 +2,7 @@ export type ImportModuleKey =
   | "worklist"
   | "liner"
   | "ztype"
+  /** Legacy: CMFC module was removed; kept so stored roles still type-check. */
   | "cmfc"
   | "transport"
   | "ttype"
@@ -26,7 +27,6 @@ export const IMPORT_MODULE_OPTIONS: {
   { value: "worklist", label: "Job List" },
   { value: "liner", label: "Liner" },
   { value: "ztype", label: "Z type BE" },
-  { value: "cmfc", label: "CMFC" },
   { value: "transport", label: "Transport" },
   { value: "ttype", label: "T type BE" },
   { value: "inout", label: "In & Out" },

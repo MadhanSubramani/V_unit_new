@@ -46,6 +46,7 @@ import {
   getImportBoeInRecords,
   ImportBoeInCard,
   isBoeChecklistComplete,
+  isBoeIgmInwardDone,
   isImportBoeInCompleted,
   matchesImportBoeInCard,
 } from "@/lib/import/boeInWorkflow";
@@ -139,6 +140,11 @@ export default function ImportBoeInPage() {
       label: "Pending Checklist",
       value: counts.pendingChecklist,
     },
+    {
+      key: "inwardPending",
+      label: "Inward Pending",
+      value: counts.inwardPending,
+    },
     { key: "unfiledBoe", label: "Unfiled BOE", value: counts.unfiledBoe },
     { key: "filedBoe", label: "Filed BOE", value: counts.filedBoe },
     {
@@ -176,10 +182,10 @@ export default function ImportBoeInPage() {
     <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <ModuleHeader
         title="Import — Z type BE"
-        description="Import jobs run in parallel with Liner. Complete checklist, file BOE, then capture inward details."
+        description="Import jobs run in parallel with Liner. Complete checklist and IGM inward, file BOE, then capture inward details."
       />
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {cards.map((card) => {
           const selected = activeCard === card.key;
           return (
@@ -353,6 +359,7 @@ function BoeRow({
 }) {
   const completed = isImportBoeInCompleted(item);
   const checklistDone = isBoeChecklistComplete(item);
+  const igmInwardDone = isBoeIgmInwardDone(item);
   const filed = getBoeFilingStatus(item) === "filed";
 
   return (
@@ -407,6 +414,7 @@ function BoeRow({
                 isAdmin={isAdmin}
                 canAct={canAct}
                 checklistDone={checklistDone}
+                igmInwardDone={igmInwardDone}
                 filed={filed}
                 completed={completed}
                 onBusy={onBusy}
@@ -428,6 +436,7 @@ function BoeExpansion({
   isAdmin,
   canAct,
   checklistDone,
+  igmInwardDone,
   filed,
   completed,
   onBusy,
@@ -440,6 +449,7 @@ function BoeExpansion({
   isAdmin: boolean;
   canAct: boolean;
   checklistDone: boolean;
+  igmInwardDone: boolean;
   filed: boolean;
   completed: boolean;
   onBusy: (id: string | null) => void;
@@ -449,6 +459,7 @@ function BoeExpansion({
   const [adminEdit, setAdminEdit] = useState(false);
   const locked = completed && !(isAdmin && adminEdit);
   const readOnly = locked || !canAct;
+  const readyToFile = checklistDone && igmInwardDone;
   const [inwardNo, setInwardNo] = useState(item.inwardBoeNo ?? "");
   const [inwardDate, setInwardDate] = useState(item.inwardBoeDate ?? "");
   const [clearance, setClearance] = useState<ImportBoeClearanceStatus>(
@@ -542,7 +553,7 @@ function BoeExpansion({
               Z type BE workflow
             </p>
             <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-              {item.jobNumber || "Import"} — checklist, filing, inward
+              {item.jobNumber || "Import"} — checklist, IGM inward, filing, inward
             </h3>
           </div>
           {isAdmin && completed && (
@@ -560,7 +571,7 @@ function BoeExpansion({
         </div>
       </div>
 
-      <div className="grid min-w-0 gap-3 p-4 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-3 p-4 lg:grid-cols-2 xl:grid-cols-4">
         <section className="rounded-xl border border-zinc-200 p-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
@@ -669,31 +680,76 @@ function BoeExpansion({
           )}
         </section>
 
+        <section className="rounded-xl border border-zinc-200 p-4">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
+              {igmInwardDone ? <Check size={14} strokeWidth={3} /> : "2"}
+            </span>
+            <h3 className="text-sm font-semibold text-zinc-900">IGM Inward</h3>
+          </div>
+          <div
+            className="mt-3 space-y-2"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <label className="flex items-start gap-2 text-xs text-zinc-700">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={igmInwardDone}
+                disabled={busy || readOnly}
+                onChange={(event) =>
+                  toggleCheck("igmInward", event.target.checked)
+                }
+              />
+              <span>
+                IGM inward
+                {item.importBoeChecklistCheckedAt?.igmInward ? (
+                  <span className="mt-0.5 block text-[10px] text-zinc-400">
+                    {formatImportAuditDate(
+                      item.importBoeChecklistCheckedAt.igmInward
+                    )}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+            {!igmInwardDone && (
+              <p className="text-[10px] text-amber-700">
+                IGM inward is required before filing.
+              </p>
+            )}
+          </div>
+          <ImportAuditLine audit={item.importBoeIgmInwardAudit} />
+        </section>
+
         <section
           className={`rounded-xl border p-4 ${
-            checklistDone ? "border-zinc-200 bg-white" : "border-zinc-200 bg-zinc-50/80"
+            readyToFile ? "border-zinc-200 bg-white" : "border-zinc-200 bg-zinc-50/80"
           }`}
         >
           <div className="flex items-center gap-2">
             <span
               className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${
-                checklistDone ? "bg-zinc-900 text-white" : "bg-zinc-200 text-zinc-500"
+                readyToFile ? "bg-zinc-900 text-white" : "bg-zinc-200 text-zinc-500"
               }`}
             >
               {filed ? (
                 <Check size={14} strokeWidth={3} />
-              ) : checklistDone ? (
-                "2"
+              ) : readyToFile ? (
+                "3"
               ) : (
                 <LockKeyhole size={13} />
               )}
             </span>
             <h3 className="text-sm font-semibold text-zinc-900">BOE status</h3>
           </div>
-          {!checklistDone ? (
+          {!readyToFile ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              Complete checklist first
+              {checklistDone
+                ? "Mark IGM inward first"
+                : igmInwardDone
+                  ? "Complete checklist first"
+                  : "Complete checklist and IGM inward first"}
             </p>
           ) : (
             <div
@@ -743,7 +799,7 @@ function BoeExpansion({
               {completed ? (
                 <Check size={14} strokeWidth={3} />
               ) : filed ? (
-                "3"
+                "4"
               ) : (
                 <LockKeyhole size={13} />
               )}

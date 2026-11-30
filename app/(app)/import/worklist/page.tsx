@@ -183,6 +183,7 @@ export default function ImportWorklistPage() {
         <table className="min-w-[1100px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
+              <th className="px-3 py-3 font-semibold">Actions</th>
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -191,7 +192,6 @@ export default function ImportWorklistPage() {
               <th className="px-3 py-3 font-semibold">Completion</th>
               <th className="px-3 py-3 font-semibold">Current Status</th>
               <th className="px-3 py-3 font-semibold">Status</th>
-              <th className="px-3 py-3 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -214,20 +214,6 @@ export default function ImportWorklistPage() {
                 const jobCompleted = isImportAccountsCompleted(item);
                 return (
                   <tr key={item.id} className="border-t border-zinc-100">
-                    <ImportCoreTableCells item={item} />
-                    <td className="px-3 py-3 text-zinc-700">{done} / 3</td>
-                    <ImportCurrentStatusCell item={item} module="worklist" />
-                    <td className="px-3 py-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                          jobCompleted
-                            ? "bg-zinc-900 text-white"
-                            : "bg-zinc-100 text-zinc-600"
-                        }`}
-                      >
-                        {jobCompleted ? "Completed" : "In Process"}
-                      </span>
-                    </td>
                     <td className="px-3 py-3 text-center">
                       <ActionMenu
                         showDelete={canDelete}
@@ -242,6 +228,20 @@ export default function ImportWorklistPage() {
                         }}
                         onDelete={() => setDeleteId(item.id ?? null)}
                       />
+                    </td>
+                    <ImportCoreTableCells item={item} />
+                    <td className="px-3 py-3 text-zinc-700">{done} / 3</td>
+                    <ImportCurrentStatusCell item={item} module="worklist" />
+                    <td className="px-3 py-3">
+                      <span
+                        className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                          jobCompleted
+                            ? "bg-zinc-900 text-white"
+                            : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {jobCompleted ? "Completed" : "In Process"}
+                      </span>
                     </td>
                   </tr>
                 );

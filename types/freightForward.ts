@@ -314,8 +314,10 @@ export interface FreightForward {
   /** BOE In — captured after Liner completion. */
   importBoeChecklist?: ImportBoeChecklist;
   importBoeChecklistAudit?: ImportAuditStamp;
+  /** Set when IGM inward (Z type, own section) is marked. */
+  importBoeIgmInwardAudit?: ImportAuditStamp;
   importBoeChecklistAttachment?: ImportAttachmentValue;
-  /** Other documents uploaded in Z type checklist (used by CMFC pack). */
+  /** Other documents uploaded in Z type checklist. */
   importZtypeOtherAttachments?: ImportAttachmentValue;
   importBoeChecklistCheckedAt?: Partial<
     Record<keyof ImportBoeChecklist, Timestamp | Date | unknown>
@@ -353,6 +355,8 @@ export interface FreightForward {
   importTTypeBoeClearanceStatus?: ImportBoeClearanceStatus;
   importTTypeBoeSaved?: boolean;
   importTTypeBoeSaveAudit?: ImportAuditStamp;
+  /** Last EZ Ref number update from the T type BE section. */
+  importEzRefAudit?: ImportAuditStamp;
   importTTypeOocCompleted?: boolean;
   importTTypeOocCompleteAudit?: ImportAuditStamp;
   importTTypeEntries?: ImportTTypeEntry[];

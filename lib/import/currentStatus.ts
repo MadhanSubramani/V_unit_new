@@ -9,6 +9,7 @@ import {
 import {
   getBoeFilingStatus,
   isBoeChecklistComplete,
+  isBoeIgmInwardDone,
   isImportBoeInCompleted,
 } from "@/lib/import/boeInWorkflow";
 import {
@@ -48,7 +49,10 @@ export function getImportZtypeCurrentStatus(item: FreightForward) {
     return "Inward Open Saved";
   }
   if (getBoeFilingStatus(item) === "filed") return "BOE Filed";
-  if (isBoeChecklistComplete(item)) return "Checklist Complete";
+  if (isBoeChecklistComplete(item) && isBoeIgmInwardDone(item)) {
+    return "Checklist Complete";
+  }
+  if (isBoeChecklistComplete(item)) return "IGM Inward Pending";
   return "Checklist Pending";
 }
 
@@ -114,11 +118,6 @@ export function getImportCurrentStatus(
       return getImportLinerCurrentStatus(item);
     case "ztype":
       return getImportZtypeCurrentStatus(item);
-    case "cmfc":
-      if (getBoeFilingStatus(item) !== "filed") return "BOE pending";
-      return item.importCmfcPrintStatus === "completed"
-        ? "CMFC Print Complete"
-        : "CMFC Print Pending";
     case "inout":
       if (item.importEwayBill === "yes") return "E Waybill Yes";
       if (item.importEwayBill === "no") return "E Waybill No";

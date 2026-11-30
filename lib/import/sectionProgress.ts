@@ -12,6 +12,7 @@ import {
   BOE_CHECKLIST_ITEMS,
   getBoeFilingStatus,
   isBoeChecklistComplete,
+  isBoeIgmInwardDone,
   isImportBoeInCompleted,
 } from "@/lib/import/boeInWorkflow";
 import {
@@ -204,6 +205,14 @@ function ztypeDetails(item: FreightForward): ImportProgressDetail[] {
     );
   });
   rows.push(
+    detail(
+      "IGM inward",
+      isBoeIgmInwardDone(item) ? "Yes" : "No",
+      item.importBoeIgmInwardAudit ??
+        (item.importBoeChecklistCheckedAt?.igmInward
+          ? { updatedAt: item.importBoeChecklistCheckedAt.igmInward }
+          : undefined)
+    ),
     detail("Filing", pretty(getBoeFilingStatus(item)), item.importBoeFilingAudit),
     detail("Z type BE No", item.inwardBoeNo?.trim() || "—", item.importBoeInInwardSaveAudit),
     detail("Z type BE Date", item.inwardBoeDate?.trim() || "—", item.importBoeInInwardSaveAudit),

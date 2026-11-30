@@ -9,6 +9,7 @@ import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 export type ImportBoeInCard =
   | "inProcess"
   | "pendingChecklist"
+  | "inwardPending"
   | "unfiledBoe"
   | "filedBoe"
   | "completed";
@@ -20,9 +21,18 @@ export const BOE_CHECKLIST_ITEMS: {
   { key: "docReceived", label: "Doc received" },
   { key: "checklist", label: "Checklist" },
   { key: "clientConfirmation", label: "Client confirmation" },
-  { key: "igmInward", label: "IGM inward" },
   { key: "customsConfirmation", label: "Customs confirmation" },
 ];
+
+/** IGM inward is tracked as its own Z type section (stored on importBoeChecklist.igmInward). */
+export function isBoeIgmInwardDone(item: FreightForward) {
+  return item.importBoeChecklist?.igmInward === true;
+}
+
+/** Checklist + IGM inward both done — BOE can be filed. */
+export function isBoeReadyToFile(item: FreightForward) {
+  return isBoeChecklistComplete(item) && isBoeIgmInwardDone(item);
+}
 
 export function isBoeChecklistComplete(item: FreightForward) {
   const checklist = item.importBoeChecklist ?? {};
@@ -46,6 +56,7 @@ export function matchesImportBoeInCard(
 ) {
   const completed = isImportBoeInCompleted(item);
   const checklistDone = isBoeChecklistComplete(item);
+  const igmInwardDone = isBoeIgmInwardDone(item);
   const filed = getBoeFilingStatus(item) === "filed";
 
   switch (card) {
@@ -53,8 +64,10 @@ export function matchesImportBoeInCard(
       return !completed;
     case "pendingChecklist":
       return !completed && !checklistDone;
+    case "inwardPending":
+      return !completed && !igmInwardDone;
     case "unfiledBoe":
-      return !completed && checklistDone && !filed;
+      return !completed && checklistDone && igmInwardDone && !filed;
     case "filedBoe":
       return !completed && filed;
     case "completed":
@@ -68,6 +81,9 @@ export function computeImportBoeInCounts(records: FreightForward[]) {
     inProcess: records.length - completed,
     pendingChecklist: records.filter((item) =>
       matchesImportBoeInCard(item, "pendingChecklist")
+    ).length,
+    inwardPending: records.filter((item) =>
+      matchesImportBoeInCard(item, "inwardPending")
     ).length,
     unfiledBoe: records.filter((item) =>
       matchesImportBoeInCard(item, "unfiledBoe")

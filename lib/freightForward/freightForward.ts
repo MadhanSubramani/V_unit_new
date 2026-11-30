@@ -90,6 +90,7 @@ import { getHblEntries, serializeHblEntries } from "@/lib/import/hbl";
 import { findDuplicateBlConflict } from "@/lib/import/uniqueBls";
 import {
   isBoeChecklistComplete,
+  isBoeIgmInwardDone,
   isImportBoeInCompleted,
 } from "@/lib/import/boeInWorkflow";
 import {
@@ -985,6 +986,12 @@ export async function updateImportBoeChecklist(
     importBoeChecklist: next,
   });
   const audit = complete ? stamp(updatedBy) : before.importBoeChecklistAudit;
+  const igmInwardChanged = next.igmInward !== !!before.importBoeChecklist?.igmInward;
+  const igmInwardAudit = igmInwardChanged
+    ? next.igmInward
+      ? stamp(updatedBy)
+      : undefined
+    : before.importBoeIgmInwardAudit;
   const checkedAt = {
     ...(before.importBoeChecklistCheckedAt ?? {}),
   };
@@ -1001,6 +1008,9 @@ export async function updateImportBoeChecklist(
     importBoeChecklist: next,
     importBoeChecklistCheckedAt: checkedAt,
     ...(audit ? { importBoeChecklistAudit: audit } : {}),
+    ...(igmInwardChanged
+      ? { importBoeIgmInwardAudit: igmInwardAudit ?? deleteField() }
+      : {}),
     updatedBy,
     updatedAt: serverTimestamp(),
   });
@@ -1011,6 +1021,7 @@ export async function updateImportBoeChecklist(
     importBoeChecklist: next,
     importBoeChecklistCheckedAt: checkedAt,
     importBoeChecklistAudit: audit,
+    importBoeIgmInwardAudit: igmInwardAudit,
     updatedBy,
   } as FreightForward;
 }
@@ -1023,6 +1034,9 @@ export async function updateImportBoeFiling(
   const { docRef, before } = await loadActiveImportJob(id);
   if (!isBoeChecklistComplete(before)) {
     throw new Error("Complete the checklist before updating BOE status.");
+  }
+  if (!isBoeIgmInwardDone(before)) {
+    throw new Error("Mark IGM inward before updating BOE status.");
   }
 
   const audit = stamp(updatedBy);
@@ -1062,6 +1076,9 @@ export async function saveImportBoeInInward(
   const { docRef, before } = await loadActiveImportJob(id);
   if (!isBoeChecklistComplete(before)) {
     throw new Error("Complete the checklist before saving inward BOE.");
+  }
+  if (!isBoeIgmInwardDone(before)) {
+    throw new Error("Mark IGM inward before saving inward BOE.");
   }
   if (before.importBoeFilingStatus !== "filed") {
     throw new Error("Mark BOE as Filed before saving inward BOE.");
@@ -1205,6 +1222,7 @@ export async function revertImportBoeInAdmin(
       customsConfirmation: false,
     };
     patch.importBoeChecklistAudit = deleteField();
+    patch.importBoeIgmInwardAudit = deleteField();
     patch.importBoeChecklistCheckedAt = deleteField();
     patch.importBoeChecklistAttachment = deleteField();
     patch.importZtypeOtherAttachments = deleteField();
@@ -1551,9 +1569,7 @@ export async function saveImportTTypeBoe(
   } else {
     payload.importTTypeBoeClearanceStatus = deleteField();
   }
-  if (allCompleted && !hasNamedAttachment(before.importTTypeBoeAttachment)) {
-    throw new Error("Upload the T type BE attachment before Complete.");
-  }
+  // T type BE attachment is optional at save/complete — it can be uploaded later.
   if (allCompleted) {
     payload.importTTypeOocCompleted = true;
     payload.importTTypeOocCompleteAudit = audit;
@@ -1573,6 +1589,34 @@ export async function saveImportTTypeBoe(
     importTTypeBoeSaved: true,
     importTTypeBoeSaveAudit: audit,
     importTTypeOocCompleted: allCompleted ? true : undefined,
+    updatedBy,
+  } as FreightForward;
+}
+
+/** Update the job's EZ Ref number from the T type BE section. */
+export async function updateImportEzRefNumber(
+  id: string,
+  ezRefNumber: string,
+  updatedBy: string
+) {
+  const { docRef, before } = await loadActiveImportJob(id);
+  const value = ezRefNumber.trim();
+  if (!value) throw new Error("EZ Ref number is required.");
+  const audit = stamp(updatedBy);
+  const search = buildFreightSearchIndex({ ...before, ezRefNumber: value });
+  await updateDoc(docRef, {
+    ezRefNumber: value,
+    importEzRefAudit: audit,
+    ...search,
+    updatedBy,
+    updatedAt: serverTimestamp(),
+  });
+  invalidateFreightForwardListCache();
+  return {
+    ...before,
+    ezRefNumber: value,
+    importEzRefAudit: audit,
+    ...search,
     updatedBy,
   } as FreightForward;
 }
@@ -1623,28 +1667,6 @@ export async function updateImportDoParty(
     importDoName,
     importDoNumber,
     importDoAddress,
-    updatedBy,
-  } as FreightForward;
-}
-
-export async function updateImportCmfcPrintStatus(
-  id: string,
-  status: "not_completed" | "completed",
-  updatedBy: string
-) {
-  const { docRef, before } = await loadActiveImportJob(id);
-  const audit = stamp(updatedBy);
-  await updateDoc(docRef, {
-    importCmfcPrintStatus: status,
-    importCmfcPrintAudit: audit,
-    updatedBy,
-    updatedAt: serverTimestamp(),
-  });
-  invalidateFreightForwardListCache();
-  return {
-    ...before,
-    importCmfcPrintStatus: status,
-    importCmfcPrintAudit: audit,
     updatedBy,
   } as FreightForward;
 }

@@ -386,6 +386,7 @@ export default function ImportLinerPage() {
         <table className="min-w-[1280px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
+              <th className="px-3 py-3 font-semibold">Actions</th>
               <th className="w-9 px-2 py-3" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
@@ -395,7 +396,6 @@ export default function ImportLinerPage() {
               <th className="px-3 py-3 font-semibold">Done</th>
               <th className="px-3 py-3 font-semibold">Current Status</th>
               <th className="px-3 py-3 font-semibold">Import Status</th>
-              <th className="px-3 py-3 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -554,6 +554,17 @@ function Row({
           canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
         }`}
       >
+        <td
+          className="px-3 py-3 text-center"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <ActionMenu
+            showView={false}
+            showDelete={false}
+            onEdit={onEdit}
+            onDelete={() => undefined}
+          />
+        </td>
         <td className="px-2 py-3 text-zinc-400">
           {canExpand ? (
             expanded ? (
@@ -585,17 +596,6 @@ function Row({
               {isImportLinerCompleted(item) ? "Completed" : "In Process"}
             </span>
           )}
-        </td>
-        <td
-          className="px-3 py-3 text-center"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <ActionMenu
-            showView={false}
-            showDelete={false}
-            onEdit={onEdit}
-            onDelete={() => undefined}
-          />
         </td>
       </tr>
       {canExpand && expanded && (
