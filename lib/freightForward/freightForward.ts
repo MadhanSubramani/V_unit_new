@@ -1159,6 +1159,9 @@ export async function updateImportBoeFiling(
   if (!isBoeChecklistComplete(before)) {
     throw new Error("Complete the checklist before updating BOE status.");
   }
+  if (!hasNamedAttachment(before.importBoeChecklistAttachment)) {
+    throw new Error("Upload the checklist attachment before updating BOE status.");
+  }
   if (!isBoeIgmInwardDone(before)) {
     throw new Error("Mark IGM inward before updating BOE status.");
   }
@@ -1200,6 +1203,9 @@ export async function saveImportBoeInInward(
   const { docRef, before } = await loadActiveImportJob(id);
   if (!isBoeChecklistComplete(before)) {
     throw new Error("Complete the checklist before saving inward BOE.");
+  }
+  if (!hasNamedAttachment(before.importBoeChecklistAttachment)) {
+    throw new Error("Upload the checklist attachment before saving inward BOE.");
   }
   if (!isBoeIgmInwardDone(before)) {
     throw new Error("Mark IGM inward before saving inward BOE.");

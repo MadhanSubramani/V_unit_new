@@ -638,6 +638,37 @@ function BoeOutExpansion({
           </div>
           )}
           <ImportAuditLine audit={item.importBoeOutInwardOccAudit} />
+          <div className="mt-3" onClick={(event) => event.stopPropagation()}>
+            <div className="space-y-1 rounded-lg border border-zinc-200 p-3">
+              <div className="flex items-end gap-2">
+                <label className="block min-w-0 flex-1 text-xs">
+                  <span className="font-medium text-zinc-700">EZ Ref Number</span>
+                  <input
+                    value={ezRef}
+                    disabled={busy || !canAct}
+                    onChange={(event) => setEzRef(event.target.value)}
+                    placeholder="EZ Ref number"
+                    className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                  />
+                </label>
+                {canAct && (
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !ezRef.trim() ||
+                      ezRef.trim() === (item.ezRefNumber ?? "").trim()
+                    }
+                    onClick={saveEzRef}
+                    className="mb-0.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+                  >
+                    Save
+                  </button>
+                )}
+              </div>
+              <ImportAuditLine audit={item.importEzRefAudit} />
+            </div>
+          </div>
         </section>
 
         <section
@@ -677,35 +708,6 @@ function BoeOutExpansion({
               className="mt-3 space-y-3"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="space-y-1 rounded-lg border border-zinc-200 p-3">
-                <div className="flex items-end gap-2">
-                  <label className="block min-w-0 flex-1 text-xs">
-                    <span className="font-medium text-zinc-700">EZ Ref Number</span>
-                    <input
-                      value={ezRef}
-                      disabled={busy || readOnly}
-                      onChange={(event) => setEzRef(event.target.value)}
-                      placeholder="EZ Ref number"
-                      className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
-                    />
-                  </label>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !ezRef.trim() ||
-                        ezRef.trim() === (item.ezRefNumber ?? "").trim()
-                      }
-                      onClick={saveEzRef}
-                      className="mb-0.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
-                    >
-                      Save
-                    </button>
-                  )}
-                </div>
-                <ImportAuditLine audit={item.importEzRefAudit} />
-              </div>
               {tTypeEntries.map((entry, index) => {
                 const done = isTTypeEntryCompleted(entry);
                 return (

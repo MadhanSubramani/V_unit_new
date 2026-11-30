@@ -125,8 +125,10 @@ export function matchesImportBoeOutCard(item: FreightForward, card: ImportBoeOut
       return dispatched;
     case "inProcess":
       return !dispatched;
+    // Transport done but T type not yet filed. Once T type is saved the job
+    // leaves Today's Task and is counted under Filed BOE.
     case "todaysTask":
-      return !dispatched && isImportTransportCompleted(item);
+      return !dispatched && isImportTransportCompleted(item) && !tTypeSaved;
     case "unfiledBoe":
       return !dispatched && !tTypeSaved;
     case "filedBoe":

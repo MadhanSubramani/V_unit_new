@@ -29,17 +29,27 @@ export function isBoeIgmInwardDone(item: FreightForward) {
   return item.importBoeChecklist?.igmInward === true;
 }
 
-/** Checklist + IGM inward both done — BOE can be filed. */
-export function isBoeReadyToFile(item: FreightForward) {
-  return isBoeChecklistComplete(item) && isBoeIgmInwardDone(item);
+/** Checklist attachment uploaded (required before filing, not for the checklist stage). */
+export function hasBoeChecklistAttachment(item: FreightForward) {
+  return hasNamedAttachment(item.importBoeChecklistAttachment);
 }
 
+/** Checklist ticked + attachment + IGM inward — BOE can be filed. */
+export function isBoeReadyToFile(item: FreightForward) {
+  return (
+    isBoeChecklistComplete(item) &&
+    hasBoeChecklistAttachment(item) &&
+    isBoeIgmInwardDone(item)
+  );
+}
+
+/**
+ * Checklist stage is done once every checklist checkbox is ticked (saved on tick).
+ * The job then moves from Pending Checklist to Inward Pending.
+ */
 export function isBoeChecklistComplete(item: FreightForward) {
   const checklist = item.importBoeChecklist ?? {};
-  const itemsDone = BOE_CHECKLIST_ITEMS.every(
-    (entry) => checklist[entry.key] === true
-  );
-  return itemsDone && hasNamedAttachment(item.importBoeChecklistAttachment);
+  return BOE_CHECKLIST_ITEMS.every((entry) => checklist[entry.key] === true);
 }
 
 export function getBoeFilingStatus(item: FreightForward): ImportBoeFilingStatus {

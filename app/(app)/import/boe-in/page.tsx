@@ -460,7 +460,8 @@ function BoeExpansion({
   const [adminEdit, setAdminEdit] = useState(false);
   const locked = completed && !(isAdmin && adminEdit);
   const readOnly = locked || !canAct;
-  const readyToFile = checklistDone && igmInwardDone;
+  const checklistAttached = hasNamedAttachment(item.importBoeChecklistAttachment);
+  const readyToFile = checklistDone && igmInwardDone && checklistAttached;
   const [inwardNo, setInwardNo] = useState(item.inwardBoeNo ?? "");
   const [inwardDate, setInwardDate] = useState(item.inwardBoeDate ?? "");
   const [clearance, setClearance] = useState<ImportBoeClearanceStatus>(
@@ -769,7 +770,11 @@ function BoeExpansion({
           {!readyToFile ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              {checklistDone ? "Mark IGM inward first" : "Complete checklist first"}
+              {!checklistDone
+                ? "Complete checklist first"
+                : !igmInwardDone
+                  ? "Mark IGM inward first"
+                  : "Upload checklist attachment first"}
             </p>
           ) : (
             <div
