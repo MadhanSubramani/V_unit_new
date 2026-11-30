@@ -9,7 +9,7 @@ export function requiresClientNaturalSort(sortKey: FreightSortKey): boolean {
   return sortKey === "jobNumber" || sortKey === "ezRefNumber";
 }
 
-function getCreatedTime(value: unknown): number {
+export function getCreatedTime(value: unknown): number {
   if (!value) return 0;
   if (
     typeof value === "object" &&
@@ -32,7 +32,7 @@ function extractTrailingNumber(value?: string | null): number | null {
   return Number.isNaN(num) ? null : num;
 }
 
-function compareCodedNumber(a?: string | null, b?: string | null): number {
+export function compareCodedNumber(a?: string | null, b?: string | null): number {
   const numA = extractTrailingNumber(a);
   const numB = extractTrailingNumber(b);
 

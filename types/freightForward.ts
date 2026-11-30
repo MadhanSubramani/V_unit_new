@@ -199,6 +199,11 @@ export type ImportWorkflowTimelineEntry =
 export interface FreightForward {
   id?: string;
   jobNumber?: string;
+  /**
+   * Zone-based Import job number (HVS001 / JMF001 / NDR001 / IMP001).
+   * FF jobs keep their FF jobNumber; Import shows this instead when present.
+   */
+  importJobNumber?: string;
   ezRefNumber?: string;
   /** YYYY-MM-DD captured when the Import job is created. */
   ezDate?: string;

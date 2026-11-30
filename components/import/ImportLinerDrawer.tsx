@@ -343,7 +343,7 @@ export default function ImportLinerDrawer({
             <span className="font-medium text-zinc-700">Job No</span>
             <input
               disabled
-              value="Auto (IMP001…)"
+              value="Auto by zone (HVS001 / JMF001 / NDR001…)"
               className={`${fieldClass("jobNumber")} cursor-not-allowed bg-zinc-100`}
             />
           </label>

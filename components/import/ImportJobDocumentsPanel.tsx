@@ -19,6 +19,7 @@ import { uploadDocument } from "@/lib/kyc/uploadDocument";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
 import { FreightForward, FreightForwardDocument } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 export default function ImportJobDocumentsPanel({
   item,
@@ -212,7 +213,7 @@ function DocumentsDownloadAll({
     try {
       await downloadMergedImportDocuments(
         item,
-        item.jobNumber ? `${item.jobNumber}-documents` : undefined,
+        getImportJobNo(item) ? `${getImportJobNo(item)}-documents` : undefined,
         documents,
         format
       );

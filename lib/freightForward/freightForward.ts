@@ -52,13 +52,18 @@ import {
 } from "@/lib/import/attachments";
 import {
   ensureFreightForwardCounterSeeded,
-  ensureImportLinerCounterSeeded,
+  ensureImportCounterSeeded,
   formatFreightJobNumber,
   formatImportJobNumber,
   FREIGHT_COUNTER_DOC,
-  IMPORT_COUNTER_DOC,
+  getImportCounterDoc,
+  getImportJobNumberPrefix,
+  getImportJobPrefixForZone,
+  IMPORT_JOB_NUMBER_PREFIX,
   isImportJobNumber,
 } from "./generateJobNumber";
+import { getCfsList } from "@/lib/cfs/cfs";
+import { getSezList } from "@/lib/sez/sez";
 import { computePipelineFlags } from "./pipelineFlags";
 import { normalizeEtaSort } from "./etaSort";
 import {
@@ -195,6 +200,52 @@ export async function getFreightForwardSearch({
   return result.items;
 }
 
+// ── Import job numbering (zone based) ─────────────────────────────────────
+
+function sameZoneValue(a?: string | null, b?: string | null) {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+}
+
+/** Resolve HVS / JMF / NDR (or legacy IMP) from the job's CFS / SEZ. */
+async function resolveImportJobPrefix(
+  record: Pick<FreightForward, "locationType" | "cfs" | "sez">
+): Promise<string> {
+  const locationType =
+    record.locationType ?? (record.sez && !record.cfs ? "sez" : "cfs");
+  const stored = (locationType === "sez" ? record.sez : record.cfs)?.trim() ?? "";
+  if (!stored) return IMPORT_JOB_NUMBER_PREFIX;
+  try {
+    const list: { code?: string; name?: string }[] =
+      locationType === "sez" ? await getSezList() : await getCfsList();
+    const storedCode = stored.split(/\s*[-–|]\s*/)[0]?.trim() ?? stored;
+    const match = list.find(
+      (entry) =>
+        sameZoneValue(entry.code, stored) ||
+        sameZoneValue(entry.name, stored) ||
+        sameZoneValue(entry.code, storedCode)
+    );
+    if (match) return getImportJobPrefixForZone(match.code, match.name);
+  } catch {
+    // Fall back to matching the stored value directly.
+  }
+  return getImportJobPrefixForZone(stored, stored);
+}
+
+/** Allocate the next number from a zone's Import counter. */
+async function allocateImportJobNumber(prefix: string) {
+  await ensureImportCounterSeeded(prefix);
+  const counterRef = doc(db, "counters", getImportCounterDoc(prefix));
+  return runTransaction(db, async (transaction) => {
+    const counterSnap = await transaction.get(counterRef);
+    const lastSeq = counterSnap.exists()
+      ? (counterSnap.data().lastSeq as number)
+      : 0;
+    const next = lastSeq + 1;
+    transaction.set(counterRef, { lastSeq: next }, { merge: true });
+    return formatImportJobNumber(next, prefix);
+  });
+}
+
 // ── CRUD ───────────────────────────────────────────────────────────────────
 export async function createFreightForward(
   data: FreightForwardFormData,
@@ -227,23 +278,47 @@ export async function createFreightForward(
 
   const newDocRef = doc(collection(db, "freightForward"));
   const counterRef = doc(db, "counters", FREIGHT_COUNTER_DOC);
+  const importPrefix = data.useForImport
+    ? await resolveImportJobPrefix(recordData)
+    : null;
+  if (importPrefix) await ensureImportCounterSeeded(importPrefix);
+  const importCounterRef = importPrefix
+    ? doc(db, "counters", getImportCounterDoc(importPrefix))
+    : null;
+  let importJobNumber: string | undefined;
 
   const jobNumber = await runTransaction(db, async (transaction) => {
     const counterSnap = await transaction.get(counterRef);
+    const importCounterSnap = importCounterRef
+      ? await transaction.get(importCounterRef)
+      : null;
     const lastSeq = counterSnap.exists() ? (counterSnap.data().lastSeq as number) : 0;
     const next = lastSeq + 1;
     const allocated = formatFreightJobNumber(next);
 
     transaction.set(counterRef, { lastSeq: next }, { merge: true });
+    importJobNumber = undefined;
+    if (importPrefix && importCounterRef) {
+      const importLast = importCounterSnap?.exists()
+        ? (importCounterSnap.data().lastSeq as number)
+        : 0;
+      importJobNumber = formatImportJobNumber(importLast + 1, importPrefix);
+      transaction.set(importCounterRef, { lastSeq: importLast + 1 }, { merge: true });
+    }
     transaction.set(
       newDocRef,
       stripUndefinedDeep({
         ...recordData,
         jobNumber: allocated,
+        importJobNumber,
         etaSort: normalizeEtaSort(data.eta),
         ...flags,
         ...importDefaults,
-        ...buildFreightSearchIndex({ ...recordData, jobNumber: allocated }),
+        ...buildFreightSearchIndex({
+          ...recordData,
+          jobNumber: allocated,
+          importJobNumber,
+        }),
         status: data.status ?? "in_process",
         statusTimeline: timeline,
         createdBy,
@@ -264,10 +339,11 @@ export async function createFreightForward(
     ...(stripUndefinedDeep({
       ...recordData,
       jobNumber,
+      importJobNumber,
       etaSort: normalizeEtaSort(data.eta),
       ...flags,
       ...importDefaults,
-      ...buildFreightSearchIndex({ ...recordData, jobNumber }),
+      ...buildFreightSearchIndex({ ...recordData, jobNumber, importJobNumber }),
       status: data.status ?? "in_process",
       statusTimeline: timeline,
       createdBy,
@@ -295,9 +371,9 @@ export async function createImportLinerJob(
   });
   if (duplicate) throw new Error(duplicate);
 
-  await ensureImportLinerCounterSeeded();
-
   const { jobNumber: _ignored, ...recordData } = data;
+  const importPrefix = await resolveImportJobPrefix(recordData);
+  await ensureImportCounterSeeded(importPrefix);
   const timeline = [
     {
       status: "in_process",
@@ -318,7 +394,7 @@ export async function createImportLinerJob(
   };
 
   const newDocRef = doc(collection(db, "freightForward"));
-  const counterRef = doc(db, "counters", IMPORT_COUNTER_DOC);
+  const counterRef = doc(db, "counters", getImportCounterDoc(importPrefix));
 
   const jobNumber = await runTransaction(db, async (transaction) => {
     const counterSnap = await transaction.get(counterRef);
@@ -326,7 +402,7 @@ export async function createImportLinerJob(
       ? (counterSnap.data().lastSeq as number)
       : 0;
     const next = lastSeq + 1;
-    const allocated = formatImportJobNumber(next);
+    const allocated = formatImportJobNumber(next, importPrefix);
 
     transaction.set(counterRef, { lastSeq: next }, { merge: true });
     transaction.set(
@@ -334,10 +410,15 @@ export async function createImportLinerJob(
       stripUndefinedDeep({
         ...recordData,
         jobNumber: allocated,
+        importJobNumber: allocated,
         etaSort: normalizeEtaSort(data.eta),
         ...flags,
         ...importDefaults,
-        ...buildFreightSearchIndex({ ...recordData, jobNumber: allocated }),
+        ...buildFreightSearchIndex({
+          ...recordData,
+          jobNumber: allocated,
+          importJobNumber: allocated,
+        }),
         status: data.status ?? "in_process",
         statusTimeline: timeline,
         createdBy,
@@ -358,10 +439,11 @@ export async function createImportLinerJob(
     ...(stripUndefinedDeep({
       ...recordData,
       jobNumber,
+      importJobNumber: jobNumber,
       etaSort: normalizeEtaSort(data.eta),
       ...flags,
       ...importDefaults,
-      ...buildFreightSearchIndex({ ...recordData, jobNumber }),
+      ...buildFreightSearchIndex({ ...recordData, jobNumber, importJobNumber: jobNumber }),
       status: data.status ?? "in_process",
       statusTimeline: timeline,
       createdBy,
@@ -428,10 +510,47 @@ export async function updateFreightForward(
       : false;
   }
 
+  // Zone-based Import job number:
+  // - assigned when an FF job is first enabled for Import
+  // - re-assigned when the zone changes to one with a different prefix
+  // Legacy jobs without an importJobNumber are left untouched.
+  let nextImportJobNumber: string | undefined;
+  let nextJobNumber: string | undefined;
+  if (beforeRecord) {
+    const merged: FreightForward = { ...beforeRecord, ...data };
+    if (data.locationType === "cfs") merged.sez = undefined;
+    if (data.locationType === "sez") merged.cfs = undefined;
+    const zoneTouched =
+      data.locationType !== undefined ||
+      data.cfs !== undefined ||
+      data.sez !== undefined;
+    const currentImportNo = beforeRecord.importJobNumber?.trim();
+    const enabling = data.useForImport === true && !beforeRecord.useForImport;
+    if (merged.useForImport && enabling && !currentImportNo) {
+      nextImportJobNumber = await allocateImportJobNumber(
+        await resolveImportJobPrefix(merged)
+      );
+    } else if (merged.useForImport && currentImportNo && zoneTouched) {
+      const prefix = await resolveImportJobPrefix(merged);
+      if (getImportJobNumberPrefix(currentImportNo) !== prefix) {
+        nextImportJobNumber = await allocateImportJobNumber(prefix);
+      }
+    }
+    if (nextImportJobNumber) {
+      patch.importJobNumber = nextImportJobNumber;
+      // Import-created jobs use the Import number as their job number too.
+      if (currentImportNo && beforeRecord.jobNumber === currentImportNo) {
+        nextJobNumber = nextImportJobNumber;
+        patch.jobNumber = nextImportJobNumber;
+      }
+    }
+  }
+
   const mergedForSearch: FreightForward = {
     ...(beforeRecord ?? ({} as FreightForward)),
     ...data,
-    jobNumber: data.jobNumber ?? beforeRecord?.jobNumber,
+    jobNumber: nextJobNumber ?? data.jobNumber ?? beforeRecord?.jobNumber,
+    importJobNumber: nextImportJobNumber ?? beforeRecord?.importJobNumber,
   };
   Object.assign(patch, buildFreightSearchIndex(mergedForSearch));
 
@@ -457,6 +576,8 @@ export async function updateFreightForward(
     const afterRecord: FreightForward = {
       ...beforeRecord,
       ...data,
+      ...(nextImportJobNumber ? { importJobNumber: nextImportJobNumber } : {}),
+      ...(nextJobNumber ? { jobNumber: nextJobNumber } : {}),
       id,
       updatedBy,
     };
@@ -985,6 +1106,9 @@ export async function updateImportBoeChecklist(
     ...before,
     importBoeChecklist: next,
   });
+  if (next.igmInward && !before.importBoeChecklist?.igmInward && !complete) {
+    throw new Error("Complete the checklist before marking IGM inward.");
+  }
   const audit = complete ? stamp(updatedBy) : before.importBoeChecklistAudit;
   const igmInwardChanged = next.igmInward !== !!before.importBoeChecklist?.igmInward;
   const igmInwardAudit = igmInwardChanged
@@ -1569,7 +1693,10 @@ export async function saveImportTTypeBoe(
   } else {
     payload.importTTypeBoeClearanceStatus = deleteField();
   }
-  // T type BE attachment is optional at save/complete — it can be uploaded later.
+  // Save (non-OOC) works without the attachment; completing OOC requires it.
+  if (allCompleted && !hasNamedAttachment(before.importTTypeBoeAttachment)) {
+    throw new Error("Upload the T type BE attachment before completing OOC.");
+  }
   if (allCompleted) {
     payload.importTTypeOocCompleted = true;
     payload.importTTypeOocCompleteAudit = audit;

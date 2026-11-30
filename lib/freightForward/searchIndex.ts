@@ -55,6 +55,7 @@ export function buildFreightSearchIndex(
 
   const searchText = [
     searchJobNumber,
+    norm(item.importJobNumber),
     searchEzRef,
     norm(item.blType),
     searchAgent,

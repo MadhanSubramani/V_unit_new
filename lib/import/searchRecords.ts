@@ -31,6 +31,7 @@ export function buildImportSearchHaystack(
   push(
     [
       item.jobNumber,
+      item.importJobNumber,
       item.ezRefNumber,
       item.consignmentName,
       item.clientName,

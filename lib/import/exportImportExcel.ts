@@ -11,6 +11,7 @@ import {
   getImportDoStatusLabel,
 } from "@/lib/import/linerWorkflow";
 import { getTTypeBoeDateDisplay, getTTypeBoeNoDisplay } from "@/lib/import/boeOutWorkflow";
+import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
 
 export type ImportTableExportRow = Record<string, string>;
 
@@ -21,7 +22,8 @@ export function buildImportTableExportRows(
   extraColumns?: (item: FreightForward) => ImportTableExportRow
 ): ImportTableExportRow[] {
   return records.map((item) => ({
-    "Job No": item.jobNumber ?? "",
+    "Job No": getImportJobNo(item),
+    "FF Job No": getLinkedFfJobNo(item),
     "EZ No": item.ezRefNumber ?? "",
     "EZ Date": formatEzDate(item),
     "BL Type": item.blType ?? "",

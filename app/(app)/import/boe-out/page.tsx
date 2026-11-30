@@ -77,6 +77,7 @@ import {
   ImportTTypeEntry,
   INWARD_BOE_NO_REGEX,
 } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 const PAGE_SIZE = 10;
 
@@ -581,7 +582,7 @@ function BoeOutExpansion({
               T type BE workflow
             </p>
             <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-              {item.jobNumber || "Import"} — inward OOC, T type & duty
+              {getImportJobNo(item) || "Import"} — inward OOC, T type & duty
             </h3>
             <p className="mt-1 text-[11px] text-zinc-500">
               EZ Ref {item.ezRefNumber || "—"} · {item.ezDate || "—"}
@@ -855,7 +856,9 @@ function BoeOutExpansion({
                       (entry) =>
                         INWARD_BOE_NO_REGEX.test(entry.boeNo.trim()) &&
                         Boolean(entry.boeDate)
-                    )
+                    ) ||
+                    (tTypeShowsComplete &&
+                      !hasNamedAttachment(item.importTTypeBoeAttachment))
                   }
                   onClick={tTypeShowsComplete ? completeTType : saveTType}
                   className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
@@ -870,7 +873,7 @@ function BoeOutExpansion({
               )}
               {!hasNamedAttachment(item.importTTypeBoeAttachment) && (
                 <p className="text-[10px] text-amber-700">
-                  T type BE attachment pending — you can upload it later.
+                  T type BE attachment is required to complete OOC.
                 </p>
               )}
             </div>

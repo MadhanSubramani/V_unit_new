@@ -2024,6 +2024,9 @@ const handleStatusUpdate = async (
 
             <div className="grid grid-cols-2 gap-4">
               <Info label="Job Number" value={selected.jobNumber} />
+              {selected.importJobNumber ? (
+                <Info label="Import Job Number" value={selected.importJobNumber} />
+              ) : null}
               <Info label="EZ Ref" value={selected.ezRefNumber} />
               <Info
                 label="Consignment"
@@ -2507,7 +2510,14 @@ const handleStatusUpdate = async (
                       onDoubleClick={() => handleRowDoubleClick(item)}
                       className="cursor-pointer border-b border-zinc-100 transition-colors hover:bg-zinc-50"
                     >
-                      <td className="px-4 py-3 font-medium text-zinc-800">{item.jobNumber || "—"}</td>
+                      <td className="px-4 py-3 font-medium text-zinc-800">
+                        {item.jobNumber || "—"}
+                        {item.useForImport && item.importJobNumber ? (
+                          <span className="mt-0.5 block text-[10px] font-normal text-sky-700">
+                            Import {item.importJobNumber}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-4 py-3 text-zinc-600">{item.ezRefNumber || "—"}</td>
                       <td className="px-4 py-3 text-zinc-600">{item.blType || "—"}</td>
                       <td className="px-4 py-3 text-zinc-600">{item.agent || "—"}</td>

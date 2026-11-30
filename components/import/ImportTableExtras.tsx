@@ -34,6 +34,7 @@ import {
   IMPORT_DATE_FIELD_OPTIONS,
   type ImportDateField,
 } from "@/lib/import/dateFields";
+import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
 
 export function ImportDoTableCells({ item }: { item: FreightForward }) {
   return (
@@ -134,11 +135,16 @@ export function ImportCoreTableHeaders({
 export function ImportCoreTableCells({ item }: { item: FreightForward }) {
   return (
     <>
-      <ImportTableCell
-        value={item.jobNumber}
-        width={105}
-        className="font-medium text-zinc-900"
-      />
+      <td className="px-3 py-3">
+        <span className="block truncate font-medium text-zinc-900" style={{ maxWidth: 105 }}>
+          {getImportJobNo(item) || "—"}
+        </span>
+        {getLinkedFfJobNo(item) ? (
+          <span className="mt-0.5 block truncate text-[10px] text-zinc-400">
+            FF {getLinkedFfJobNo(item)}
+          </span>
+        ) : null}
+      </td>
       <ImportTableCell value={item.ezRefNumber} width={105} />
       <ImportTableCell value={formatEzDate(item)} width={90} />
       <ImportTableCell value={item.blType} width={90} />
@@ -227,7 +233,10 @@ export function ImportSearchDownloadBar({
   onDateFromChange,
   onDateToChange,
   onDateFieldChange,
+  beforeFilters,
 }: {
+  /** Extra controls rendered right after the search box (e.g. zone filter). */
+  beforeFilters?: React.ReactNode;
   search: string;
   onSearchChange: (value: string) => void;
   records: FreightForward[];
@@ -267,6 +276,7 @@ export function ImportSearchDownloadBar({
         placeholder="Search job no, consignee, inward BOE no, MBL, HBL..."
         className="w-full flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
       />
+      {beforeFilters}
       <select
         value={dateField}
         onChange={(event) =>

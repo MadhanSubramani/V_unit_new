@@ -10,6 +10,7 @@ import {
 import { formatEzDate } from "@/lib/import/hbl";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 import { getImportTruckDetails } from "@/lib/import/transportWorkflow";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 export type ImportInOutCard = "pending" | "ewayDone" | "dispatched";
 
@@ -57,7 +58,7 @@ export function missingDeliveryChallanFields(item: FreightForward) {
 
   if (!item.consignmentName?.trim()) missing.push("Consignee name");
   if (!item.importDoAddress?.trim()) missing.push("Delivery address");
-  if (!item.jobNumber?.trim()) missing.push("Job / DC number");
+  if (!getImportJobNo(item)) missing.push("Job / DC number");
   if (!item.inwardBoeNo?.trim()) missing.push("Z type BE No");
   if (!item.inwardBoeDate?.trim()) missing.push("Z type BE Date");
   if (!tNo || tNo === "—") missing.push("T type BE No");

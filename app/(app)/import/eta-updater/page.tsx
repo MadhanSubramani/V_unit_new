@@ -18,6 +18,7 @@ import {
 } from "@/lib/import/permissions";
 import { getCfsList } from "@/lib/cfs/cfs";
 import { getSezList } from "@/lib/sez/sez";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 export default function ImportEtaUpdaterPage() {
   const [vesselName, setVesselName] = useState("");
@@ -214,7 +215,7 @@ export default function ImportEtaUpdaterPage() {
               matches.map((item) => (
                 <tr key={item.id} className="border-t border-zinc-100">
                   <td className="px-3 py-2 font-medium text-zinc-800">
-                    {item.jobNumber || "—"}
+                    {getImportJobNo(item) || "—"}
                   </td>
                   <td className="px-3 py-2 text-zinc-700">
                     {item.consignmentName}

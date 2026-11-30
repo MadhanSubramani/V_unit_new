@@ -42,6 +42,7 @@ import {
   getShipmentMode,
   serializeHblEntries,
 } from "@/lib/import/hbl";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 type OtherDocDraft = {
   name: string;
@@ -376,7 +377,7 @@ export default function ImportJobEditDrawer({
               {readOnly ? "View Import Job" : "Edit Import Job"}
             </h2>
             <p className="text-xs text-zinc-500">
-              {item.jobNumber || "Job"} —{" "}
+              {getImportJobNo(item) || "Job"} —{" "}
               {readOnly
                 ? "shipment details and documents."
                 : "update shipment details and documents."}
@@ -408,7 +409,13 @@ export default function ImportJobEditDrawer({
             <span className="font-medium text-zinc-700">Job No</span>
             <input
               disabled
-              value={item.jobNumber || "—"}
+              value={
+                getImportJobNo(item)
+                  ? item.importJobNumber && item.jobNumber && item.importJobNumber !== item.jobNumber
+                    ? `${getImportJobNo(item)} (FF ${item.jobNumber})`
+                    : getImportJobNo(item)
+                  : "—"
+              }
               className={`${fieldClass("jobNumber")} cursor-not-allowed bg-zinc-100`}
             />
           </label>

@@ -62,6 +62,7 @@ import {
   ImportAccountsBillingStatus,
   ImportAccountsPaymentStatus,
 } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 const PAGE_SIZE = 10;
 
@@ -482,7 +483,7 @@ function AccountsExpansion({
           Accounts workflow
         </p>
         <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-          {item.jobNumber || "Import"} — billing, payment, completion
+          {getImportJobNo(item) || "Import"} — billing, payment, completion
         </h3>
       </div>
 

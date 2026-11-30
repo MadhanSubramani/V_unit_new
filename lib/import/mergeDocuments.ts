@@ -15,6 +15,7 @@ import {
 } from "@/lib/import/blobDownload";
 import { mergeImportDocumentsClient } from "@/lib/import/clientDocumentMerge";
 import { zipStoredFiles } from "@/lib/import/zipBytes";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 export type DownloadFormat = "pdf" | "zip";
 
@@ -33,7 +34,7 @@ async function downloadDocumentsAsZip(
   jobLabel?: string
 ) {
   const folder = sanitizeDownloadFileName(
-    `${jobLabel || item.jobNumber || "import"}-documents`,
+    `${jobLabel || getImportJobNo(item) || "import"}-documents`,
     "import-documents"
   ).replace(/\.pdf$/i, "");
   const entries = buildZipEntryPaths(documents, folder);
@@ -76,6 +77,6 @@ export async function downloadMergedImportDocuments(
   }
 
   const pdfBytes = await mergeImportDocumentsClient(documents);
-  const fileName = `${jobLabel || item.jobNumber || "import"}-documents.pdf`;
+  const fileName = `${jobLabel || getImportJobNo(item) || "import"}-documents.pdf`;
   openPdfInNewTab(pdfBytes, fileName);
 }

@@ -4,14 +4,57 @@ import { getContainersFromRecord } from "@/lib/freightForward/containers";
 import { formatEzDate } from "@/lib/import/hbl";
 import { getTTypeBoeDateDisplay, getTTypeBoeNoDisplay } from "@/lib/import/boeOutWorkflow";
 import { getImportTruckDetails } from "@/lib/import/transportWorkflow";
+import { getImportJobNo, getImportZonePrefixForItem } from "@/lib/import/jobNumber";
+import { getCfsList } from "@/lib/cfs/cfs";
+import { getSezList } from "@/lib/sez/sez";
+import { Cfs } from "@/types/cfs";
+import { Sez } from "@/types/sez";
 
-const COMPANY = {
+type ChallanCompany = {
+  name: string;
+  address: string;
+  gst: string;
+  contact: string;
+};
+
+/** Default (J Matadee / other zones). */
+const COMPANY_DEFAULT: ChallanCompany = {
   name: "V UNIT Logistics India Private Limited",
   address:
     "No. SG-5, J. Matadee - FTWZ, Mannur, Valarpuram Village, Sriperumbudur, Kanchipuram District - 602105",
   gst: "GST No:33AAJCV5466B2ZC",
   contact: "CONTACT  :+91 9600802609 / +91 9003440231",
 };
+
+/** From-address per zone prefix (HVS = Sri City, NDR = Nandiambakkam). */
+const COMPANY_BY_ZONE: Record<string, ChallanCompany> = {
+  NDR: {
+    name: "V UNIT Logistics India Private Limited",
+    address:
+      "Warehouse No 2, Nandiambakkam Port Road, Nandiambakkam, Taluk, Chennai, Tamil Nadu 600120",
+    gst: "GST : 33AAJCV5466B2ZC",
+    contact: "Contact : +91 95007 41207",
+  },
+  HVS: {
+    name: "HVS TRIBUTE INDIA PRIVATE LIMITED",
+    address:
+      "No. 272 & 273, Sri City, Mallavaripalem Village, Sathyavedu Mandal - 517646",
+    gst: "GST : 37AAGCH7449P2ZP",
+    contact: "Contact : +91 95858 12593",
+  },
+};
+
+async function resolveChallanCompany(item: FreightForward): Promise<ChallanCompany> {
+  let cfsList: Cfs[] = [];
+  let sezList: Sez[] = [];
+  try {
+    [cfsList, sezList] = await Promise.all([getCfsList(), getSezList()]);
+  } catch {
+    // Masters unavailable — resolve from job number / stored value only.
+  }
+  const prefix = getImportZonePrefixForItem(item, cfsList, sezList);
+  return COMPANY_BY_ZONE[prefix] ?? COMPANY_DEFAULT;
+}
 
 function todayParts() {
   const now = new Date();
@@ -25,6 +68,8 @@ function todayParts() {
 }
 
 export async function generateDeliveryChallanPdf(item: FreightForward) {
+  const COMPANY = await resolveChallanCompany(item);
+  const jobNo = getImportJobNo(item);
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = pdf.internal.pageSize.getWidth();
   const margin = 12;
@@ -75,7 +120,7 @@ export async function generateDeliveryChallanPdf(item: FreightForward) {
   pdf.text(addressLines, leftX, y + 5);
 
   const meta = [
-    ["DC No.", `JMFTWZ/${now.year}/${item.jobNumber || "—"}`],
+    ["DC No.", `JMFTWZ/${now.year}/${jobNo || "—"}`],
     ["Gate Out Date", now.date],
     ["Z - BOE No. & Date", `${item.inwardBoeNo || "—"} / ${item.inwardBoeDate || "—"}`],
     ["T - BOE No. & Date", `${tNo === "—" ? "—" : tNo} / ${tDate === "—" ? "—" : tDate}`],
@@ -144,7 +189,7 @@ export async function generateDeliveryChallanPdf(item: FreightForward) {
   y += 28;
   pdf.text("Received the packages as stated above", leftX, y);
   pdf.setFont("helvetica", "bold");
-  pdf.text("For V UNIT Logistics India Private Limited", rightX, y);
+  pdf.text(`For ${COMPANY.name}`, rightX, y);
   y += 12;
   pdf.setFont("helvetica", "normal");
   pdf.text("Receiver Signature: __________________", leftX, y);
@@ -154,6 +199,6 @@ export async function generateDeliveryChallanPdf(item: FreightForward) {
   y += 8;
   pdf.text(`Time: ${now.time}`, leftX, y);
 
-  const fileName = `${item.jobNumber || "import"}-delivery-challan.pdf`;
+  const fileName = `${jobNo || "import"}-delivery-challan.pdf`;
   pdf.save(fileName);
 }

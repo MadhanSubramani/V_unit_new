@@ -13,6 +13,7 @@ import {
 } from "@/lib/freightForward/freightForward";
 import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { FreightForward } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 function formatDeletedAt(value: unknown) {
   if (!value) return "—";
@@ -193,7 +194,7 @@ export default function ImportTrashPage() {
                     />
                   </td>
                   <td className="px-3 py-3 font-medium">
-                    {item.jobNumber || "—"}
+                    {getImportJobNo(item) || "—"}
                   </td>
                   <td className="px-3 py-3">{item.consignmentName || "—"}</td>
                   <td className="px-3 py-3">{item.mbl || "—"}</td>

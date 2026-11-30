@@ -62,12 +62,14 @@ export function matchesImportBoeInCard(
   switch (card) {
     case "inProcess":
       return !completed;
+    // Sequential stages — a job sits in exactly one card at a time:
+    // Pending Checklist → Inward Pending → Unfiled BOE → Filed BOE → Completed
     case "pendingChecklist":
-      return !completed && !checklistDone;
+      return !completed && !filed && !checklistDone;
     case "inwardPending":
-      return !completed && !igmInwardDone;
+      return !completed && !filed && checklistDone && !igmInwardDone;
     case "unfiledBoe":
-      return !completed && checklistDone && igmInwardDone && !filed;
+      return !completed && !filed && checklistDone && igmInwardDone;
     case "filedBoe":
       return !completed && filed;
     case "completed":

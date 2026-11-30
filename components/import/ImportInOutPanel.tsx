@@ -32,6 +32,7 @@ import {
   ImportVehicleChange,
   ImportYesNo,
 } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 const LORRY_TYPES = ["40", "20", "Closed Truck", "Open Truck"];
 const DOC_TYPES: ImportInOutDocType[] = ["DTA", "ZONE TO ZONE", "EXPORT"];
@@ -100,7 +101,7 @@ export default function ImportInOutPanel({
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white p-4">
       <h3 className="text-sm font-semibold text-zinc-900">
-        {item.jobNumber} — In & Out
+        {getImportJobNo(item)} — In & Out
       </h3>
       <dl className="mt-3 grid gap-2 text-[11px] sm:grid-cols-2">
         <div>

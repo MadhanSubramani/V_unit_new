@@ -69,6 +69,7 @@ import {
   ImportBoeFilingStatus,
   INWARD_BOE_NO_REGEX,
 } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 const PAGE_SIZE = 10;
 
@@ -553,7 +554,7 @@ function BoeExpansion({
               Z type BE workflow
             </p>
             <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-              {item.jobNumber || "Import"} — checklist, IGM inward, filing, inward
+              {getImportJobNo(item) || "Import"} — checklist, IGM inward, filing, inward
             </h3>
           </div>
           {isAdmin && completed && (
@@ -680,13 +681,35 @@ function BoeExpansion({
           )}
         </section>
 
-        <section className="rounded-xl border border-zinc-200 p-4">
+        <section
+          className={`rounded-xl border p-4 ${
+            checklistDone ? "border-zinc-200 bg-white" : "border-zinc-200 bg-zinc-50/80"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
-              {igmInwardDone ? <Check size={14} strokeWidth={3} /> : "2"}
+            <span
+              className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${
+                checklistDone || igmInwardDone
+                  ? "bg-zinc-900 text-white"
+                  : "bg-zinc-200 text-zinc-500"
+              }`}
+            >
+              {igmInwardDone ? (
+                <Check size={14} strokeWidth={3} />
+              ) : checklistDone ? (
+                "2"
+              ) : (
+                <LockKeyhole size={13} />
+              )}
             </span>
             <h3 className="text-sm font-semibold text-zinc-900">IGM Inward</h3>
           </div>
+          {!checklistDone && !igmInwardDone ? (
+            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+              <LockKeyhole size={12} />
+              Complete checklist first
+            </p>
+          ) : (
           <div
             className="mt-3 space-y-2"
             onClick={(event) => event.stopPropagation()}
@@ -718,6 +741,7 @@ function BoeExpansion({
               </p>
             )}
           </div>
+          )}
           <ImportAuditLine audit={item.importBoeIgmInwardAudit} />
         </section>
 
@@ -745,11 +769,7 @@ function BoeExpansion({
           {!readyToFile ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              {checklistDone
-                ? "Mark IGM inward first"
-                : igmInwardDone
-                  ? "Complete checklist first"
-                  : "Complete checklist and IGM inward first"}
+              {checklistDone ? "Mark IGM inward first" : "Complete checklist first"}
             </p>
           ) : (
             <div

@@ -76,6 +76,7 @@ import {
   ImportWorkflowSection,
   IMPORT_DO_REMARK_OPTIONS,
 } from "@/types/freightForward";
+import { getImportJobNo } from "@/lib/import/jobNumber";
 
 const PAGE_SIZE = 10;
 
@@ -612,7 +613,7 @@ function Row({
                       Import workflow
                     </p>
                     <h3 className="mt-1 truncate text-sm font-semibold">
-                      {item.jobNumber || "Freight Forward"} workflow
+                      {getImportJobNo(item) || "Freight Forward"} workflow
                     </h3>
                   </div>
                   <div className="w-full min-w-0">

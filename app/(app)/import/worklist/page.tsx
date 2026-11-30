@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import ImportJobEditDrawer from "@/components/import/ImportJobEditDrawer";
@@ -19,7 +19,12 @@ import {
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
   IMPORT_TABLE_HEAD_CLASS,
+  useImportLocationLookups,
 } from "@/components/import/ImportTableExtras";
+import {
+  buildImportZoneOptions,
+  matchesImportZone,
+} from "@/lib/import/zoneFilter";
 import {
   ImportCurrentStatusCell,
   useCfsScopedImportRecords,
@@ -58,6 +63,13 @@ export default function ImportWorklistPage() {
   const [user] = useState(() => parseImportSessionUser());
   const canAct = canActOnImportModule(user, "worklist");
   const canDelete = isImportAdmin(user);
+  const isAdmin = isImportAdmin(user);
+  const [zoneId, setZoneId] = useState("all");
+  const { cfsList, sezList } = useImportLocationLookups();
+  const zoneOptions = useMemo(
+    () => buildImportZoneOptions(cfsList, sezList),
+    [cfsList, sezList]
+  );
 
   const handleColumnSort = (key: ImportSortKey) => {
     const next = toggleImportSort(sortKey, sortDir, key);
@@ -81,7 +93,15 @@ export default function ImportWorklistPage() {
     void reload();
   }, []);
 
-  const scoped = useCfsScopedImportRecords(records);
+  const cfsScoped = useCfsScopedImportRecords(records);
+  // Admin zone filter (normal users are already limited to their zones).
+  const scoped = useMemo(
+    () =>
+      isAdmin && zoneId !== "all"
+        ? cfsScoped.filter((item) => matchesImportZone(item, zoneId, zoneOptions))
+        : cfsScoped,
+    [cfsScoped, isAdmin, zoneId, zoneOptions]
+  );
   const completedCount = scoped.filter(isImportAccountsCompleted).length;
   const inProgressCount = scoped.length - completedCount;
 
@@ -119,7 +139,7 @@ export default function ImportWorklistPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <ModuleHeader
           title="Import — Job List"
-          description="All IMP sequence jobs and Freight Forward jobs enabled for Import."
+          description="All Import jobs (HVS / JMF / NDR zone sequences) and Freight Forward jobs enabled for Import."
         />
         {canAct ? (
         <button
@@ -169,6 +189,28 @@ export default function ImportWorklistPage() {
           setPage(0);
           setDateField(value);
         }}
+        beforeFilters={
+          isAdmin ? (
+            <select
+              value={zoneId}
+              onChange={(event) => {
+                setPage(0);
+                setZoneId(event.target.value);
+              }}
+              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500"
+              title="Zone"
+            >
+              <option value="all">All zones</option>
+              {zoneOptions.map((zone) => (
+                <option key={zone.id} value={zone.id}>
+                  {zone.name || zone.code}
+                  {zone.code && zone.name ? ` (${zone.code})` : ""} ·{" "}
+                  {zone.kind.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          ) : null
+        }
         records={filtered}
         filePrefix="import-job-list"
       />
