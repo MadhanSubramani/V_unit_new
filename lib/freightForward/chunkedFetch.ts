@@ -9,13 +9,14 @@ import {
   QueryConstraint,
   QueryDocumentSnapshot,
   startAfter,
-  where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { col } from "@/lib/firebaseEnv";
 import { FreightForward } from "@/types/freightForward";
-import { buildFreightSearchIndex } from "@/lib/freightForward/searchIndex";
-import { getLiveImportRecordsIfReady } from "@/lib/import/importLiveStore";
+import {
+  getAllFreightRecords,
+  markFreightSyncDirty,
+} from "@/lib/freightForward/freightSyncStore";
 
 const REF = () => collection(db, col("freightForward"));
 
@@ -29,17 +30,6 @@ function docToRecord(
     id: docSnap.id,
     ...(docSnap.data() as Omit<FreightForward, "id">),
   };
-}
-
-function isFirestoreIndexError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const code = (error as { code?: string }).code;
-  const message = String((error as { message?: string }).message ?? "");
-  return (
-    code === "failed-precondition" ||
-    message.includes("requires an index") ||
-    message.includes("currently building")
-  );
 }
 
 async function fetchChunksWithConstraints(
@@ -83,62 +73,23 @@ export async function fetchFreightForwardChunks(
   return fetchChunksWithConstraints(ordered, chunkSize);
 }
 
-/** Active (non-deleted) import-flagged jobs, chunked + short TTL cache. */
-let importLinerCache: {
-  records: FreightForward[];
-  expires: number;
-} | null = null;
-let importLinerFetchPromise: Promise<FreightForward[]> | null = null;
-const IMPORT_CACHE_TTL_MS = 120_000;
-
+/** Active (non-deleted) import-flagged jobs, from the shared synced store. */
 export function invalidateImportLinerCache() {
-  importLinerCache = null;
-  importLinerFetchPromise = null;
+  markFreightSyncDirty();
 }
 
 export async function fetchAllImportLinerRecords(): Promise<FreightForward[]> {
-  // An Import page is open: the live listener already has the latest jobs.
-  const live = getLiveImportRecordsIfReady();
-  if (live) return [...live];
-
-  const now = Date.now();
-  if (importLinerCache && importLinerCache.expires > now) {
-    return importLinerCache.records;
-  }
-  if (importLinerFetchPromise) return importLinerFetchPromise;
-
-  importLinerFetchPromise = (async () => {
-    try {
-      let records: FreightForward[];
-      try {
-        records = (
-          await fetchFreightForwardChunks([where("useForImport", "==", true)])
-        ).filter((item) => !item.isDeleted);
-      } catch (error) {
-        if (!isFirestoreIndexError(error)) throw error;
-        console.warn(
-          "Import liner chunked fetch falling back to full scan (index missing).",
-          error
-        );
-        const all = await fetchAllFreightForwardRecords();
-        records = all.filter((item) => item.useForImport && !item.isDeleted);
-      }
-      importLinerCache = {
-        records: records.map((item) =>
-          item.searchText ? item : { ...item, ...buildFreightSearchIndex(item) }
-        ),
-        expires: Date.now() + IMPORT_CACHE_TTL_MS,
-      };
-      return importLinerCache.records;
-    } finally {
-      importLinerFetchPromise = null;
-    }
-  })();
-
-  return importLinerFetchPromise;
+  const all = await getAllFreightRecords();
+  return all.filter((item) => item.useForImport && !item.isDeleted);
 }
 
-/** All freightForward docs in chunks (used by client list/search fallback). */
-export async function fetchAllFreightForwardRecords(): Promise<FreightForward[]> {
-  return fetchFreightForwardChunks([]);
+/**
+ * Every freightForward job (incl. trashed) from the shared synced store:
+ * IndexedDB copy + only changed jobs from the server (see freightSyncStore).
+ * `fresh: true` always checks the server for changes first.
+ */
+export async function fetchAllFreightForwardRecords(
+  options: { fresh?: boolean } = {}
+): Promise<FreightForward[]> {
+  return getAllFreightRecords(options);
 }

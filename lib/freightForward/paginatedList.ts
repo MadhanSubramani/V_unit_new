@@ -33,7 +33,6 @@ import { computePipelineFlags } from "@/lib/freightForward/pipelineFlags";
 
 const REF = () => collection(db, col("freightForward"));
 
-const CLIENT_CACHE_TTL_MS = 120_000;
 /** When soft-deleted rows shrink a server page, over-fetch up to this multiple. */
 const SERVER_PAGE_FETCH_MULTIPLIER = 3;
 
@@ -58,15 +57,9 @@ export interface FreightListPage {
   mode: "server" | "client";
 }
 
-let clientRecordsCache: {
-  records: FreightForward[];
-  expires: number;
-} | null = null;
-let clientFetchPromise: Promise<FreightForward[]> | null = null;
-
 export function invalidateFreightForwardListCache() {
-  clientRecordsCache = null;
-  clientFetchPromise = null;
+  // The synced store stays current via its live listener; after this browser's
+  // own saves the next read also asks the server for changes first.
   invalidateImportLinerCache();
 }
 
@@ -226,34 +219,19 @@ function filterRecordsForRequest(
   return sortFreightRecords(filtered, request.sortKey, request.sortDir);
 }
 
+/** Hydrated copies are reused until the underlying job object changes. */
+const hydratedCache = new WeakMap<FreightForward, FreightForward>();
+
 async function fetchAllRecordsForClient(): Promise<FreightForward[]> {
-  const now = Date.now();
-  if (clientRecordsCache && clientRecordsCache.expires > now) {
-    return clientRecordsCache.records;
-  }
-
-  if (clientFetchPromise) {
-    return clientFetchPromise;
-  }
-
-  clientFetchPromise = (async () => {
-    try {
-      // Chunked full scan — no silent 5000 ceiling; preserves search/sort UX.
-      // Hydrate missing search* fields in memory (legacy docs) for faster filters.
-      const records = (await fetchAllFreightForwardRecords()).map(
-        hydrateFreightRecord
-      );
-      clientRecordsCache = {
-        records,
-        expires: Date.now() + CLIENT_CACHE_TTL_MS,
-      };
-      return records;
-    } finally {
-      clientFetchPromise = null;
+  const records = await fetchAllFreightForwardRecords();
+  return records.map((record) => {
+    let hydrated = hydratedCache.get(record);
+    if (!hydrated) {
+      hydrated = hydrateFreightRecord(record);
+      hydratedCache.set(record, hydrated);
     }
-  })();
-
-  return clientFetchPromise;
+    return hydrated;
+  });
 }
 
 async function fetchClientListPage(

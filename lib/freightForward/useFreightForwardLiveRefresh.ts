@@ -2,28 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import {
-  collection,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  Timestamp,
-  where,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { col } from "@/lib/firebaseEnv";
-import { invalidateFreightForwardListCache } from "@/lib/freightForward/paginatedList";
+  getFreightSyncState,
+  subscribeFreightSync,
+} from "@/lib/freightForward/freightSyncStore";
 
 const DEBOUNCE_MS = 800;
 
 /**
  * Calls `onChange` shortly after any job in the collection is saved — by this
- * user or anyone else — so server-paginated pages can refresh in place.
+ * user or anyone else — so the Freight Forward list refreshes in place.
  *
- * Costs one document read per change: it listens only to the most recently
- * updated job. The `>=` filter keeps only real Timestamp values, so legacy
- * documents with a broken `updatedAt` cannot hide newer changes. While the tab
- * is hidden, a single refresh is deferred until it becomes visible again.
+ * Uses the shared freightForward sync store (one live listener that only
+ * receives changed jobs), so no extra reads. While the tab is hidden, a single
+ * refresh is deferred until it becomes visible again.
  */
 export function useFreightForwardLiveRefresh(onChange: () => void, enabled = true) {
   const callback = useRef(onChange);
@@ -33,14 +24,11 @@ export function useFreightForwardLiveRefresh(onChange: () => void, enabled = tru
 
   useEffect(() => {
     if (!enabled) return;
-    let baseline: string | null = null;
+    let baseline = getFreightSyncState().ready ? getFreightSyncState().records : null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let pendingWhileHidden = false;
 
-    const run = () => {
-      invalidateFreightForwardListCache();
-      callback.current();
-    };
+    const run = () => callback.current();
     const schedule = () => {
       if (document.visibilityState === "hidden") {
         pendingWhileHidden = true;
@@ -56,30 +44,17 @@ export function useFreightForwardLiveRefresh(onChange: () => void, enabled = tru
       }
     };
 
-    const latestChange = query(
-      collection(db, col("freightForward")),
-      where("updatedAt", ">=", Timestamp.fromMillis(0)),
-      orderBy("updatedAt", "desc"),
-      limit(1)
-    );
-    const unsubscribe = onSnapshot(
-      latestChange,
-      (snapshot) => {
-        const top = snapshot.docs[0];
-        const updatedAt = top?.get("updatedAt");
-        const key = top
-          ? `${top.id}:${updatedAt instanceof Timestamp ? updatedAt.toMillis() : ""}`
-          : "";
-        if (baseline === null) {
-          baseline = key; // first result = what the page just loaded
-          return;
-        }
-        if (key === baseline) return;
-        baseline = key;
-        schedule();
-      },
-      (error) => console.warn("Freight Forward live refresh unavailable:", error)
-    );
+    const unsubscribe = subscribeFreightSync(() => {
+      const current = getFreightSyncState();
+      if (!current.ready || current.error) return;
+      if (baseline === null) {
+        baseline = current.records; // first load = what the page is loading now
+        return;
+      }
+      if (current.records === baseline) return;
+      baseline = current.records;
+      schedule();
+    });
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {

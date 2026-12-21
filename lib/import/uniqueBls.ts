@@ -29,7 +29,8 @@ export async function findDuplicateBlConflict(input: {
   const hbls = new Set(collectHblNumbers(input));
   if (!mbl && !hbls.size) return null;
 
-  const records = await fetchAllFreightForwardRecords();
+  // Always ask the server for changes first: another user may have just saved.
+  const records = await fetchAllFreightForwardRecords({ fresh: true });
   for (const row of records as FreightForward[]) {
     if (row.isDeleted) continue;
     if (input.excludeId && row.id === input.excludeId) continue;

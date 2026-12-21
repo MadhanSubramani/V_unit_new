@@ -539,7 +539,7 @@ export default function FreightForwardPage() {
   // ── Load card counts via getCountFromServer ────────────────────────────────
   const loadCounts = useCallback(async () => {
     try {
-      invalidateFreightForwardListCache();
+      // Counts come from the live synced store; saves mark it for a server check.
       const counts = await getFreightForwardCardCounts();
       setCardCounts(counts);
     } catch (error) {
@@ -961,6 +961,8 @@ const handleStatusUpdate = async (
 
     const dupErrors: FormErrors = {};
     let dupMessage = "";
+    // Check against the latest server data (another user may have just saved).
+    invalidateFreightForwardListCache();
 
     const findCandidates = async (searchField: string, searchValue: string) => {
       const result = await getFreightForwardPaginated({

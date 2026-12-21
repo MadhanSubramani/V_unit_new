@@ -41,6 +41,14 @@ import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
 
 
+type WorklistCard = "inProgress" | "completed";
+
+/** Same rule as the card counts and the row's Completed / In Process badge. */
+function matchesWorklistCard(item: FreightForward, card: WorklistCard) {
+  const completed = isImportAccountsCompleted(item);
+  return card === "completed" ? completed : !completed;
+}
+
 export default function ImportWorklistPage() {
   const { records, setRecords, loading, loadError } = useLiveImportRecords();
   const [search, setSearch] = useState("");
@@ -51,6 +59,8 @@ export default function ImportWorklistPage() {
   const [pageSize, setPageSize] = useImportPageSize();
   const [sortKey, setSortKey] = useState<ImportSortKey>("eta");
   const [sortDir, setSortDir] = useState<ImportSortDir>("asc");
+  /** Tapping a card filters the list; tapping it again shows all jobs. */
+  const [activeCard, setActiveCard] = useState<WorklistCard | null>(null);
   const [error, setError] = useState("");
   const shownError = error || (loadError ? "Unable to load Import job list." : "");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -84,7 +94,14 @@ export default function ImportWorklistPage() {
     pageSize,
     sortKey,
     sortDir,
+    activeCard,
+    matchesCard: matchesWorklistCard as (item: FreightForward, card: string) => boolean,
   });
+
+  const cards: { key: WorklistCard; label: string; value: number }[] = [
+    { key: "inProgress", label: "In Progress", value: inProgressCount },
+    { key: "completed", label: "Completed", value: completedCount },
+  ];
 
   const closeDetailDrawer = () => {
     setActiveItem(null);
@@ -122,18 +139,29 @@ export default function ImportWorklistPage() {
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-            In Progress
-          </p>
-          <p className="mt-1 text-2xl font-bold text-zinc-900">{inProgressCount}</p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-            Completed
-          </p>
-          <p className="mt-1 text-2xl font-bold text-zinc-900">{completedCount}</p>
-        </div>
+        {cards.map((card) => {
+          const selected = activeCard === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => {
+                setPage(0);
+                setActiveCard((current) => (current === card.key ? null : card.key));
+              }}
+              className={`rounded-xl border px-4 py-3 text-left transition ${
+                selected
+                  ? "border-zinc-400 bg-white shadow-md ring-1 ring-zinc-300"
+                  : "border-zinc-200 bg-zinc-50 hover:bg-white hover:shadow-sm"
+              }`}
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                {card.label}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-zinc-900">{card.value}</p>
+            </button>
+          );
+        })}
       </div>
 
       <ImportSearchDownloadBar
