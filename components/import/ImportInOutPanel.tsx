@@ -5,6 +5,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import ImportAuditLine from "@/components/import/ImportAuditLine";
 import ImportJobDocumentsPanel from "@/components/import/ImportJobDocumentsPanel";
 import ImportSectionRemarks from "@/components/import/ImportSectionRemarks";
+import ImportJobSummary from "@/components/import/ImportJobSummary";
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
 import {
   addImportSectionRemark,
@@ -102,11 +103,15 @@ export default function ImportInOutPanel({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white p-4">
+    <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+      <ImportJobSummary item={item} />
+      <div className="space-y-4 p-4">
       <h3 className="text-sm font-semibold text-zinc-900">
         {getImportJobNo(item)} — In & Out
       </h3>
-      <dl className="mt-3 grid gap-2 text-[11px] sm:grid-cols-2">
+      <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <InOutHeading title="Delivery details" />
+      <dl className="mt-3 grid gap-x-6 gap-y-3 text-[11px] sm:grid-cols-3">
         <div>
           <dt className="text-zinc-500">Client name</dt>
           <dd className="font-medium">{item.importDoName || "—"}</dd>
@@ -115,20 +120,22 @@ export default function ImportInOutPanel({
           <dt className="text-zinc-500">Client number</dt>
           <dd className="font-medium">{item.importDoNumber || "—"}</dd>
         </div>
-        <div className="sm:col-span-2">
-          <dt className="text-zinc-500">Delivery address</dt>
-          <dd className="font-medium">{item.importDoAddress || "—"}</dd>
-        </div>
         <div>
           <dt className="text-zinc-500">Place of delivery</dt>
           <dd className="font-medium">{item.importDoPlaceOfDelivery || "—"}</dd>
         </div>
+        <div className="sm:col-span-3">
+          <dt className="text-zinc-500">Delivery address</dt>
+          <dd className="font-medium">{item.importDoAddress || "—"}</dd>
+        </div>
       </dl>
+      </section>
       <div
-        className="mt-3 space-y-2 text-xs"
+        className="space-y-4 text-xs"
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="font-medium text-zinc-700">E waybill</p>
+        <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <InOutHeading step={1} title="E waybill" />
         <div className="flex gap-4">
           {(["yes", "no"] as ImportYesNo[]).map((value) => (
             <label
@@ -164,8 +171,13 @@ export default function ImportInOutPanel({
             Upload the e-waybill attachment before filling further fields.
           </p>
         )}
+        <ImportAuditLine audit={item.importEwayBillAudit} />
+        </section>
+        <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <InOutHeading step={2} title="Delivery challan & dispatch advice" />
+        <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="font-medium text-zinc-700">Doc type</span>
+          <span className="block font-medium text-zinc-700">Doc type</span>
           <select
             value={item.importInOutDocType ?? ""}
             disabled={busy || !canAct || furtherLocked}
@@ -181,7 +193,7 @@ export default function ImportInOutPanel({
                 )
               )
             }
-            className="mt-1 w-full max-w-xs rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px]"
+            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
           >
             <option value="">Select</option>
             {DOC_TYPES.map((type) => (
@@ -192,7 +204,7 @@ export default function ImportInOutPanel({
           </select>
         </label>
         <label className="block">
-          <span className="font-medium text-zinc-700">Lorry type</span>
+          <span className="block font-medium text-zinc-700">Lorry type</span>
           <select
             value={item.importInOutLorryType ?? ""}
             disabled={busy || !canAct || furtherLocked}
@@ -208,7 +220,7 @@ export default function ImportInOutPanel({
                 )
               )
             }
-            className="mt-1 w-full max-w-xs rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px]"
+            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
           >
             <option value="">Select</option>
             {LORRY_TYPES.map((type) => (
@@ -218,6 +230,7 @@ export default function ImportInOutPanel({
             ))}
           </select>
         </label>
+        </div>
         <button
           type="button"
           disabled={busy || furtherLocked}
@@ -227,6 +240,7 @@ export default function ImportInOutPanel({
           Generate delivery challan
         </button>
 
+        <div className="border-t border-zinc-100 pt-3">
         <ImportNamedFileField
           item={item}
           field="importDispatchAdviceAttachment"
@@ -236,10 +250,12 @@ export default function ImportInOutPanel({
           disabled={busy || !canAct || furtherLocked}
           onUpdated={onUpdated}
         />
+        </div>
+        </section>
 
         {showDispatch && !furtherLocked && (
-          <div className="space-y-3 border-t border-zinc-200 pt-3">
-            <p className="font-medium text-zinc-700">Transport / vehicle</p>
+          <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <InOutHeading step={3} title="Transport / vehicle" />
             {!dutyFinal ? (
               <p className="text-[11px] text-zinc-500">
                 Mark duty as Final before vehicle change or dispatch.
@@ -471,11 +487,11 @@ export default function ImportInOutPanel({
                 </div>
               </>
             )}
-          </div>
+          </section>
         )}
       </div>
-      <ImportAuditLine audit={item.importEwayBillAudit} />
       <ImportSectionRemarks
+        variant="card"
         remarks={item.importInOutRemarks ?? []}
         busy={busy}
         canAct={canAct}
@@ -485,6 +501,7 @@ export default function ImportInOutPanel({
           )
         }
       />
+      </div>
       {showDocuments ? (
         <ImportJobDocumentsPanel
           item={item}
@@ -504,6 +521,27 @@ export default function ImportInOutPanel({
         onCancel={() => setMissing(null)}
         onConfirm={() => setMissing(null)}
       />
+    </div>
+  );
+}
+
+function InOutHeading({ step, title }: { step?: number; title: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      {step ? (
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
+          {step}
+        </span>
+      ) : null}
+      <h4
+        className={
+          step
+            ? "text-sm font-semibold text-zinc-900"
+            : "text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500"
+        }
+      >
+        {title}
+      </h4>
     </div>
   );
 }

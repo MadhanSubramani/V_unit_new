@@ -31,3 +31,62 @@ body {
   color: var(--foreground);
   min-height: 100vh;
 }
+
+/* ---------- Motion ---------- */
+@theme {
+  --ease-smooth: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-page-in: page-in 280ms var(--ease-smooth) backwards;
+  --animate-fade-in: fade-in 180ms ease-out backwards;
+  --animate-pop-in: pop-in 200ms var(--ease-smooth) backwards;
+  --animate-slide-in-right: slide-in-right 300ms var(--ease-smooth) backwards;
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/* Smooth hover/focus/state changes on every control (utilities still win). */
+@layer base {
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="menuitem"] {
+    transition-property: color, background-color, border-color, outline-color,
+      text-decoration-color, fill, stroke, opacity, box-shadow;
+    transition-timing-function: var(--ease-smooth);
+    transition-duration: 150ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

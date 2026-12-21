@@ -11,11 +11,14 @@ import {
   Plus,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
+import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportAuditLine from "@/components/import/ImportAuditLine";
 import ImportDoStatusPanel from "@/components/import/ImportDoStatusPanel";
 import ImportJobDocumentsPanel from "@/components/import/ImportJobDocumentsPanel";
 import ImportSectionProgress from "@/components/import/ImportSectionProgress";
+import ImportJobSummary from "@/components/import/ImportJobSummary";
 import {
   ImportCoreTableCells,
   ImportCoreTableHeaders,
@@ -100,7 +103,6 @@ export default function ImportBoeOutPage() {
   const [error, setError] = useState("");
   const shownError = error || (loadError ? "Unable to load T type BE jobs." : "");
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
-  const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
   const canExpand = canExpandImportRow(user, "ttype");
   const canAct = canActOnImportModule(user, "ttype");
@@ -112,16 +114,6 @@ export default function ImportBoeOutPage() {
     setSortDir(next.sortDir);
   };
 
-
-  useEffect(() => {
-    const container = tableScrollRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setPanelWidth(entry.contentRect.width);
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   const userScoped = useCfsScopedImportRecords(records);
   const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
@@ -182,13 +174,10 @@ export default function ImportBoeOutPage() {
                   current === card.key ? null : card.key
                 );
               }}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
-                selected
-                  ? "border-zinc-400 bg-white shadow-md ring-1 ring-zinc-300"
-                  : "border-zinc-200 bg-zinc-50 hover:bg-white hover:shadow-sm"
-              }`}
+              className={countCardClass(selected)}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <span className={countCardDotClass(card.label)} />
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
@@ -238,7 +227,7 @@ export default function ImportBoeOutPage() {
         <table className="min-w-[1280px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-3" />
+              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -272,7 +261,7 @@ export default function ImportBoeOutPage() {
                   canExpand={canExpand}
                   canAct={canAct}
                   isAdmin={isAdmin}
-                  panelWidth={panelWidth}
+                  nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
                   onToggle={() =>
                     setExpandedId((current) =>
                       current === item.id ? null : item.id ?? null
@@ -332,7 +321,7 @@ function BoeOutRow({
   canExpand,
   canAct,
   isAdmin,
-  panelWidth,
+  nav,
   onToggle,
   onBusy,
   onError,
@@ -345,7 +334,7 @@ function BoeOutRow({
   canExpand: boolean;
   canAct: boolean;
   isAdmin: boolean;
-  panelWidth: number;
+  nav: ImportDrawerNav;
   onToggle: () => void;
   onBusy: (id: string | null) => void;
   onError: (message: string) => void;
@@ -357,11 +346,11 @@ function BoeOutRow({
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 ${
+        className={`border-t border-zinc-100 transition-colors ${
           canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        }`}
+        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
       >
-        <td className="px-2 py-3 text-zinc-400">
+        <td className="px-2 py-2.5 text-zinc-400">
           {canExpand ? (
             expanded ? (
               <ChevronDown size={15} />
@@ -378,7 +367,7 @@ function BoeOutRow({
               <ImportCurrentStatusCell item={item} module="ttype" />
             ),
             status: (
-              <td className="px-3 py-3">
+              <td className="px-3 py-2.5">
                 {busy ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
                     <LoaderCircle size={12} className="animate-spin" />
@@ -401,12 +390,12 @@ function BoeOutRow({
         />
       </tr>
       {canExpand && expanded && (
-        <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={27} className="p-0">
-            <div
-              className="sticky left-0 min-w-0 p-3"
-              style={panelWidth ? { width: panelWidth } : undefined}
-            >
+        <ImportSideDrawer
+          section="T type BE"
+          item={item}
+          nav={nav}
+          onClose={onToggle}
+        >
               <BoeOutExpansion
                 item={item}
                 busy={busy}
@@ -417,9 +406,7 @@ function BoeOutRow({
                 onError={onError}
                 onUpdated={onUpdated}
               />
-            </div>
-          </td>
-        </tr>
+        </ImportSideDrawer>
       )}
     </>
   );
@@ -588,7 +575,7 @@ function BoeOutExpansion({
   const locked = readOnly;
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
       <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -617,8 +604,9 @@ function BoeOutExpansion({
         </div>
       </div>
 
-      <div className="grid min-w-0 gap-3 p-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-zinc-200 p-4">
+      <ImportJobSummary item={item} />
+      <div className="grid min-w-0 gap-4 p-4">
+        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-zinc-300">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
               {occDone ? <Check size={14} strokeWidth={3} /> : "1"}
@@ -986,6 +974,8 @@ function BoeOutExpansion({
         </section>
       </div>
       <ImportSectionRemarks
+        variant="card"
+        className="mx-4 mb-4"
         remarks={item.importBoeOutRemarks ?? []}
         busy={busy}
         canAct={canAct && !readOnly}

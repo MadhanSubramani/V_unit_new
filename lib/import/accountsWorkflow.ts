@@ -4,7 +4,10 @@ import {
   ImportAccountsPaymentStatus,
 } from "@/types/freightForward";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
-import { isImportBoeOutDispatched } from "@/lib/import/boeOutWorkflow";
+import {
+  getImportTTypeEntries,
+  isImportBoeOutDispatched,
+} from "@/lib/import/boeOutWorkflow";
 
 export type ImportAccountsCard =
   | "inProcess"
@@ -32,6 +35,15 @@ export function isImportAccountsCompleted(item: FreightForward) {
   return item.importAccountsCompleted === true;
 }
 
+/**
+ * True once a T type BE number has been entered in the T type BE → T type
+ * section (any T type entry, or the older single-field value).
+ */
+export function hasImportTTypeBoeNo(item: FreightForward) {
+  if (getImportTTypeEntries(item).some((entry) => entry.boeNo?.trim())) return true;
+  return !!item.importTTypeBoeNo?.trim();
+}
+
 export function matchesImportAccountsCard(
   item: FreightForward,
   card: ImportAccountsCard
@@ -45,7 +57,8 @@ export function matchesImportAccountsCard(
     case "inProcess":
       return !completed;
     case "billingPending":
-      return !completed && !billingDone;
+      // Only jobs whose T type BE no is entered are ready to bill.
+      return !completed && !billingDone && hasImportTTypeBoeNo(item);
     case "paymentPending":
       return !completed && billingDone && !paymentReceived;
     case "completed":

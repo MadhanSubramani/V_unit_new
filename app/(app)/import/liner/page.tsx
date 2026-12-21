@@ -10,11 +10,14 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
+import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportJobEditDrawer from "@/components/import/ImportJobEditDrawer";
 import ImportJobDocumentsPanel from "@/components/import/ImportJobDocumentsPanel";
 import ImportSectionProgress from "@/components/import/ImportSectionProgress";
 import ImportSectionRemarks from "@/components/import/ImportSectionRemarks";
+import ImportJobSummary from "@/components/import/ImportJobSummary";
 import { hasNamedAttachment } from "@/lib/import/attachments";
 import {
   ImportSearchDownloadBar,
@@ -118,7 +121,6 @@ export default function ImportLinerPage() {
   const shownError = error || (loadError ? "Unable to load Import Liner jobs." : "");
   const [editItem, setEditItem] = useState<FreightForward | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
-  const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
   const canExpand = canExpandImportRow(user, "liner");
   const canAct = canActOnImportModule(user, "liner");
@@ -129,17 +131,6 @@ export default function ImportLinerPage() {
     setSortDir(next.sortDir);
   };
 
-
-  useEffect(() => {
-    const container = tableScrollRef.current;
-    if (!container) return;
-
-    const observer = new ResizeObserver(([entry]) => {
-      setPanelWidth(entry.contentRect.width);
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   const userScoped = useCfsScopedImportRecords(records);
   const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
@@ -320,13 +311,10 @@ export default function ImportLinerPage() {
                   current === card.key ? null : card.key
                 );
               }}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
-                selected
-                  ? "border-zinc-400 bg-white shadow-md ring-1 ring-zinc-300"
-                  : "border-zinc-200 bg-zinc-50 hover:bg-white hover:shadow-sm"
-              }`}
+              className={countCardClass(selected)}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <span className={countCardDotClass(card.label)} />
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
@@ -376,8 +364,8 @@ export default function ImportLinerPage() {
         <table className="min-w-[1280px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="px-3 py-3 font-semibold">Actions</th>
-              <th className="w-9 px-2 py-3" />
+              <th className="px-3 py-2.5 font-semibold">Actions</th>
+              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -429,7 +417,7 @@ export default function ImportLinerPage() {
                         )
                       )
                     }
-                    panelWidth={panelWidth}
+                    nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
                   />
                 );
               })
@@ -503,7 +491,7 @@ function Row({
   onDoRemark,
   onEdit,
   onJobUpdated,
-  panelWidth,
+  nav,
 }: {
   item: FreightForward;
   expanded: boolean;
@@ -537,7 +525,7 @@ function Row({
   ) => Promise<void>;
   onEdit: () => void;
   onJobUpdated: (item: FreightForward) => void;
-  panelWidth: number;
+  nav: ImportDrawerNav;
 }) {
   const movementStatus = getImportMovementStatus(item);
   const igmStatus = getImportIgmStatus(item);
@@ -548,12 +536,12 @@ function Row({
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 ${
+        className={`border-t border-zinc-100 transition-colors ${
           canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        }`}
+        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
       >
         <td
-          className="px-3 py-3 text-center"
+          className="px-3 py-2.5 text-center"
           onClick={(event) => event.stopPropagation()}
         >
           <ActionMenu
@@ -563,7 +551,7 @@ function Row({
             onDelete={() => undefined}
           />
         </td>
-        <td className="px-2 py-3 text-zinc-400">
+        <td className="px-2 py-2.5 text-zinc-400">
           {canExpand ? (
             expanded ? (
               <ChevronDown size={15} />
@@ -577,7 +565,7 @@ function Row({
           scope="liner"
           extraCells={{
             done: (
-              <td className="px-3 py-3 font-medium text-zinc-800">
+              <td className="px-3 py-2.5 font-medium text-zinc-800">
                 {completedStages} / 3
               </td>
             ),
@@ -585,7 +573,7 @@ function Row({
               <ImportCurrentStatusCell item={item} module="liner" />
             ),
             status: (
-              <td className="px-3 py-3">
+              <td className="px-3 py-2.5">
                 {busy ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
                     <LoaderCircle size={12} className="animate-spin" />
@@ -608,13 +596,13 @@ function Row({
         />
       </tr>
       {canExpand && expanded && (
-        <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={29} className="p-0">
-            <div
-              className="sticky left-0 min-w-0 p-3"
-              style={panelWidth ? { width: panelWidth } : undefined}
-            >
-              <div className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+        <ImportSideDrawer
+          section="Liner"
+          item={item}
+          nav={nav}
+          onClose={onToggle}
+        >
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
                 <div className="flex min-w-0 flex-col gap-2 border-b border-zinc-200 bg-zinc-50 px-4 py-3 text-zinc-900 sm:grid sm:grid-cols-[minmax(0,220px)_180px] sm:items-center sm:justify-start sm:gap-5">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
@@ -638,7 +626,9 @@ function Row({
                   </div>
                 </div>
 
-                <div className="grid min-w-0 gap-3 p-4 lg:grid-cols-3">
+                <ImportJobSummary item={item} />
+
+                <div className="grid min-w-0 gap-4 p-4">
                   <StageCard
                     title="Movement"
                     section="movement"
@@ -705,9 +695,7 @@ function Row({
                 />
                 <ImportSectionProgress steps={getImportModuleProgressSteps(item)} />
               </div>
-            </div>
-          </td>
-        </tr>
+        </ImportSideDrawer>
       )}
     </>
   );

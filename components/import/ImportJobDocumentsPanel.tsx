@@ -146,13 +146,16 @@ export default function ImportJobDocumentsPanel({
             Supporting documents
           </p>
           {supporting.map((doc, index) => (
-            <div key={`${doc.url}-${index}`} className="flex items-center justify-between gap-2">
-              <ImportDocumentLink label={doc.name || `Document ${index + 1}`} doc={doc} />
+            <div key={`${doc.url}-${index}`} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <ImportDocumentLink label={doc.name || `Document ${index + 1}`} doc={doc} />
+              </div>
               <button
                 type="button"
                 disabled={busy}
+                title="Remove file"
                 onClick={() => setConfirmIndex(index)}
-                className="rounded-lg border border-zinc-200 p-1 text-zinc-500"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
               >
                 <X size={12} />
               </button>
@@ -163,13 +166,13 @@ export default function ImportJobDocumentsPanel({
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Document name"
-              className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 py-1.5 text-[11px]"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
             />
             <button
               type="button"
               onClick={() => void addDoc()}
               disabled={busy || !name.trim() || !file}
-              className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
             >
               <Plus size={12} />
               Add

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import { Plus } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import ImportJobEditDrawer from "@/components/import/ImportJobEditDrawer";
 import ImportLinerDrawer from "@/components/import/ImportLinerDrawer";
 import ActionMenu from "@/components/shared/ActionMenu";
@@ -149,13 +150,10 @@ export default function ImportWorklistPage() {
                 setPage(0);
                 setActiveCard((current) => (current === card.key ? null : card.key));
               }}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
-                selected
-                  ? "border-zinc-400 bg-white shadow-md ring-1 ring-zinc-300"
-                  : "border-zinc-200 bg-zinc-50 hover:bg-white hover:shadow-sm"
-              }`}
+              className={countCardClass(selected)}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <span className={countCardDotClass(card.label)} />
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">{card.value}</p>
@@ -200,7 +198,7 @@ export default function ImportWorklistPage() {
         <table className="min-w-[1100px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="px-3 py-3 font-semibold">Actions</th>
+              <th className="px-3 py-2.5 font-semibold">Actions</th>
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -230,7 +228,7 @@ export default function ImportWorklistPage() {
                 const jobCompleted = isImportAccountsCompleted(item);
                 return (
                   <tr key={item.id} className="border-t border-zinc-100">
-                    <td className="px-3 py-3 text-center">
+                    <td className="px-3 py-2.5 text-center">
                       <ActionMenu
                         showDelete={canDelete}
                         showEdit={canAct}
@@ -250,13 +248,13 @@ export default function ImportWorklistPage() {
                       scope="worklist"
                       extraCells={{
                         completion: (
-                          <td className="px-3 py-3 text-zinc-700">{done} / 3</td>
+                          <td className="px-3 py-2.5 text-zinc-700">{done} / 3</td>
                         ),
                         currentStatus: (
                           <ImportCurrentStatusCell item={item} module="worklist" />
                         ),
                         status: (
-                          <td className="px-3 py-3">
+                          <td className="px-3 py-2.5">
                             <span
                               className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
                                 jobCompleted

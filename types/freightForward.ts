@@ -399,6 +399,17 @@ export interface FreightForward {
   importAccountsPaymentAudit?: ImportAuditStamp;
   importAccountsCompleted?: boolean;
   importAccountsCompleteAudit?: ImportAuditStamp;
+  /** Accounts → "Send mail" to the consignee (written by the sendAccountsMail function). */
+  importAccountsMailSentAt?: unknown;
+  importAccountsMailSentBy?: string;
+  importAccountsMailSentTo?: string[];
+  importAccountsMailLog?: {
+    sentAt?: unknown;
+    sentBy?: string;
+    to?: string[];
+    subject?: string;
+    files?: string[];
+  }[];
   /** Lowercase search helpers for scalable filtering/prefix queries. */
   searchText?: string;
   searchJobNumber?: string;

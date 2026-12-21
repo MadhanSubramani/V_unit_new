@@ -112,7 +112,7 @@ export function ImportCurrentStatusCell({
   const label = getImportCurrentStatus(item, module);
   const completed = label === "Completed";
   return (
-    <td className="px-3 py-3">
+    <td className="px-3 py-2.5">
       <span
         className={`inline-block max-w-[130px] truncate rounded-full px-2 py-0.5 text-[10px] font-medium ${
           completed

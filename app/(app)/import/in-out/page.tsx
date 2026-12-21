@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
+import ImportSideDrawer, { buildImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportInOutPanel from "@/components/import/ImportInOutPanel";
 import {
   ImportCurrentStatusCell,
@@ -55,21 +57,10 @@ export default function ImportInOutPage() {
   const [error, setError] = useState("");
   const shownError = error || (loadError ? "Unable to load In & Out jobs." : "");
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
-  const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
   const canExpand = canExpandImportRow(user, "inout");
   const canAct = canActOnImportModule(user, "inout");
 
-
-  useEffect(() => {
-    const container = tableScrollRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setPanelWidth(entry.contentRect.width);
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   const userScoped = useCfsScopedImportRecords(records);
   const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
@@ -116,11 +107,10 @@ export default function ImportInOutPage() {
               setPage(0);
               setActiveCard((current) => (current === card.key ? null : card.key));
             }}
-            className={`rounded-xl border px-4 py-3 text-left ${
-              activeCard === card.key ? "border-zinc-400 bg-white shadow-md" : "border-zinc-200 bg-zinc-50"
-            }`}
+            className={countCardClass(activeCard === card.key)}
           >
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <span className={countCardDotClass(card.label)} />
               {card.label}
             </p>
             <p className="mt-1 text-2xl font-bold text-zinc-900">{card.value}</p>
@@ -161,7 +151,7 @@ export default function ImportInOutPage() {
         <table className="min-w-[1280px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-3" />
+              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -197,9 +187,9 @@ export default function ImportInOutPage() {
                           ? () => setExpandedId(expanded ? null : item.id ?? null)
                           : undefined
                       }
-                      className={`border-t border-zinc-100 ${canExpand ? "cursor-pointer hover:bg-zinc-50" : ""}`}
+                      className={`border-t border-zinc-100 transition-colors ${canExpand ? "cursor-pointer hover:bg-zinc-50" : ""} ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
                     >
-                      <td className="px-2 py-3 text-zinc-400">
+                      <td className="px-2 py-2.5 text-zinc-400">
                         {canExpand ? expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} /> : null}
                       </td>
                       <ImportCoreTableCells
@@ -207,7 +197,7 @@ export default function ImportInOutPage() {
                         scope="inout"
                         extraCells={{
                           eway: (
-                            <td className="px-3 py-3 uppercase">{item.importEwayBill || "—"}</td>
+                            <td className="px-3 py-2.5 uppercase">{item.importEwayBill || "—"}</td>
                           ),
                           currentStatus: (
                             <ImportCurrentStatusCell item={item} module="inout" />
@@ -216,9 +206,12 @@ export default function ImportInOutPage() {
                       />
                     </tr>
                     {canExpand && expanded && (
-                      <tr className="border-t border-zinc-100 bg-zinc-100/70">
-                        <td colSpan={27} className="p-0">
-                          <div className="sticky left-0 min-w-0 p-3" style={panelWidth ? { width: panelWidth } : undefined}>
+                      <ImportSideDrawer
+                        section="In & Out"
+                        item={item}
+                        nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
+                        onClose={() => setExpandedId(null)}
+                      >
                             <ImportInOutPanel
                               item={item}
                               busy={busy}
@@ -229,9 +222,7 @@ export default function ImportInOutPage() {
                               onUpdated={applyUpdated}
                               showDispatch
                             />
-                          </div>
-                        </td>
-                      </tr>
+                      </ImportSideDrawer>
                     )}
                   </>
                 );

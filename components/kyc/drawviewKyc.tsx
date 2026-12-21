@@ -28,9 +28,9 @@ export default function KycViewDrawer({ open, onClose, kyc }: Props) {
 
   return (
     <>
-      <div onClick={onClose} className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" />
+      <div onClick={onClose} className="fixed inset-0 z-40 animate-fade-in bg-black/30 backdrop-blur-sm" />
 
-      <div className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-2xl flex-col bg-white shadow-2xl">
+      <div className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-2xl animate-slide-in-right flex-col bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">KYC Details</h2>

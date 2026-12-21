@@ -33,8 +33,8 @@ export default function ConfirmDialog({
   if (!open || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md animate-pop-in rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
         <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
         <p className="mt-2 text-xs text-zinc-500">{message}</p>
         {items?.length ? (

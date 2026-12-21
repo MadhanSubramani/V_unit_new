@@ -537,7 +537,7 @@ export default function UsersPage() {
 
             {drawerOpen && (
                 <div
-                    className="fixed inset-0 z-40 bg-zinc-900/20 backdrop-blur-[2px]"
+                    className="fixed inset-0 animate-fade-in z-40 bg-zinc-900/20 backdrop-blur-[2px]"
                     onClick={() => {
                         setDrawerOpen(false);
                         setSelectedUser(null);
@@ -800,7 +800,7 @@ export default function UsersPage() {
             </div>
 
             {viewOpen && selectedUser && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/30 p-4 backdrop-blur-[2px]">
+                <div className="fixed inset-0 animate-fade-in z-50 flex items-center justify-center bg-zinc-900/30 p-4 backdrop-blur-[2px]">
                     <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
                         <h2 className="mb-3 text-sm font-semibold text-zinc-900">User Details</h2>
                         <div className="space-y-1.5 text-xs text-zinc-600">

@@ -12,7 +12,7 @@ export function ImportEzCell({
 }) {
   const ezDate = formatEzDate(item);
   return (
-    <td className="px-3 py-3">
+    <td className="px-3 py-2.5">
       <span className="block truncate font-medium text-zinc-800" style={{ maxWidth: width }}>
         {item.ezRefNumber || "—"}
       </span>

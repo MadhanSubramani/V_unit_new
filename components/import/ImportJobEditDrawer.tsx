@@ -371,10 +371,10 @@ export default function ImportJobEditDrawer({
   return (
     <>
       <div
-        className="fixed inset-0 z-[70] bg-black/30 backdrop-blur-sm"
+        className="fixed inset-0 z-[70] animate-fade-in bg-black/30 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="fixed right-0 top-0 z-[71] flex h-screen w-full max-w-xl flex-col bg-white shadow-2xl">
+      <div className="fixed right-0 top-0 z-[71] flex h-screen w-full max-w-xl animate-slide-in-right flex-col bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">

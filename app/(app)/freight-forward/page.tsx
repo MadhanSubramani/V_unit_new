@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { DocumentSnapshot, Timestamp } from "firebase/firestore";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import ActionMenu from "@/components/shared/ActionMenu";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -2353,22 +2354,10 @@ const handleStatusUpdate = async (
               <button
                 key={card.key}
                 onClick={() => handleCardClick(card.key)}
-                className={`
-          relative overflow-hidden rounded-xl border
-          px-4 py-3 text-left
-          transition-all duration-200 ease-out
-          ${isSelected
-                    ? "bg-white border-zinc-300 shadow-lg scale-[1.015]"
-                    : "bg-zinc-100 border-zinc-200 hover:bg-zinc-50 hover:shadow-sm"
-                  }
-        `}
+                className={`relative overflow-hidden ${countCardClass(isSelected)}`}
               >
-                {/* Left Accent */}
-                {isSelected && (
-                  <div className="absolute left-0 top-0 h-full w-1.5 bg-gradient-to-b from-black via-zinc-700 to-zinc-700" />
-                )}
-
-                <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-zinc-500">
+                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-zinc-500">
+                  <span className={countCardDotClass(card.label)} />
                   {card.label}
                 </p>
 
@@ -2601,7 +2590,7 @@ const handleStatusUpdate = async (
       {timelinePopupOpen && (
         <>
           <div
-            className="fixed inset-0 z-[65] bg-black/20"
+            className="fixed inset-0 animate-fade-in z-[65] bg-black/20"
             onClick={closeTimelinePopup}
           />
           <div
@@ -2647,7 +2636,7 @@ const handleStatusUpdate = async (
 
       {/* Backdrop */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" onClick={closeDrawer} />
+        <div className="fixed inset-0 animate-fade-in z-40 bg-black/30 backdrop-blur-sm" onClick={closeDrawer} />
       )}
 
       {/* RIGHT-SIDE Drawer — Add / Edit / View */}

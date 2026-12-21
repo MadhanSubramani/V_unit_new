@@ -37,7 +37,8 @@ import {
   type QuerySnapshot,
   type Unsubscribe,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth, db } from "@/lib/firebase";
 import { col } from "@/lib/firebaseEnv";
 import { buildFreightSearchIndex } from "@/lib/freightForward/searchIndex";
 import type { FreightForward } from "@/types/freightForward";
@@ -101,6 +102,31 @@ function fail(message: string) {
   state = { records: state.records, ready: true, error: message };
   subscribers.forEach((notify) => notify());
 }
+
+// ── auth gating ─────────────────────────────────────────────────────────────
+// Firestore rules need a signed-in user. Follow the login state so the
+// listener is dropped on logout (instead of being rejected with "Missing or
+// insufficient permissions") and restarted when someone signs in again.
+
+/** uid the store currently serves; undefined until Auth reports for the first time. */
+let authUid: string | null | undefined;
+let authHooked = false;
+
+function hookAuth() {
+  if (authHooked || typeof window === "undefined") return;
+  authHooked = true;
+  onAuthStateChanged(auth, (user) => {
+    const uid = user?.uid ?? null;
+    const previous = authUid;
+    authUid = uid;
+    if (previous === undefined || previous === uid) return;
+    stop();
+    subscribers.forEach((notify) => notify());
+    if (uid && subscribers.size > 0) void start();
+  });
+}
+
+const signedIn = () => !!auth.currentUser;
 
 // ── IndexedDB persistence ───────────────────────────────────────────────────
 
@@ -339,17 +365,19 @@ function startListener() {
         if (change.type === "removed") {
           // Left the query: permanently deleted (or a script moved updatedAt back).
           const id = change.doc.id;
-          void getDoc(change.doc.ref).then((latest) => {
-            if (gen !== generation) return;
-            if (!latest.exists()) {
-              byId.delete(id);
-              pendingPersist.delete(id);
-              pendingDelete.add(id);
-              publish();
-              schedulePersist();
-              flushPersist(); // deletes are rare: save them right away
-            }
-          });
+          void getDoc(change.doc.ref)
+            .then((latest) => {
+              if (gen !== generation) return;
+              if (!latest.exists()) {
+                byId.delete(id);
+                pendingPersist.delete(id);
+                pendingDelete.add(id);
+                publish();
+                schedulePersist();
+                flushPersist(); // deletes are rare: save them right away
+              }
+            })
+            .catch(() => undefined);
         } else {
           changed.push(change.doc);
         }
@@ -365,10 +393,12 @@ function startListener() {
       }
     },
     (error) => {
-      console.error("[freightSync] live listener failed:", error);
       listener = null;
       listenerHealthy = false;
-      if (gen === generation) fail(error.message || "Unable to load jobs.");
+      // Signed out / stopped: the rejection is expected, not a failure.
+      if (gen !== generation || !signedIn()) return;
+      console.error("[freightSync] live listener failed:", error);
+      fail(error.message || "Unable to load jobs.");
     }
   );
 }
@@ -377,7 +407,15 @@ function start(): Promise<void> {
   if (startPromise) return startPromise;
   const gen = generation;
   hookFlushOnHide();
+  hookAuth();
   startPromise = (async () => {
+    await auth.authStateReady();
+    if (gen !== generation) return;
+    if (!signedIn()) {
+      // Nothing to read until someone signs in; hookAuth() starts us then.
+      startPromise = null;
+      return;
+    }
     const local = await loadLocal();
     if (gen !== generation) return;
     const usable =
@@ -395,8 +433,10 @@ function start(): Promise<void> {
     if (gen !== generation) return;
     startListener();
   })().catch((error: unknown) => {
-    console.error("[freightSync] start failed:", error);
+    if (gen !== generation) return;
     startPromise = null;
+    if (!signedIn()) return; // signed out mid-load: expected
+    console.error("[freightSync] start failed:", error);
     fail(error instanceof Error ? error.message : "Unable to load jobs.");
   });
   return startPromise;
@@ -460,6 +500,7 @@ export async function getAllFreightRecords(
   const release = subscribeFreightSync(() => undefined);
   try {
     await start();
+    if (!signedIn()) throw new Error("Your session has ended. Please sign in again.");
     if (state.error) throw new Error(state.error);
     if (fullLoadPromise && byId.size === 0) await fullLoadPromise;
     if (options.fresh || dirty || !listenerHealthy) {

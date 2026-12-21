@@ -319,9 +319,9 @@ export default function KycDrawer({ open, onClose, selected, onSaved }: Props) {
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 z-40 animate-fade-in bg-black/30 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="fixed right-0 top-0 z-50 h-screen w-full max-w-xl overflow-y-auto bg-white shadow-2xl">
+      <div className="fixed right-0 top-0 z-50 h-screen w-full max-w-xl animate-slide-in-right overflow-y-auto bg-white shadow-2xl">
         <div className="sticky top-0 flex items-center justify-between border-b bg-white px-6 py-4">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">

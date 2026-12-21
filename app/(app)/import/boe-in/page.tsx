@@ -10,11 +10,14 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
+import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportAuditLine from "@/components/import/ImportAuditLine";
 import ImportDoStatusPanel from "@/components/import/ImportDoStatusPanel";
 import ImportJobDocumentsPanel from "@/components/import/ImportJobDocumentsPanel";
 import ImportSectionProgress from "@/components/import/ImportSectionProgress";
+import ImportJobSummary from "@/components/import/ImportJobSummary";
 import {
   ImportCoreTableCells,
   ImportCoreTableHeaders,
@@ -50,6 +53,7 @@ import {
   isBoeIgmInwardDone,
   isImportBoeInCompleted,
   matchesImportBoeInCard,
+  hasImportPreAllot,
 } from "@/lib/import/boeInWorkflow";
 import { getImportModuleProgressSteps } from "@/lib/import/sectionProgress";
 import { getInwardBoeNoDisplay } from "@/lib/import/linerWorkflow";
@@ -93,7 +97,6 @@ export default function ImportBoeInPage() {
   const [error, setError] = useState("");
   const shownError = error || (loadError ? "Unable to load BOE In jobs." : "");
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
-  const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
   const canExpand = canExpandImportRow(user, "ztype");
   const canAct = canActOnImportModule(user, "ztype");
@@ -104,16 +107,6 @@ export default function ImportBoeInPage() {
     setSortDir(next.sortDir);
   };
 
-
-  useEffect(() => {
-    const container = tableScrollRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setPanelWidth(entry.contentRect.width);
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   const userScoped = useCfsScopedImportRecords(records);
   const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
@@ -187,13 +180,10 @@ export default function ImportBoeInPage() {
                   current === card.key ? null : card.key
                 );
               }}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
-                selected
-                  ? "border-zinc-400 bg-white shadow-md ring-1 ring-zinc-300"
-                  : "border-zinc-200 bg-zinc-50 hover:bg-white hover:shadow-sm"
-              }`}
+              className={countCardClass(selected)}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <span className={countCardDotClass(card.label)} />
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
@@ -243,7 +233,7 @@ export default function ImportBoeInPage() {
         <table className="min-w-[1280px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-3" />
+              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -277,7 +267,7 @@ export default function ImportBoeInPage() {
                   isAdmin={user?.role === "admin"}
                   canExpand={canExpand}
                   canAct={canAct}
-                  panelWidth={panelWidth}
+                  nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
                   onToggle={() =>
                     setExpandedId((current) =>
                       current === item.id ? null : item.id ?? null
@@ -337,7 +327,7 @@ function BoeRow({
   isAdmin,
   canExpand,
   canAct,
-  panelWidth,
+  nav,
   onToggle,
   onBusy,
   onError,
@@ -350,7 +340,7 @@ function BoeRow({
   isAdmin: boolean;
   canExpand: boolean;
   canAct: boolean;
-  panelWidth: number;
+  nav: ImportDrawerNav;
   onToggle: () => void;
   onBusy: (id: string | null) => void;
   onError: (message: string) => void;
@@ -365,11 +355,11 @@ function BoeRow({
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 ${
+        className={`border-t border-zinc-100 transition-colors ${
           canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        }`}
+        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
       >
-        <td className="px-2 py-3 text-zinc-400">
+        <td className="px-2 py-2.5 text-zinc-400">
           {canExpand ? (
             expanded ? (
               <ChevronDown size={15} />
@@ -386,7 +376,7 @@ function BoeRow({
               <ImportCurrentStatusCell item={item} module="ztype" />
             ),
             status: (
-              <td className="px-3 py-3">
+              <td className="px-3 py-2.5">
                 {busy ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
                     <LoaderCircle size={12} className="animate-spin" />
@@ -409,12 +399,12 @@ function BoeRow({
         />
       </tr>
       {canExpand && expanded && (
-        <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={27} className="p-0">
-            <div
-              className="sticky left-0 min-w-0 p-3"
-              style={panelWidth ? { width: panelWidth } : undefined}
-            >
+        <ImportSideDrawer
+          section="Z type BE"
+          item={item}
+          nav={nav}
+          onClose={onToggle}
+        >
               <BoeExpansion
                 item={item}
                 busy={busy}
@@ -429,9 +419,7 @@ function BoeRow({
                 onError={onError}
                 onUpdated={onUpdated}
               />
-            </div>
-          </td>
-        </tr>
+        </ImportSideDrawer>
       )}
     </>
   );
@@ -504,10 +492,9 @@ function BoeExpansion({
     if (
       key === "docReceived" &&
       checked &&
-      (!hasNamedAttachment(item.importCommercialInvoiceAttachment) ||
-        !hasNamedAttachment(item.importPackingListAttachment))
+      !hasImportPreAllot(item)
     ) {
-      onError("Upload invoice and packing list before checking Doc received.");
+      onError("Upload the Pre allot document before checking Doc received.");
       return;
     }
     const next = {
@@ -556,7 +543,7 @@ function BoeExpansion({
   };
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
       <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -582,8 +569,9 @@ function BoeExpansion({
         </div>
       </div>
 
-      <div className="grid min-w-0 gap-3 p-4 lg:grid-cols-2 xl:grid-cols-4">
-        <section className="rounded-xl border border-zinc-200 p-4">
+      <ImportJobSummary item={item} />
+      <div className="grid min-w-0 gap-4 p-4">
+        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-zinc-300">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
               {allItemsDone ? <Check size={14} strokeWidth={3} /> : "1"}
@@ -591,25 +579,24 @@ function BoeExpansion({
             <h3 className="text-sm font-semibold text-zinc-900">Checklist</h3>
           </div>
           <div
-            className="mt-3 space-y-2"
+            className="mt-3 divide-y divide-zinc-100 rounded-lg border border-zinc-200"
             onClick={(event) => event.stopPropagation()}
           >
             {BOE_CHECKLIST_ITEMS.map((entry) => (
-              <div key={entry.key} className="space-y-2">
+              <div key={entry.key} className="space-y-3 px-3 py-2.5">
               <label
-                className="flex items-start gap-2 text-xs text-zinc-700"
+                className="flex items-start gap-2.5 text-xs font-medium text-zinc-800"
               >
                 <input
                   type="checkbox"
-                  className="mt-0.5"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-zinc-900"
                   checked={!!item.importBoeChecklist?.[entry.key]}
                   disabled={
                     busy ||
                     readOnly ||
                     (entry.key === "docReceived" &&
                       !item.importBoeChecklist?.docReceived &&
-                      (!hasNamedAttachment(item.importCommercialInvoiceAttachment) ||
-                        !hasNamedAttachment(item.importPackingListAttachment)))
+                      !hasImportPreAllot(item))
                   }
                   onChange={(event) =>
                     toggleCheck(entry.key, event.target.checked)
@@ -618,7 +605,7 @@ function BoeExpansion({
                 <span>
                   {entry.label}
                   {item.importBoeChecklistCheckedAt?.[entry.key] ? (
-                    <span className="mt-0.5 block text-[10px] text-zinc-400">
+                    <span className="mt-0.5 block text-[10px] font-normal text-zinc-400">
                       {formatImportAuditDate(
                         item.importBoeChecklistCheckedAt[entry.key]
                       )}
@@ -630,26 +617,18 @@ function BoeExpansion({
                 </span>
               </label>
               {entry.key === "docReceived" && (
-                <div className="ml-6 grid gap-2 sm:grid-cols-2">
+                <div className="ml-6 grid gap-4 rounded-lg bg-zinc-50 p-3 sm:grid-cols-2">
                   <ImportNamedFileField
                     item={item}
                     field="importCommercialInvoiceAttachment"
-                    label="Invoice"
-                    folder="import/ci"
+                    extraFields={["importPackingListAttachment"]}
+                    label="Pre allot"
+                    folder="import/pre-allot"
                     username={username}
                     disabled={busy || readOnly}
                     onUpdated={onUpdated}
                   />
-                  <ImportNamedFileField
-                    item={item}
-                    field="importPackingListAttachment"
-                    label="Packing list"
-                    folder="import/pl"
-                    username={username}
-                    disabled={busy || readOnly}
-                    onUpdated={onUpdated}
-                  />
-                  <div className="sm:col-span-2">
+                  <div>
                     <ImportNamedFileField
                       item={item}
                       field="importZtypeOtherAttachments"
@@ -664,7 +643,7 @@ function BoeExpansion({
               )}
               </div>
             ))}
-            <div className="pt-1">
+            <div className="px-3 py-3">
               <ImportNamedFileField
                 item={item}
                 field="importBoeChecklistAttachment"
@@ -958,6 +937,8 @@ function BoeExpansion({
         </section>
       </div>
       <ImportSectionRemarks
+        variant="card"
+        className="mx-4 mb-4"
         remarks={item.importBoeInRemarks ?? []}
         busy={busy}
         canAct={canAct && !readOnly}

@@ -12,11 +12,10 @@ import {
   exportImportTableToExcel,
   ImportTableExportRow,
 } from "@/lib/import/exportImportExcel";
-import { ImportTableCell } from "@/components/import/ImportJobTableCells";
+import { ImportContainersCell, ImportTableCell } from "@/components/import/ImportJobTableCells";
 import ImportDocumentLink from "@/components/import/ImportDocumentLink";
 import { normalizeAttachments } from "@/lib/import/attachments";
 import { ImportLocationCell } from "@/components/import/ImportLocationCell";
-import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { formatEzDate, formatHblDisplay } from "@/lib/import/hbl";
 import {
   getImportDoEmptyDisplay,
@@ -41,12 +40,12 @@ import { ImportRemarksCell } from "@/components/import/ImportRemarksCell";
 export function ImportDoTableCells({ item }: { item: FreightForward }) {
   return (
     <>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block text-[11px] font-medium text-zinc-800">
           {getImportDoStatusLabel(item)}
         </span>
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block text-[11px]">{getImportDoPortDisplay(item)}</span>
         {normalizeAttachments(item.importDoPortAttachment).map((doc, index) => (
           <ImportDocumentLink
@@ -57,7 +56,7 @@ export function ImportDoTableCells({ item }: { item: FreightForward }) {
           />
         ))}
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block text-[11px]">{getImportDoEmptyDisplay(item)}</span>
         {normalizeAttachments(item.importDoEmptyAttachment).map((doc, index) => (
           <ImportDocumentLink
@@ -82,7 +81,7 @@ export const IMPORT_DO_TABLE_HEADERS = [
 
 export const IMPORT_CORE_COLUMN_COUNT = 24;
 export const IMPORT_TABLE_HEAD_CLASS =
-  "sticky top-0 z-[1] bg-zinc-50 text-[10px] uppercase tracking-wide text-zinc-500 shadow-[0_1px_0_0_#e4e4e7]";
+  "sticky top-0 z-[1] whitespace-nowrap bg-zinc-50/95 text-[10px] uppercase tracking-wide text-zinc-500 shadow-[0_1px_0_0_#e4e4e7] backdrop-blur";
 
 type CoreColumn = {
   key: string;
@@ -97,8 +96,8 @@ const CORE_COLUMNS: CoreColumn[] = [
     label: "Job No",
     sortKey: "jobNumber",
     cell: (item) => (
-      <td className="px-3 py-3">
-        <span className="block truncate font-medium text-zinc-900" style={{ maxWidth: 105 }}>
+      <td className="px-3 py-2.5">
+        <span className="block truncate font-semibold text-zinc-900" style={{ maxWidth: 105 }}>
           {getImportJobNo(item) || "—"}
         </span>
         {getLinkedFfJobNo(item) ? (
@@ -120,12 +119,12 @@ const CORE_COLUMNS: CoreColumn[] = [
   { key: "client", label: "Client", cell: (item) => <ImportTableCell value={item.clientName} /> },
   { key: "mbl", label: "MBL", cell: (item) => <ImportTableCell value={item.mbl} width={130} /> },
   { key: "hbl", label: "HBL", cell: (item) => <ImportTableCell value={formatHblDisplay(item)} width={130} /> },
-  { key: "containers", label: "Containers", cell: (item) => <ImportTableCell value={formatContainersDisplay(item)} width={170} /> },
+  { key: "containers", label: "Containers", cell: (item) => <ImportContainersCell item={item} /> },
   {
     key: "doStatus",
     label: "DO Status",
     cell: (item) => (
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block text-[11px] font-medium text-zinc-800">
           {getImportDoStatusLabel(item)}
         </span>
@@ -136,7 +135,7 @@ const CORE_COLUMNS: CoreColumn[] = [
     key: "port",
     label: "Port",
     cell: (item) => (
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block text-[11px]">{getImportDoPortDisplay(item)}</span>
         {normalizeAttachments(item.importDoPortAttachment).map((doc, index) => (
           <ImportDocumentLink key={`port-${doc.url}-${index}`} label="Port file" doc={doc} variant="icon" />
@@ -148,7 +147,7 @@ const CORE_COLUMNS: CoreColumn[] = [
     key: "empty",
     label: "Empty",
     cell: (item) => (
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block text-[11px]">{getImportDoEmptyDisplay(item)}</span>
         {normalizeAttachments(item.importDoEmptyAttachment).map((doc, index) => (
           <ImportDocumentLink key={`empty-${doc.url}-${index}`} label="Empty file" doc={doc} variant="icon" />
@@ -167,7 +166,7 @@ const CORE_COLUMNS: CoreColumn[] = [
     key: "createdBy",
     label: "Created By",
     cell: (item) => (
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         <span className="block truncate font-medium text-zinc-800" style={{ maxWidth: 120 }}>
           {item.createdBy || "—"}
         </span>
@@ -294,11 +293,11 @@ export function ImportCoreTableCells({
 export function ImportGoodsAndBeHeaders() {
   return (
     <>
-      <th className="px-3 py-3 font-semibold">Z type BE No</th>
-      <th className="px-3 py-3 font-semibold">Z type BE Date</th>
-      <th className="px-3 py-3 font-semibold">T type BE No</th>
-      <th className="px-3 py-3 font-semibold">T type BE Date</th>
-      <th className="px-3 py-3 font-semibold">Desc of goods</th>
+      <th className="px-3 py-2.5 font-semibold">Z type BE No</th>
+      <th className="px-3 py-2.5 font-semibold">Z type BE Date</th>
+      <th className="px-3 py-2.5 font-semibold">T type BE No</th>
+      <th className="px-3 py-2.5 font-semibold">T type BE Date</th>
+      <th className="px-3 py-2.5 font-semibold">Desc of goods</th>
     </>
   );
 }

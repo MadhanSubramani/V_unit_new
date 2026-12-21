@@ -3,7 +3,7 @@ import {
   ImportBoeChecklist,
   ImportBoeFilingStatus,
 } from "@/types/freightForward";
-import { hasNamedAttachment } from "@/lib/import/attachments";
+import { hasNamedAttachment, normalizeAttachments } from "@/lib/import/attachments";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 
 export type ImportBoeInCard =
@@ -23,6 +23,22 @@ export const BOE_CHECKLIST_ITEMS: {
   { key: "clientConfirmation", label: "Client confirmation" },
   { key: "customsConfirmation", label: "Customs confirmation" },
 ];
+
+/**
+ * "Pre allot" (Z type → Checklist → Doc received). New files are stored in
+ * importCommercialInvoiceAttachment; jobs saved before Invoice and Packing
+ * list were merged may also have files in importPackingListAttachment.
+ */
+export function getImportPreAllotDocs(item: FreightForward) {
+  return [
+    ...normalizeAttachments(item.importCommercialInvoiceAttachment),
+    ...normalizeAttachments(item.importPackingListAttachment),
+  ];
+}
+
+export function hasImportPreAllot(item: FreightForward) {
+  return getImportPreAllotDocs(item).length > 0;
+}
 
 /** IGM inward is tracked as its own Z type section (stored on importBoeChecklist.igmInward). */
 export function isBoeIgmInwardDone(item: FreightForward) {

@@ -38,7 +38,7 @@ function withFallbackName(doc: FreightForwardDocument, fallback: string) {
 
 /**
  * Download-all order:
- * IGM, INVOICE, PACKING LIST, MBL, HBL, OTHER SUPPORTING DOCS,
+ * IGM, PRE ALLOT (invoice + packing list), MBL, HBL, OTHER SUPPORTING DOCS,
  * DO INVOICE, Z-CHECKLIST, Ewaybill, Z BE, T BE, DISPATCH ADVICE, TAX INVOICE
  * (+ remaining section files after).
  */
@@ -49,10 +49,10 @@ export function collectJobDocuments(item: FreightForward): FreightForwardDocumen
     push(docs, withFallbackName(doc, `IGM${index ? `-${index + 1}` : ""}`))
   );
   normalizeAttachments(item.importCommercialInvoiceAttachment).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `INVOICE${index ? `-${index + 1}` : ""}`))
+    push(docs, withFallbackName(doc, `PRE ALLOT${index ? `-${index + 1}` : ""}`))
   );
   normalizeAttachments(item.importPackingListAttachment).forEach((doc, index) =>
-    push(docs, withFallbackName(doc, `PACKING LIST${index ? `-${index + 1}` : ""}`))
+    push(docs, withFallbackName(doc, `PRE ALLOT-PL${index ? `-${index + 1}` : ""}`))
   );
 
   push(docs, item.mblUrl ? withFallbackName(item.mblUrl, "MBL") : undefined);

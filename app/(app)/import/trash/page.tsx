@@ -11,7 +11,8 @@ import {
   permanentlyDeleteFreightForwards,
   restoreFreightForwards,
 } from "@/lib/freightForward/freightForward";
-import { formatContainersDisplay } from "@/lib/freightForward/containers";
+import { getContainersFromRecord } from "@/lib/freightForward/containers";
+import { ContainerNumbers } from "@/components/import/ImportJobTableCells";
 import { FreightForward } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 
@@ -154,20 +155,20 @@ export default function ImportTrashPage() {
         <table className="min-w-[960px] w-full text-left text-xs">
           <thead className="bg-zinc-50 text-[10px] uppercase tracking-wide text-zinc-500">
             <tr>
-              <th className="px-3 py-3">
+              <th className="px-3 py-2.5">
                 <input
                   type="checkbox"
                   checked={allSelected}
                   onChange={toggleAll}
                 />
               </th>
-              <th className="px-3 py-3 font-semibold">Job No</th>
-              <th className="px-3 py-3 font-semibold">Consignee</th>
-              <th className="px-3 py-3 font-semibold">MBL</th>
-              <th className="px-3 py-3 font-semibold">HBL</th>
-              <th className="px-3 py-3 font-semibold">Containers</th>
-              <th className="px-3 py-3 font-semibold">Deleted At</th>
-              <th className="px-3 py-3 font-semibold">Actions</th>
+              <th className="px-3 py-2.5 font-semibold">Job No</th>
+              <th className="px-3 py-2.5 font-semibold">Consignee</th>
+              <th className="px-3 py-2.5 font-semibold">MBL</th>
+              <th className="px-3 py-2.5 font-semibold">HBL</th>
+              <th className="px-3 py-2.5 font-semibold">Containers</th>
+              <th className="px-3 py-2.5 font-semibold">Deleted At</th>
+              <th className="px-3 py-2.5 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -186,26 +187,26 @@ export default function ImportTrashPage() {
             ) : (
               rows.map((item) => (
                 <tr key={item.id} className="border-t border-zinc-100">
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-2.5">
                     <input
                       type="checkbox"
                       checked={selectedIds.has(item.id!)}
                       onChange={() => toggleOne(item.id!)}
                     />
                   </td>
-                  <td className="px-3 py-3 font-medium">
+                  <td className="px-3 py-2.5 font-medium">
                     {getImportJobNo(item) || "—"}
                   </td>
-                  <td className="px-3 py-3">{item.consignmentName || "—"}</td>
-                  <td className="px-3 py-3">{item.mbl || "—"}</td>
-                  <td className="px-3 py-3">{item.hbl || "—"}</td>
-                  <td className="px-3 py-3">
-                    {formatContainersDisplay(item)}
+                  <td className="px-3 py-2.5">{item.consignmentName || "—"}</td>
+                  <td className="px-3 py-2.5">{item.mbl || "—"}</td>
+                  <td className="px-3 py-2.5">{item.hbl || "—"}</td>
+                  <td className="px-3 py-2.5" title={getContainersFromRecord(item).map((c) => c.containerNumber).filter(Boolean).join("\n")}>
+                    <ContainerNumbers item={item} />
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-2.5">
                     {formatDeletedAt(item.deletedAt)}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-2.5">
                     <button
                       type="button"
                       disabled={busy}

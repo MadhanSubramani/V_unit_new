@@ -8,7 +8,8 @@ import {
   findImportJobsByVesselName,
   updateImportEtaByVesselName,
 } from "@/lib/freightForward/freightForward";
-import { formatContainersDisplay } from "@/lib/freightForward/containers";
+import { getContainersFromRecord } from "@/lib/freightForward/containers";
+import { ContainerNumbers } from "@/components/import/ImportJobTableCells";
 import { FreightForward } from "@/types/freightForward";
 import {
   canActOnImportModule,
@@ -237,8 +238,8 @@ export default function ImportEtaUpdaterPage() {
                     {item.vesselName || "—"}
                   </td>
                   <td className="px-3 py-2 text-zinc-700">{item.eta || "—"}</td>
-                  <td className="px-3 py-2 text-zinc-700">
-                    {formatContainersDisplay(item)}
+                  <td className="px-3 py-2 text-zinc-700" title={getContainersFromRecord(item).map((c) => c.containerNumber).filter(Boolean).join("\n")}>
+                    <ContainerNumbers item={item} />
                   </td>
                   <td className="px-3 py-2 text-zinc-700">{item.mbl || "—"}</td>
                 </tr>

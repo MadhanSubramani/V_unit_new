@@ -22,7 +22,7 @@ export default function DownloadFormatMenu({
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="z-[80] w-36 rounded-xl border border-zinc-200 bg-white p-1 shadow-xl"
+          className="z-[80] w-36 animate-pop-in rounded-xl border border-zinc-200 bg-white p-1 shadow-xl"
           onClick={(event) => event.stopPropagation()}
         >
           <DropdownMenu.Item

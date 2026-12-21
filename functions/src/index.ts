@@ -16,6 +16,8 @@ import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/
 import { loginEmailFor, type AuthEnv } from "./loginEmail";
 import { normalizeMobile } from "./mobile";
 
+export { sendAccountsMail } from "./accountsMail";
+
 initializeApp();
 setGlobalOptions({ region: "us-central1", maxInstances: 5 });
 

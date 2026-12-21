@@ -231,7 +231,7 @@ export default function CfsMasterPage() {
 
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm"
+          className="fixed inset-0 animate-fade-in z-40 bg-black/30 backdrop-blur-sm"
           onClick={() => setDrawerOpen(false)}
         />
       )}
@@ -293,7 +293,7 @@ export default function CfsMasterPage() {
       </div>
 
       {viewOpen && selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 animate-fade-in z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
             <h3 className="text-sm font-semibold text-zinc-900">CFS Details</h3>
             <div className="mt-3 space-y-1.5 text-xs text-zinc-600">

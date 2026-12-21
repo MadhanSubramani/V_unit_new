@@ -10,10 +10,14 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
+import AccountsSendMail from "@/components/import/AccountsSendMail";
+import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportAuditLine from "@/components/import/ImportAuditLine";
 import ImportJobDocumentsPanel from "@/components/import/ImportJobDocumentsPanel";
 import ImportSectionProgress from "@/components/import/ImportSectionProgress";
+import ImportJobSummary from "@/components/import/ImportJobSummary";
 import {
   ImportCoreTableCells,
   ImportCoreTableHeaders,
@@ -85,7 +89,6 @@ export default function ImportAccountsPage() {
   const [error, setError] = useState("");
   const shownError = error || (loadError ? "Unable to load Accounts jobs." : "");
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
-  const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
   const canExpand = canExpandImportRow(user, "accounts");
   const canAct = canActOnImportModule(user, "accounts");
@@ -96,16 +99,6 @@ export default function ImportAccountsPage() {
     setSortDir(next.sortDir);
   };
 
-
-  useEffect(() => {
-    const container = tableScrollRef.current;
-    if (!container) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setPanelWidth(entry.contentRect.width);
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
 
   const userScoped = useCfsScopedImportRecords(records);
   const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
@@ -173,13 +166,10 @@ export default function ImportAccountsPage() {
                   current === card.key ? null : card.key
                 );
               }}
-              className={`rounded-xl border px-4 py-3 text-left transition ${
-                selected
-                  ? "border-zinc-400 bg-white shadow-md ring-1 ring-zinc-300"
-                  : "border-zinc-200 bg-zinc-50 hover:bg-white hover:shadow-sm"
-              }`}
+              className={countCardClass(selected)}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                <span className={countCardDotClass(card.label)} />
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
@@ -229,7 +219,7 @@ export default function ImportAccountsPage() {
         <table className="min-w-[1280px] w-full text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-3" />
+              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -262,7 +252,7 @@ export default function ImportAccountsPage() {
                   username={user?.username ?? "Unknown"}
                   canExpand={canExpand}
                   canAct={canAct}
-                  panelWidth={panelWidth}
+                  nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
                   onToggle={() =>
                     setExpandedId((current) =>
                       current === item.id ? null : item.id ?? null
@@ -321,7 +311,7 @@ function AccountsRow({
   username,
   canExpand,
   canAct,
-  panelWidth,
+  nav,
   onToggle,
   onBusy,
   onError,
@@ -333,7 +323,7 @@ function AccountsRow({
   username: string;
   canExpand: boolean;
   canAct: boolean;
-  panelWidth: number;
+  nav: ImportDrawerNav;
   onToggle: () => void;
   onBusy: (id: string | null) => void;
   onError: (message: string) => void;
@@ -345,11 +335,11 @@ function AccountsRow({
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 ${
+        className={`border-t border-zinc-100 transition-colors ${
           canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        }`}
+        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
       >
-        <td className="px-2 py-3 text-zinc-400">
+        <td className="px-2 py-2.5 text-zinc-400">
           {canExpand ? (
             expanded ? (
               <ChevronDown size={15} />
@@ -366,7 +356,7 @@ function AccountsRow({
               <ImportCurrentStatusCell item={item} module="accounts" />
             ),
             status: (
-              <td className="px-3 py-3">
+              <td className="px-3 py-2.5">
                 {busy ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
                     <LoaderCircle size={12} className="animate-spin" />
@@ -389,12 +379,12 @@ function AccountsRow({
         />
       </tr>
       {canExpand && expanded && (
-        <tr className="border-t border-zinc-100 bg-zinc-100/70">
-          <td colSpan={27} className="p-0">
-            <div
-              className="sticky left-0 min-w-0 p-3"
-              style={panelWidth ? { width: panelWidth } : undefined}
-            >
+        <ImportSideDrawer
+          section="Accounts"
+          item={item}
+          nav={nav}
+          onClose={onToggle}
+        >
               <AccountsExpansion
                 item={item}
                 busy={busy}
@@ -404,9 +394,7 @@ function AccountsRow({
                 onError={onError}
                 onUpdated={onUpdated}
               />
-            </div>
-          </td>
-        </tr>
+        </ImportSideDrawer>
       )}
     </>
   );
@@ -486,7 +474,7 @@ function AccountsExpansion({
   };
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
       <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
           Accounts workflow
@@ -496,14 +484,16 @@ function AccountsExpansion({
         </h3>
       </div>
 
+      <ImportJobSummary item={item} />
+
       {!actionable && !jobCompleted && (
         <p className="mx-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
           Dispatch T type BE before Accounts actions are available.
         </p>
       )}
 
-      <div className="grid min-w-0 gap-3 p-4 lg:grid-cols-3">
-        <section className="rounded-xl border border-zinc-200 p-4">
+      <div className="grid min-w-0 gap-4 p-4">
+        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-zinc-300">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
               {billingDone ? <Check size={14} strokeWidth={3} /> : "1"}
@@ -585,6 +575,13 @@ function AccountsExpansion({
               )}
           </div>
           <ImportAuditLine audit={item.importAccountsBillingAudit} />
+          <AccountsSendMail
+            item={item}
+            billingDone={billingDone}
+            canAct={canAct}
+            username={username}
+            onUpdated={onUpdated}
+          />
         </section>
 
         <section
@@ -720,7 +717,8 @@ function AccountsExpansion({
         </section>
       </div>
       <ImportSectionRemarks
-        className="px-4"
+        variant="card"
+        className="mx-4 mb-4"
         remarks={item.importAccountsRemarks ?? []}
         busy={busy}
         canAct={canAct}

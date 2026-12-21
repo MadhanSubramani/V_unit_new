@@ -477,7 +477,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-40 animate-fade-in bg-black/25 backdrop-blur-[2px] md:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -508,7 +508,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <span className="text-xs font-semibold text-zinc-900">V-Unit Operations</span>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+          <div key={pathname} className="animate-page-in">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

@@ -78,8 +78,8 @@ export default function ProformaDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
+    <div className="fixed inset-0 z-[70] flex animate-fade-in items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md animate-pop-in rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
         <h3 className="text-sm font-semibold text-zinc-900">Freight Certificate Generation</h3>
         <p className="mt-1 text-xs text-zinc-500">
           Enter GST rates and conversion for {record.consignmentName}

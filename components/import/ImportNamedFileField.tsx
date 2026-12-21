@@ -19,16 +19,21 @@ export default function ImportNamedFileField({
   username,
   disabled,
   onUpdated,
+  extraFields = [],
 }: {
   item: FreightForward;
   field: ImportNamedAttachmentField;
+  /** Older fields whose files are shown (and removable) here too; uploads go to `field`. */
+  extraFields?: ImportNamedAttachmentField[];
   label: string;
   folder: string;
   username: string;
   disabled?: boolean;
   onUpdated: (item: FreightForward) => void;
 }) {
-  const docs = normalizeAttachments(item[field]);
+  const docs = [field, ...extraFields].flatMap((source) =>
+    normalizeAttachments(item[source]).map((doc) => ({ ...doc, source }))
+  );
 
   return (
     <div className="space-y-2 text-xs">
@@ -47,7 +52,7 @@ export default function ImportNamedFileField({
                   onUpdated(
                     await clearImportNamedAttachment(
                       item.id!,
-                      field,
+                      doc.source,
                       username,
                       doc.url
                     )

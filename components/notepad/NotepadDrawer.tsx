@@ -211,11 +211,11 @@ export default function NotepadDrawer({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]"
+        className="fixed inset-0 z-40 animate-fade-in bg-black/20 backdrop-blur-[1px]"
         onClick={onClose}
       />
 
-      <div className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-[min(100vw,920px)] flex-col border-l border-[#b0b0b0] bg-[#f0f0f0] shadow-2xl">
+      <div className="fixed right-0 top-0 z-50 flex h-screen w-full animate-slide-in-right max-w-[min(100vw,920px)] flex-col border-l border-[#b0b0b0] bg-[#f0f0f0] shadow-2xl">
         <div className="flex h-8 shrink-0 items-stretch border-b border-[#b0b0b0] bg-[#e8e8e8]">
           <div
             ref={tabBarRef}

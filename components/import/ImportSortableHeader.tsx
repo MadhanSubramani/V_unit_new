@@ -9,7 +9,7 @@ export default function ImportSortableHeader({
   activeSortKey,
   sortDir,
   onSort,
-  className = "px-3 py-3 font-semibold",
+  className = "px-3 py-2.5 font-semibold",
 }: {
   label: string;
   sortKey: ImportSortKey;
