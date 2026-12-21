@@ -36,14 +36,15 @@ import {
   completeImportAccounts,
   addImportSectionRemark,
   updateImportAccountsBilling,
-  updateImportAccountsPayment,
+  // Payment removed from Accounts (kept for reference):
+  // updateImportAccountsPayment,
 } from "@/lib/freightForward/freightForward";
 import { hasNamedAttachment } from "@/lib/import/attachments";
 import {
   canTakeAccountsAction,
   computeImportAccountsCounts,
   getImportAccountsBillingStatus,
-  getImportAccountsPaymentStatus,
+  // getImportAccountsPaymentStatus,
   getImportAccountsRecords,
   ImportAccountsCard,
   isImportAccountsCompleted,
@@ -64,7 +65,7 @@ import {
 import {
   FreightForward,
   ImportAccountsBillingStatus,
-  ImportAccountsPaymentStatus,
+  // ImportAccountsPaymentStatus,
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
@@ -114,11 +115,12 @@ export default function ImportAccountsPage() {
       label: "Billing Pending",
       value: counts.billingPending,
     },
-    {
-      key: "paymentPending",
-      label: "Payment Pending",
-      value: counts.paymentPending,
-    },
+    // Payment Pending card removed from Accounts (kept for reference):
+    // {
+    //   key: "paymentPending",
+    //   label: "Payment Pending",
+    //   value: counts.paymentPending,
+    // },
     { key: "completed", label: "Completed", value: counts.completed },
   ];
 
@@ -150,10 +152,10 @@ export default function ImportAccountsPage() {
     <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <ModuleHeader
         title="Import — Accounts"
-        description="All Import jobs. Billing and payment unlock after T type BE is dispatched. Jobs stay incomplete until Accounts is completed."
+        description="All Import jobs. Billing unlocks after T type BE is dispatched. Jobs stay incomplete until Accounts is completed."
       />
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {cards.map((card) => {
           const selected = activeCard === card.key;
           return (
@@ -422,23 +424,24 @@ function AccountsExpansion({
   const readOnly = jobCompleted || !canAct || !actionable;
   const billingStatus = getImportAccountsBillingStatus(item);
   const billingDone = billingStatus === "completed";
-  const paymentStatus = getImportAccountsPaymentStatus(item);
-  const paymentReceived = paymentStatus === "received";
+  // Payment removed from Accounts — the job can be completed once billing is done.
+  // const paymentStatus = getImportAccountsPaymentStatus(item);
+  // const paymentReceived = paymentStatus === "received";
 
   const [billingRemark, setBillingRemark] = useState(
     item.importAccountsBillingRemark ?? ""
   );
-  const [paymentRemark, setPaymentRemark] = useState(
-    item.importAccountsPaymentRemark ?? ""
-  );
+  // const [paymentRemark, setPaymentRemark] = useState(
+  //   item.importAccountsPaymentRemark ?? ""
+  // );
 
   // Re-sync only when saved values change (an attachment upload must not wipe drafts).
   useEffect(() => {
     setBillingRemark(item.importAccountsBillingRemark ?? "");
   }, [item.id, item.importAccountsBillingRemark]);
-  useEffect(() => {
-    setPaymentRemark(item.importAccountsPaymentRemark ?? "");
-  }, [item.id, item.importAccountsPaymentRemark]);
+  // useEffect(() => {
+  //   setPaymentRemark(item.importAccountsPaymentRemark ?? "");
+  // }, [item.id, item.importAccountsPaymentRemark]);
 
   const run = async (task: () => Promise<FreightForward>) => {
     if (!item.id) return;
@@ -463,11 +466,11 @@ function AccountsExpansion({
     );
   };
 
-  const setPayment = (status: ImportAccountsPaymentStatus) => {
-    void run(() =>
-      updateImportAccountsPayment(item.id!, status, paymentRemark, username)
-    );
-  };
+  // const setPayment = (status: ImportAccountsPaymentStatus) => {
+  //   void run(() =>
+  //     updateImportAccountsPayment(item.id!, status, paymentRemark, username)
+  //   );
+  // };
 
   const completeJob = () => {
     void run(() => completeImportAccounts(item.id!, username));
@@ -480,7 +483,7 @@ function AccountsExpansion({
           Accounts workflow
         </p>
         <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-          {getImportJobNo(item) || "Import"} — billing, payment, completion
+          {getImportJobNo(item) || "Import"} — billing, completion
         </h3>
       </div>
 
@@ -584,6 +587,7 @@ function AccountsExpansion({
           />
         </section>
 
+        {/* Payment section removed from Accounts (kept for reference):
         <section
           className={`rounded-xl border p-4 ${
             billingDone ? "border-zinc-200 bg-white" : "border-zinc-200 bg-zinc-50/80"
@@ -657,32 +661,33 @@ function AccountsExpansion({
           )}
           <ImportAuditLine audit={item.importAccountsPaymentAudit} />
         </section>
+        */}
 
         <section
           className={`rounded-xl border p-4 ${
-            paymentReceived ? "border-zinc-200 bg-white" : "border-zinc-200 bg-zinc-50/80"
+            billingDone ? "border-zinc-200 bg-white" : "border-zinc-200 bg-zinc-50/80"
           }`}
         >
           <div className="flex items-center gap-2">
             <span
               className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${
-                paymentReceived ? "bg-zinc-900 text-white" : "bg-zinc-200 text-zinc-500"
+                billingDone ? "bg-zinc-900 text-white" : "bg-zinc-200 text-zinc-500"
               }`}
             >
               {jobCompleted ? (
                 <Check size={14} strokeWidth={3} />
-              ) : paymentReceived ? (
-                "3"
+              ) : billingDone ? (
+                "2"
               ) : (
                 <LockKeyhole size={13} />
               )}
             </span>
             <h3 className="text-sm font-semibold text-zinc-900">Job</h3>
           </div>
-          {!paymentReceived ? (
+          {!billingDone ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              Mark payment as received first
+              Complete billing first
             </p>
           ) : jobCompleted ? (
             <div className="mt-3 space-y-2 text-xs">
@@ -692,12 +697,14 @@ function AccountsExpansion({
                   {item.importAccountsBillingRemark || "—"}
                 </span>
               </div>
+              {/* Payment removed from Accounts:
               <div>
                 <span className="font-medium text-zinc-700">Payment remark: </span>
                 <span className="text-zinc-600">
                   {item.importAccountsPaymentRemark || "—"}
                 </span>
               </div>
+              */}
             </div>
           ) : (
             <div className="mt-3" onClick={(event) => event.stopPropagation()}>

@@ -24,7 +24,7 @@ import {
 } from "@/lib/import/transportWorkflow";
 import {
   getImportAccountsBillingStatus,
-  getImportAccountsPaymentStatus,
+  // getImportAccountsPaymentStatus, (payment removed from Accounts)
   isImportAccountsCompleted,
 } from "@/lib/import/accountsWorkflow";
 import type { ImportModuleKey } from "@/lib/import/permissions";
@@ -80,7 +80,8 @@ export function getImportTtypeCurrentStatus(item: FreightForward) {
 
 export function getImportAccountsCurrentStatus(item: FreightForward) {
   if (isImportAccountsCompleted(item)) return "Completed";
-  if (getImportAccountsPaymentStatus(item) === "received") return "Payment Received";
+  // Payment removed from Accounts:
+  // if (getImportAccountsPaymentStatus(item) === "received") return "Payment Received";
   if (getImportAccountsBillingStatus(item) === "completed") return "Billing Complete";
   return "Billing Pending";
 }

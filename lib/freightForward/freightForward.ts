@@ -2234,9 +2234,10 @@ export async function completeImportAccounts(id: string, updatedBy: string) {
   if (before.importAccountsBillingStatus !== "completed") {
     throw new Error("Complete billing before completing the job.");
   }
-  if (before.importAccountsPaymentStatus !== "received") {
-    throw new Error("Mark payment as received before completing the job.");
-  }
+  // Payment removed from Accounts — completing no longer needs payment received.
+  // if (before.importAccountsPaymentStatus !== "received") {
+  //   throw new Error("Mark payment as received before completing the job.");
+  // }
 
   const audit = stamp(updatedBy);
   await updateDoc(docRef, {

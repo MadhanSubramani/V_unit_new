@@ -28,7 +28,7 @@ import {
 } from "@/lib/import/transportWorkflow";
 import {
   getImportAccountsBillingStatus,
-  getImportAccountsPaymentStatus,
+  // getImportAccountsPaymentStatus, (payment removed from Accounts)
   isImportAccountsCompleted,
 } from "@/lib/import/accountsWorkflow";
 
@@ -352,12 +352,13 @@ function accountsDetails(item: FreightForward): ImportProgressDetail[] {
       item.importAccountsBillingAudit
     ),
     detail("Billing remark", item.importAccountsBillingRemark?.trim() || "—"),
-    detail(
-      "Payment",
-      pretty(getImportAccountsPaymentStatus(item)),
-      item.importAccountsPaymentAudit
-    ),
-    detail("Payment remark", item.importAccountsPaymentRemark?.trim() || "—"),
+    // Payment removed from Accounts:
+    // detail(
+    //   "Payment",
+    //   pretty(getImportAccountsPaymentStatus(item)),
+    //   item.importAccountsPaymentAudit
+    // ),
+    // detail("Payment remark", item.importAccountsPaymentRemark?.trim() || "—"),
     detail(
       "Accounts",
       isImportAccountsCompleted(item) ? "Completed" : "Pending",
@@ -429,7 +430,7 @@ export function getImportModuleProgressSteps(
       "Accounts",
       isImportAccountsCompleted(item),
       item.importAccountsCompleteAudit ??
-        item.importAccountsPaymentAudit ??
+        // item.importAccountsPaymentAudit ?? (payment removed from Accounts)
         item.importAccountsBillingAudit,
       accountsDetails(item)
     ),

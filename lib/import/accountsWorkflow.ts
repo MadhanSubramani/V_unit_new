@@ -12,7 +12,7 @@ import {
 export type ImportAccountsCard =
   | "inProcess"
   | "billingPending"
-  | "paymentPending"
+  // | "paymentPending" (payment removed from Accounts)
   | "completed";
 
 export function getImportAccountsBillingStatus(
@@ -50,8 +50,9 @@ export function matchesImportAccountsCard(
 ) {
   const completed = isImportAccountsCompleted(item);
   const billingDone = getImportAccountsBillingStatus(item) === "completed";
-  const paymentReceived =
-    getImportAccountsPaymentStatus(item) === "received";
+  // Payment removed from Accounts:
+  // const paymentReceived =
+  //   getImportAccountsPaymentStatus(item) === "received";
 
   switch (card) {
     case "inProcess":
@@ -59,8 +60,8 @@ export function matchesImportAccountsCard(
     case "billingPending":
       // Only jobs whose T type BE no is entered are ready to bill.
       return !completed && !billingDone && hasImportTTypeBoeNo(item);
-    case "paymentPending":
-      return !completed && billingDone && !paymentReceived;
+    // case "paymentPending":
+    //   return !completed && billingDone && !paymentReceived;
     case "completed":
       return completed;
   }
@@ -73,9 +74,9 @@ export function computeImportAccountsCounts(records: FreightForward[]) {
     billingPending: records.filter((item) =>
       matchesImportAccountsCard(item, "billingPending")
     ).length,
-    paymentPending: records.filter((item) =>
-      matchesImportAccountsCard(item, "paymentPending")
-    ).length,
+    // paymentPending: records.filter((item) =>
+    //   matchesImportAccountsCard(item, "paymentPending")
+    // ).length,
     completed,
   };
 }
