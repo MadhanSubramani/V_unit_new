@@ -19,13 +19,18 @@ import {
 import { getCfsList } from "@/lib/cfs/cfs";
 import { getSezList } from "@/lib/sez/sez";
 import { getImportJobNo } from "@/lib/import/jobNumber";
-import { normalizeEtaSort } from "@/lib/freightForward/etaSort";
+import { todayDateKey, toEtaDateKey } from "@/lib/import/etaDate";
 
-/** Only jobs whose current ETA is today or later (jobs without ETA are kept). */
+/**
+ * Only jobs whose current ETA is today or later, compared by calendar date
+ * only (time of day ignored). Jobs with no / unreadable ETA are kept.
+ */
 function onlyTodayOrFutureEta(rows: FreightForward[]) {
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return rows.filter((item) => normalizeEtaSort(item.eta) >= today);
+  const today = todayDateKey();
+  return rows.filter((item) => {
+    const eta = toEtaDateKey(item.eta);
+    return eta === null || eta >= today;
+  });
 }
 
 export default function ImportEtaUpdaterPage() {

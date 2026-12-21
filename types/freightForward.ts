@@ -285,6 +285,9 @@ export interface FreightForward {
   importMovementRemarks?: ImportFreeRemark[];
   importIgmRemarks?: ImportFreeRemark[];
   importBoeInRemarks?: ImportFreeRemark[];
+  /** Job-level remarks shown/edited from the Remarks column in Import tables. */
+  importRemarks?: string;
+  importRemarksAudit?: ImportAuditStamp;
   importTransportRemarks?: ImportFreeRemark[];
   importBoeOutRemarks?: ImportFreeRemark[];
   importCmfcRemarks?: ImportFreeRemark[];

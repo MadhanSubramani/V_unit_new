@@ -1,11 +1,15 @@
 import { deleteObject, ref } from "firebase/storage";
 import { storage } from "@/lib/firebase";
+import { canDeleteStoragePath } from "@/lib/firebaseEnv";
 import { FreightForward, FreightForwardDocument } from "@/types/freightForward";
 
 export async function deleteStorageFileByUrl(url?: string | null) {
   if (!url?.trim()) return;
   try {
-    await deleteObject(ref(storage, url));
+    const fileRef = ref(storage, url);
+    // Dev mode: never delete production attachments referenced by copied jobs.
+    if (!canDeleteStoragePath(fileRef.fullPath)) return;
+    await deleteObject(fileRef);
   } catch (error) {
     // Missing objects (already removed) should not block permanent delete.
     const code = (error as { code?: string })?.code;

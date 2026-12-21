@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import NotepadDrawer from "@/components/notepad/NotepadDrawer";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
-import { deleteNotepad, getNotepads } from "@/lib/notepad/notepad";
+import { deleteNotepad, subscribeNotepads } from "@/lib/notepad/notepad";
 import { Notepad } from "@/types/notepad";
 
 export default function NotepadPage() {
@@ -16,19 +16,21 @@ export default function NotepadPage() {
   const [startNew, setStartNew] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const loadNotes = async () => {
-    setLoading(true);
-    try {
-      const data = await getNotepads();
-      setNotes(data);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadNotes();
-  }, []);
+  // Live: notes added, edited or deleted by any user appear without reloading.
+  useEffect(
+    () =>
+      subscribeNotepads(
+        (data) => {
+          setNotes(data);
+          setLoading(false);
+        },
+        (error) => {
+          console.error("Notepad live updates failed:", error);
+          setLoading(false);
+        }
+      ),
+    []
+  );
 
   const openNote = (note: Notepad) => {
     setSelected(note);
@@ -52,7 +54,6 @@ export default function NotepadPage() {
     if (!deleteId) return;
     await deleteNotepad(deleteId);
     setDeleteId(null);
-    await loadNotes();
   };
 
   const preview = (content: string) => {
@@ -171,7 +172,6 @@ export default function NotepadPage() {
         onClose={closeDrawer}
         initialNote={selected}
         startNew={startNew}
-        onSaved={loadNotes}
       />
 
       <ConfirmDialog

@@ -2,9 +2,10 @@ import { db } from "../firebase";
 import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { Cfs } from "@/types/cfs";
 import { cacheKeys, lookupCache } from "@/lib/cache/memoryCache";
+import { col } from "@/lib/firebaseEnv";
 
 async function fetchCfsFromFirestore(): Promise<Cfs[]> {
-  const snapshot = await getDocs(collection(db, "cfs"));
+  const snapshot = await getDocs(collection(db, col("cfs")));
   return snapshot.docs.map((d) => ({
     id: d.id,
     ...(d.data() as Omit<Cfs, "id">),
@@ -20,7 +21,7 @@ export function invalidateCfsCache() {
 }
 
 export async function createCfs(data: Omit<Cfs, "id">) {
-  const result = await addDoc(collection(db, "cfs"), {
+  const result = await addDoc(collection(db, col("cfs")), {
     ...data,
     createdAt: new Date(),
   });
@@ -29,11 +30,11 @@ export async function createCfs(data: Omit<Cfs, "id">) {
 }
 
 export async function updateCfs(id: string, data: Partial<Cfs>) {
-  await updateDoc(doc(db, "cfs", id), data);
+  await updateDoc(doc(db, col("cfs"), id), data);
   invalidateCfsCache();
 }
 
 export async function deleteCfs(id: string) {
-  await deleteDoc(doc(db, "cfs", id));
+  await deleteDoc(doc(db, col("cfs"), id));
   invalidateCfsCache();
 }

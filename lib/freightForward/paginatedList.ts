@@ -11,6 +11,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import { FreightForward, FreightForwardStatus } from "@/types/freightForward";
 import { normalizeEtaSort } from "@/lib/freightForward/etaSort";
 import {
@@ -30,7 +31,7 @@ import { buildFreightSearchIndex } from "@/lib/freightForward/searchIndex";
 import { isImportJobNumber } from "@/lib/freightForward/generateJobNumber";
 import { computePipelineFlags } from "@/lib/freightForward/pipelineFlags";
 
-const REF = () => collection(db, "freightForward");
+const REF = () => collection(db, col("freightForward"));
 
 const CLIENT_CACHE_TTL_MS = 120_000;
 /** When soft-deleted rows shrink a server page, over-fetch up to this multiple. */

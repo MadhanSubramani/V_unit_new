@@ -18,6 +18,7 @@ export interface LoginResult {
 }
 
 import { ImportModuleKey, AppModuleKey } from "@/types/importRoles";
+import { col } from "@/lib/firebaseEnv";
 
 export interface User {
   id?: string;
@@ -41,7 +42,7 @@ export async function loginWithCredentials(
   password: string
 ): Promise<LoginResult> {
   try {
-    const usersRef = collection(db, "users");
+    const usersRef = collection(db, col("users"));
     const q = query(usersRef, where("username", "==", username));
     const snapshot = await getDocs(q);
 
@@ -66,7 +67,7 @@ export async function loginWithCredentials(
 
 // CREATE USER
 export async function createUser(user: User) {
-  return await addDoc(collection(db, "users"), {
+  return await addDoc(collection(db, col("users")), {
     username: user.username,
     email: user.email,
     password: user.password,
@@ -81,7 +82,7 @@ export async function createUser(user: User) {
 
 // GET USERS
 export async function getUsers() {
-  const snapshot = await getDocs(collection(db, "users"));
+  const snapshot = await getDocs(collection(db, col("users")));
 
   return snapshot.docs.map((doc) => ({
     id: doc.id,
@@ -94,12 +95,12 @@ export async function updateUserData(
   id: string,
   data: Partial<User>
 ) {
-  const ref = doc(db, "users", id);
+  const ref = doc(db, col("users"), id);
 
   await updateDoc(ref, data);
 }
 
 // DELETE USER
 export async function deleteUserData(id: string) {
-  await deleteDoc(doc(db, "users", id));
+  await deleteDoc(doc(db, col("users"), id));
 }

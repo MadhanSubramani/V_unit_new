@@ -4,6 +4,7 @@ import {
 } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import { invalidateKycCache } from "@/lib/kyc/getKyc";
 
 export async function deleteKyc(
@@ -11,7 +12,7 @@ export async function deleteKyc(
 ) {
   try {
     await deleteDoc(
-      doc(db, "kyc", id)
+      doc(db, col("kyc"), id)
     );
     invalidateKycCache();
 

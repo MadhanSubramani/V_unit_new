@@ -3,6 +3,7 @@
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { loginWithCredentials } from "@/lib/auth";
+import { IS_DEV_DB } from "@/lib/firebaseEnv";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -58,6 +59,11 @@ export default function LoginPage() {
 
           <h1 className="mt-4 text-xl font-semibold text-zinc-900">Welcome Back</h1>
           <p className="mt-1 text-xs text-zinc-500">Sign in to access V-Unit Operations</p>
+          {IS_DEV_DB && (
+            <p className="mt-3 inline-block rounded-full bg-amber-400 px-3 py-1 text-[11px] font-semibold text-amber-950">
+              DEV DATA — signing in against dev_users
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-sm backdrop-blur-xl">

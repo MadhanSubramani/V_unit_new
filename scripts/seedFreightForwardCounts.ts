@@ -29,6 +29,7 @@ import { balanceCountsToStatsDoc } from "../lib/freightForward/balanceCountsMapp
 import { computeBalanceCounts } from "../lib/freightForward/statusBalance";
 import { isImportJobNumber } from "../lib/freightForward/generateJobNumber";
 import type { FreightForward } from "../types/freightForward";
+import { col } from "../lib/firebaseEnv";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -54,7 +55,7 @@ const app = initializeApp(firebaseConfig);
 const db = initializeFirestore(app, { localCache: memoryLocalCache() });
 
 async function fetchAllFreightForwardRecords(): Promise<FreightForward[]> {
-  const ref = collection(db, "freightForward");
+  const ref = collection(db, col("freightForward"));
   const records: FreightForward[] = [];
   let cursor: DocumentSnapshot | null = null;
 
@@ -96,13 +97,13 @@ async function main() {
   const counts = computeBalanceCounts(records);
   const payload = balanceCountsToStatsDoc(counts);
 
-  const statsRef = doc(db, "stats", "freightForwardCounts");
+  const statsRef = doc(db, col("stats"), "freightForwardCounts");
   await setDoc(statsRef, {
     ...payload,
     updatedAt: serverTimestamp(),
   });
 
-  console.log("Seeded stats/freightForwardCounts:");
+  console.log(`Seeded ${col("stats")}/freightForwardCounts:`);
   console.log(JSON.stringify(payload, null, 2));
 }
 

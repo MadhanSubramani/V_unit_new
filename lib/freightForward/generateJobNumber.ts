@@ -6,6 +6,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 
 export const FREIGHT_JOB_NUMBER_PREFIX = "FF0";
 export const FREIGHT_COUNTER_DOC = "freightForward";
@@ -79,13 +80,13 @@ let freightSeedPromise: Promise<void> | null = null;
 
 /** One-time seed from existing records when the counter doc is missing. */
 export async function ensureFreightForwardCounterSeeded() {
-  const counterRef = doc(db, "counters", FREIGHT_COUNTER_DOC);
+  const counterRef = doc(db, col("counters"), FREIGHT_COUNTER_DOC);
   const existing = await getDoc(counterRef);
   if (existing.exists()) return;
 
   if (!freightSeedPromise) {
     freightSeedPromise = (async () => {
-      const snapshot = await getDocs(collection(db, "freightForward"));
+      const snapshot = await getDocs(collection(db, col("freightForward")));
       let maxSeq = 0;
       for (const docSnap of snapshot.docs) {
         maxSeq = Math.max(
@@ -117,14 +118,14 @@ function parseImportSeq(value: unknown, prefix: string) {
  * jobNumber (Import-created jobs) and importJobNumber (FF jobs used for Import).
  */
 export async function ensureImportCounterSeeded(prefix: string = IMPORT_JOB_NUMBER_PREFIX) {
-  const counterRef = doc(db, "counters", getImportCounterDoc(prefix));
+  const counterRef = doc(db, col("counters"), getImportCounterDoc(prefix));
   const existing = await getDoc(counterRef);
   if (existing.exists()) return;
 
   let pending = importSeedPromises.get(prefix);
   if (!pending) {
     pending = (async () => {
-      const snapshot = await getDocs(collection(db, "freightForward"));
+      const snapshot = await getDocs(collection(db, col("freightForward")));
       let maxSeq = 0;
       for (const docSnap of snapshot.docs) {
         const data = docSnap.data();

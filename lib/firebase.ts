@@ -1,5 +1,11 @@
 import { initializeApp, getApps, FirebaseApp } from "firebase/app";
-import { getFirestore, Firestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  Firestore,
+} from "firebase/firestore";
 import { getStorage, FirebaseStorage } from "firebase/storage";
 
 const firebaseConfig = {
@@ -11,17 +17,29 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-let app: FirebaseApp;
-let db: Firestore;
-let storage: FirebaseStorage;
+const isNewApp = !getApps().length;
+const app: FirebaseApp = isNewApp ? initializeApp(firebaseConfig) : getApps()[0];
 
-if (!getApps().length) {
-  app = initializeApp(firebaseConfig);
-} else {
-  app = getApps()[0];
+/**
+ * In the browser, keep an IndexedDB cache shared across tabs. Live listeners
+ * then open instantly from cache and Firestore only sends documents that
+ * changed since the last visit. Server-side prerender / HMR re-evaluation
+ * fall back to the default in-memory instance.
+ */
+function createDb(): Firestore {
+  if (typeof window === "undefined" || !isNewApp) return getFirestore(app);
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    return getFirestore(app);
+  }
 }
 
-db = getFirestore(app);
-storage = getStorage(app);
+const db: Firestore = createDb();
+const storage: FirebaseStorage = getStorage(app);
 
 export { db, storage };

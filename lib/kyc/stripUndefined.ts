@@ -1,3 +1,15 @@
+/**
+ * Only literal objects (`{}`) are cleaned recursively. Firestore values —
+ * serverTimestamp(), deleteField(), arrayUnion(), Timestamp — are class
+ * instances and are passed through untouched (rebuilding them as plain maps
+ * corrupts the stored value).
+ */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 /** Firestore rejects `undefined` field values — omit them before writes. */
 export function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
   const result: Record<string, unknown> = {};
@@ -7,15 +19,13 @@ export function stripUndefined<T extends Record<string, unknown>>(obj: T): Recor
 
     if (Array.isArray(value)) {
       result[key] = value.map((item) =>
-        item !== null && typeof item === "object" && !Array.isArray(item)
-          ? stripUndefined(item as Record<string, unknown>)
-          : item
+        isPlainObject(item) ? stripUndefined(item) : item
       );
       continue;
     }
 
-    if (value !== null && typeof value === "object") {
-      result[key] = stripUndefined(value as Record<string, unknown>);
+    if (isPlainObject(value)) {
+      result[key] = stripUndefined(value);
       continue;
     }
 

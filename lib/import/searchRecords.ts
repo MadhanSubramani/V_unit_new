@@ -32,6 +32,7 @@ export function buildImportSearchHaystack(
     [
       item.jobNumber,
       item.importJobNumber,
+      item.importRemarks,
       item.ezRefNumber,
       item.consignmentName,
       item.clientName,

@@ -2,9 +2,10 @@ import { db } from "../firebase";
 import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from "firebase/firestore";
 import { Sez } from "@/types/sez";
 import { cacheKeys, lookupCache } from "@/lib/cache/memoryCache";
+import { col } from "@/lib/firebaseEnv";
 
 async function fetchSezFromFirestore(): Promise<Sez[]> {
-  const snapshot = await getDocs(collection(db, "sez"));
+  const snapshot = await getDocs(collection(db, col("sez")));
   return snapshot.docs.map((d) => ({
     id: d.id,
     ...(d.data() as Omit<Sez, "id">),
@@ -20,7 +21,7 @@ export function invalidateSezCache() {
 }
 
 export async function createSez(data: Omit<Sez, "id">) {
-  const result = await addDoc(collection(db, "sez"), {
+  const result = await addDoc(collection(db, col("sez")), {
     ...data,
     createdAt: new Date(),
   });
@@ -29,11 +30,11 @@ export async function createSez(data: Omit<Sez, "id">) {
 }
 
 export async function updateSez(id: string, data: Partial<Sez>) {
-  await updateDoc(doc(db, "sez", id), data);
+  await updateDoc(doc(db, col("sez"), id), data);
   invalidateSezCache();
 }
 
 export async function deleteSez(id: string) {
-  await deleteDoc(doc(db, "sez", id));
+  await deleteDoc(doc(db, col("sez"), id));
   invalidateSezCache();
 }

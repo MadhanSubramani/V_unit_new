@@ -36,6 +36,7 @@ import {
 import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 import { useImportColumnOrder } from "@/components/import/useImportColumnOrder";
+import { ImportRemarksCell } from "@/components/import/ImportRemarksCell";
 
 export function ImportDoTableCells({ item }: { item: FreightForward }) {
   return (
@@ -158,23 +159,10 @@ const CORE_COLUMNS: CoreColumn[] = [
   { key: "placeOfDelivery", label: "Place of delivery", cell: (item) => <ImportTableCell value={getImportDoPlaceOfDelivery(item)} width={140} /> },
   { key: "zBeNo", label: "Z type BE No", cell: (item) => <ImportTableCell value={item.inwardBoeNo} width={110} /> },
   { key: "zBeDate", label: "Z type BE Date", cell: (item) => <ImportTableCell value={item.inwardBoeDate} width={100} /> },
-  {
-    key: "ezRef",
-    label: "EZ Ref",
-    cell: (item) => (
-      <td className="px-3 py-3">
-        <span className="block truncate font-medium text-zinc-800" style={{ maxWidth: 110 }}>
-          {item.ezRefNumber || "—"}
-        </span>
-        <span className="mt-0.5 block truncate text-[10px] text-zinc-400">
-          {formatEzDate(item) || "—"}
-        </span>
-      </td>
-    ),
-  },
   { key: "tBeNo", label: "T type BE No", cell: (item) => <ImportTableCell value={getTTypeBoeNoDisplay(item)} width={110} /> },
   { key: "tBeDate", label: "T type BE Date", cell: (item) => <ImportTableCell value={getTTypeBoeDateDisplay(item)} width={100} /> },
   { key: "goods", label: "Desc of goods", cell: (item) => <ImportTableCell value={item.descriptionOfGoods} width={120} /> },
+  { key: "remarks", label: "Remarks", cell: (item) => <ImportRemarksCell item={item} /> },
   {
     key: "createdBy",
     label: "Created By",
@@ -196,22 +184,36 @@ const CORE_COLUMN_MAP = new Map(CORE_COLUMNS.map((column) => [column.key, column
 const DRAG_TYPE = "application/x-import-column";
 
 /** Shared Import columns — drag a header to reorder; order is saved per browser. */
+export type ImportExtraColumn = { key: string; label: string };
+
 export function ImportCoreTableHeaders({
   sortKey,
   sortDir,
   onSort,
+  extraColumns = [],
+  scope,
 }: {
   sortKey: ImportSortKey;
   sortDir: ImportSortDir;
   onSort: (key: ImportSortKey) => void;
+  /** Page-specific columns (e.g. Current Status, Status) that join the drag order. */
+  extraColumns?: ImportExtraColumn[];
+  /** Module name — each module saves its own column order. */
+  scope?: string;
 }) {
-  const { order, moveColumn } = useImportColumnOrder(CORE_COLUMN_KEYS);
+  const extraLabels = new Map(extraColumns.map((column) => [column.key, column.label]));
+  const { order, moveColumn } = useImportColumnOrder(
+    [...CORE_COLUMN_KEYS, ...extraColumns.map((column) => column.key)],
+    scope
+  );
   const [dragOver, setDragOver] = useState<string | null>(null);
 
   return (
     <>
       {order.map((key) => {
-        const column = CORE_COLUMN_MAP.get(key);
+        const column: Pick<CoreColumn, "label" | "sortKey"> | undefined =
+          CORE_COLUMN_MAP.get(key) ??
+          (extraLabels.has(key) ? { label: extraLabels.get(key)! } : undefined);
         if (!column) return null;
         const active = column.sortKey && sortKey === column.sortKey;
         const Icon = active ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
@@ -264,13 +266,26 @@ export function ImportCoreTableHeaders({
   );
 }
 
-export function ImportCoreTableCells({ item }: { item: FreightForward }) {
-  const { order } = useImportColumnOrder(CORE_COLUMN_KEYS);
+export function ImportCoreTableCells({
+  item,
+  extraCells = {},
+  scope,
+}: {
+  item: FreightForward;
+  /** Page-specific cells keyed like the matching extraColumns (same order). */
+  extraCells?: Record<string, ReactNode>;
+  scope?: string;
+}) {
+  const { order } = useImportColumnOrder(
+    [...CORE_COLUMN_KEYS, ...Object.keys(extraCells)],
+    scope
+  );
   return (
     <>
       {order.map((key) => {
         const column = CORE_COLUMN_MAP.get(key);
-        return column ? <Fragment key={key}>{column.cell(item)}</Fragment> : null;
+        if (column) return <Fragment key={key}>{column.cell(item)}</Fragment>;
+        return key in extraCells ? <Fragment key={key}>{extraCells[key]}</Fragment> : null;
       })}
     </>
   );
@@ -335,7 +350,10 @@ export function ImportSearchDownloadBar({
   onDateToChange,
   onDateFieldChange,
   beforeFilters,
+  extraActions,
 }: {
+  /** Extra buttons rendered after "Download report" (e.g. module-specific reports). */
+  extraActions?: React.ReactNode;
   /** Extra controls rendered right after the search box (e.g. zone filter). */
   beforeFilters?: React.ReactNode;
   search: string;
@@ -375,7 +393,7 @@ export function ImportSearchDownloadBar({
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
         placeholder="Search job no, consignee, inward BOE no, MBL, HBL..."
-        className="w-full flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+        className="w-full min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
       />
       {beforeFilters}
       <select
@@ -383,7 +401,7 @@ export function ImportSearchDownloadBar({
         onChange={(event) =>
           onDateFieldChange?.(event.target.value as ImportDateField)
         }
-        className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500"
+        className="w-full truncate rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 lg:w-36 lg:shrink-0"
         title="Date field"
       >
         {IMPORT_DATE_FIELD_OPTIONS.map((option) => (
@@ -415,6 +433,7 @@ export function ImportSearchDownloadBar({
         <Download size={14} />
         {exporting ? "Downloading..." : "Download report"}
       </button>
+      {extraActions}
     </div>
   );
 }

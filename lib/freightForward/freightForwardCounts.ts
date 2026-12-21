@@ -7,6 +7,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import {
   FreightForwardCounts,
   FreightForwardCountsKey,
@@ -111,7 +112,7 @@ export async function applyFreightForwardCountsDelta(
     return;
   }
 
-  const ref = doc(db, FREIGHT_FORWARD_COUNTS_PATH.collection, FREIGHT_FORWARD_COUNTS_PATH.id);
+  const ref = doc(db, col(FREIGHT_FORWARD_COUNTS_PATH.collection), FREIGHT_FORWARD_COUNTS_PATH.id);
 
   await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(ref);
@@ -172,7 +173,7 @@ export async function countNext7DaysFromServer(): Promise<number | null> {
 
 /** Returns null when the stats doc is missing (caller should fall back / seed). */
 export async function getFreightForwardCardCountsFromCounters() {
-  const ref = doc(db, FREIGHT_FORWARD_COUNTS_PATH.collection, FREIGHT_FORWARD_COUNTS_PATH.id);
+  const ref = doc(db, col(FREIGHT_FORWARD_COUNTS_PATH.collection), FREIGHT_FORWARD_COUNTS_PATH.id);
   const snap = await getDocFromServer(ref);
 
   if (!snap.exists()) {
@@ -190,7 +191,7 @@ export async function getFreightForwardCardCountsFromCounters() {
 export async function seedFreightForwardCountsDoc(
   counts: ReturnType<typeof statsDocToBalanceCounts>
 ) {
-  const ref = doc(db, FREIGHT_FORWARD_COUNTS_PATH.collection, FREIGHT_FORWARD_COUNTS_PATH.id);
+  const ref = doc(db, col(FREIGHT_FORWARD_COUNTS_PATH.collection), FREIGHT_FORWARD_COUNTS_PATH.id);
   await setDoc(
     ref,
     {

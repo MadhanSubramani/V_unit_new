@@ -3,21 +3,23 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Per-browser order of the shared Import table columns. Saved in
- * localStorage so the user's dragged order comes back on the next visit.
+ * Per-browser order of Import table columns, saved in localStorage so the
+ * user's dragged order comes back on the next visit. Each module (scope) keeps
+ * its own order; the first time a module has none, the old shared order is used.
  */
-const STORAGE_KEY = "import.coreColumnOrder.v1";
+const LEGACY_KEY = "import.coreColumnOrder.v1";
+const storageKey = (scope: string) => `import.columnOrder.v2.${scope}`;
 
 const listeners = new Set<() => void>();
-let cached: { defaults: string; order: string[] } | null = null;
+const cache = new Map<string, { defaults: string; order: string[] }>();
 
-function readStored(): string[] {
+function readList(key: string): string[] | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : null;
-    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : [];
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -33,11 +35,15 @@ function mergeOrder(stored: string[], defaults: string[]) {
   return known;
 }
 
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) {
-      cached = null;
+    if (event.key?.startsWith("import.columnOrder") || event.key === LEGACY_KEY) {
+      cache.clear();
       listener();
     }
   };
@@ -48,18 +54,31 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useImportColumnOrder(defaultKeys: string[]) {
+export function useImportColumnOrder(defaultKeys: string[], scope = "default") {
   const defaultsId = defaultKeys.join("|");
   const order = useSyncExternalStore(
     subscribe,
     () => {
-      if (!cached || cached.defaults !== defaultsId) {
-        cached = { defaults: defaultsId, order: mergeOrder(readStored(), defaultKeys) };
-      }
-      return cached.order;
+      const hit = cache.get(scope);
+      if (hit && hit.defaults === defaultsId) return hit.order;
+      const stored = readList(storageKey(scope)) ?? readList(LEGACY_KEY) ?? [];
+      const next = { defaults: defaultsId, order: mergeOrder(stored, defaultKeys) };
+      cache.set(scope, next);
+      return next.order;
     },
     () => defaultKeys
   );
+
+  const save = (next: string[] | null) => {
+    cache.set(scope, { defaults: defaultsId, order: next ?? defaultKeys });
+    try {
+      if (next) window.localStorage.setItem(storageKey(scope), JSON.stringify(next));
+      else window.localStorage.removeItem(storageKey(scope));
+    } catch {
+      // Storage unavailable — order still applies for this session.
+    }
+    notify();
+  };
 
   const moveColumn = (fromKey: string, toKey: string) => {
     if (fromKey === toKey) return;
@@ -69,24 +88,8 @@ export function useImportColumnOrder(defaultKeys: string[]) {
     if (from < 0 || to < 0) return;
     next.splice(from, 1);
     next.splice(to, 0, fromKey);
-    cached = { defaults: defaultsId, order: next };
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Storage unavailable — order still applies for this session.
-    }
-    listeners.forEach((listener) => listener());
+    save(next);
   };
 
-  const resetColumns = () => {
-    cached = { defaults: defaultsId, order: defaultKeys };
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-    listeners.forEach((listener) => listener());
-  };
-
-  return { order, moveColumn, resetColumns };
+  return { order, moveColumn, resetColumns: () => save(null) };
 }

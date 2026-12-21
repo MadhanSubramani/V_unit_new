@@ -71,9 +71,12 @@ export default function ImportInOutPanel({
     (ewayYes && hasNamedAttachment(item.importEwayBillAttachment));
   const furtherLocked = !ewayReady;
 
+  // Re-sync only when saved vehicle changes differ (attachment uploads must not wipe drafts).
+  const savedVehicleKey = JSON.stringify(getImportVehicleChanges(item));
   useEffect(() => {
     setVehicleChanges(getImportVehicleChanges(item));
-  }, [item]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id, savedVehicleKey]);
 
   const run = async (task: () => Promise<FreightForward>) => {
     onBusy(item.id ?? null);

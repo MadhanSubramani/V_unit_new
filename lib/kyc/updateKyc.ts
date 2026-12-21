@@ -1,6 +1,7 @@
 import { doc, updateDoc, arrayUnion, Timestamp } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import { stripUndefined } from "@/lib/kyc/stripUndefined";
 import { invalidateKycCache } from "@/lib/kyc/getKyc";
 import { KycRemark } from "@/types/kyc";
@@ -8,7 +9,7 @@ import { KycRemark } from "@/types/kyc";
 export async function updateKyc(id: string, data: Record<string, unknown>) {
   const cleaned = stripUndefined(data);
   if (Object.keys(cleaned).length === 0) return;
-  await updateDoc(doc(db, "kyc", id), cleaned);
+  await updateDoc(doc(db, col("kyc"), id), cleaned);
   invalidateKycCache();
 }
 
@@ -24,7 +25,7 @@ export async function addKycRemark(
     updatedBy,
     updatedAt: Timestamp.now(),
   };
-  await updateDoc(doc(db, "kyc", id), {
+  await updateDoc(doc(db, col("kyc"), id), {
     remarks: arrayUnion(entry),
   });
   invalidateKycCache();

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
+import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import { Plus } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import ImportJobEditDrawer from "@/components/import/ImportJobEditDrawer";
@@ -9,7 +10,6 @@ import ActionMenu from "@/components/shared/ActionMenu";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import {
-  getImportLinerRecords,
   softDeleteFreightForward,
 } from "@/lib/freightForward/freightForward";
 import { isImportAccountsCompleted } from "@/lib/import/accountsWorkflow";
@@ -19,12 +19,7 @@ import {
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
   IMPORT_TABLE_HEAD_CLASS,
-  useImportLocationLookups,
 } from "@/components/import/ImportTableExtras";
-import {
-  buildImportZoneOptions,
-  matchesImportZone,
-} from "@/lib/import/zoneFilter";
 import {
   ImportCurrentStatusCell,
   useCfsScopedImportRecords,
@@ -42,20 +37,22 @@ import {
   toggleImportSort,
 } from "@/lib/import/sortImportRecords";
 import { FreightForward } from "@/types/freightForward";
+import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
+import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
 
-const PAGE_SIZE = 15;
 
 export default function ImportWorklistPage() {
-  const [records, setRecords] = useState<FreightForward[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { records, setRecords, loading, loadError } = useLiveImportRecords();
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [dateField, setDateField] = useState<ImportDateField>("eta");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useImportPageSize();
   const [sortKey, setSortKey] = useState<ImportSortKey>("eta");
   const [sortDir, setSortDir] = useState<ImportSortDir>("asc");
   const [error, setError] = useState("");
+  const shownError = error || (loadError ? "Unable to load Import job list." : "");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeItem, setActiveItem] = useState<FreightForward | null>(null);
   const [drawerMode, setDrawerMode] = useState<"edit" | "view" | null>(null);
@@ -63,13 +60,6 @@ export default function ImportWorklistPage() {
   const [user] = useState(() => parseImportSessionUser());
   const canAct = canActOnImportModule(user, "worklist");
   const canDelete = isImportAdmin(user);
-  const isAdmin = isImportAdmin(user);
-  const [zoneId, setZoneId] = useState("all");
-  const { cfsList, sezList } = useImportLocationLookups();
-  const zoneOptions = useMemo(
-    () => buildImportZoneOptions(cfsList, sezList),
-    [cfsList, sezList]
-  );
 
   const handleColumnSort = (key: ImportSortKey) => {
     const next = toggleImportSort(sortKey, sortDir, key);
@@ -77,31 +67,9 @@ export default function ImportWorklistPage() {
     setSortDir(next.sortDir);
   };
 
-  const reload = async () => {
-    setLoading(true);
-    try {
-      setRecords(await getImportLinerRecords());
-      setError("");
-    } catch {
-      setError("Unable to load Import job list.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  useEffect(() => {
-    void reload();
-  }, []);
-
-  const cfsScoped = useCfsScopedImportRecords(records);
-  // Admin zone filter (normal users are already limited to their zones).
-  const scoped = useMemo(
-    () =>
-      isAdmin && zoneId !== "all"
-        ? cfsScoped.filter((item) => matchesImportZone(item, zoneId, zoneOptions))
-        : cfsScoped,
-    [cfsScoped, isAdmin, zoneId, zoneOptions]
-  );
+  const userScoped = useCfsScopedImportRecords(records);
+  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
   const completedCount = scoped.filter(isImportAccountsCompleted).length;
   const inProgressCount = scoped.length - completedCount;
 
@@ -113,7 +81,7 @@ export default function ImportWorklistPage() {
     dateTo,
     dateField,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     sortKey,
     sortDir,
   });
@@ -128,7 +96,7 @@ export default function ImportWorklistPage() {
     try {
       await softDeleteFreightForward(deleteId, user?.username ?? "Unknown");
       setDeleteId(null);
-      await reload();
+      // The live listener drops the trashed job from the list.
     } catch {
       setError("Unable to move job to trash.");
     }
@@ -189,35 +157,14 @@ export default function ImportWorklistPage() {
           setPage(0);
           setDateField(value);
         }}
-        beforeFilters={
-          isAdmin ? (
-            <select
-              value={zoneId}
-              onChange={(event) => {
-                setPage(0);
-                setZoneId(event.target.value);
-              }}
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500"
-              title="Zone"
-            >
-              <option value="all">All zones</option>
-              {zoneOptions.map((zone) => (
-                <option key={zone.id} value={zone.id}>
-                  {zone.name || zone.code}
-                  {zone.code && zone.name ? ` (${zone.code})` : ""} ·{" "}
-                  {zone.kind.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          ) : null
-        }
+        beforeFilters={zoneSelect}
         records={filtered}
         filePrefix="import-job-list"
       />
 
-      {error && (
+      {shownError && (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
-          {error}
+          {shownError}
         </p>
       )}
 
@@ -230,10 +177,9 @@ export default function ImportWorklistPage() {
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
+                extraColumns={[{ key: "completion", label: "Completion" }, { key: "currentStatus", label: "Current Status" }, { key: "status", label: "Status" }]}
+                scope="worklist"
               />
-              <th className="px-3 py-3 font-semibold">Completion</th>
-              <th className="px-3 py-3 font-semibold">Current Status</th>
-              <th className="px-3 py-3 font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -271,20 +217,31 @@ export default function ImportWorklistPage() {
                         onDelete={() => setDeleteId(item.id ?? null)}
                       />
                     </td>
-                    <ImportCoreTableCells item={item} />
-                    <td className="px-3 py-3 text-zinc-700">{done} / 3</td>
-                    <ImportCurrentStatusCell item={item} module="worklist" />
-                    <td className="px-3 py-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                          jobCompleted
-                            ? "bg-zinc-900 text-white"
-                            : "bg-zinc-100 text-zinc-600"
-                        }`}
-                      >
-                        {jobCompleted ? "Completed" : "In Process"}
-                      </span>
-                    </td>
+                    <ImportCoreTableCells
+                      item={item}
+                      scope="worklist"
+                      extraCells={{
+                        completion: (
+                          <td className="px-3 py-3 text-zinc-700">{done} / 3</td>
+                        ),
+                        currentStatus: (
+                          <ImportCurrentStatusCell item={item} module="worklist" />
+                        ),
+                        status: (
+                          <td className="px-3 py-3">
+                            <span
+                              className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                                jobCompleted
+                                  ? "bg-zinc-900 text-white"
+                                  : "bg-zinc-100 text-zinc-600"
+                              }`}
+                            >
+                              {jobCompleted ? "Completed" : "In Process"}
+                            </span>
+                          </td>
+                        ),
+                      }}
+                    />
                   </tr>
                 );
               })
@@ -293,7 +250,16 @@ export default function ImportWorklistPage() {
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex items-center justify-end gap-2 text-xs">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
+        <ImportPageSizeSelect
+          pageSize={pageSize}
+          page={page}
+          total={filtered.length}
+          onChange={(size) => {
+            setPage(0);
+            setPageSize(size);
+          }}
+        />
         <button
           type="button"
           disabled={page === 0}
@@ -320,7 +286,8 @@ export default function ImportWorklistPage() {
       {drawerOpen ? (
         <ImportLinerDrawer
           onClose={() => setDrawerOpen(false)}
-          onSaved={() => void reload()}
+          // The live listener adds the new job to the list.
+          onSaved={() => undefined}
           username={user?.username ?? "Unknown"}
         />
       ) : null}

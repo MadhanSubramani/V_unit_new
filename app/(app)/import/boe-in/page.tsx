@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import {
   Check,
   ChevronDown,
@@ -31,7 +32,6 @@ import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 import {
   completeImportBoeIn,
   addImportSectionRemark,
-  getImportLinerRecords,
   revertImportBoeInAdmin,
   saveImportBoeInInward,
   updateImportBoeChecklist,
@@ -71,12 +71,12 @@ import {
   INWARD_BOE_NO_REGEX,
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
+import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
 
-const PAGE_SIZE = 10;
 
 export default function ImportBoeInPage() {
-  const [records, setRecords] = useState<FreightForward[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { records, setRecords, loading, loadError } = useLiveImportRecords(getImportBoeInRecords);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeCard, setActiveCard] = useState<ImportBoeInCard | null>(
@@ -87,9 +87,11 @@ export default function ImportBoeInPage() {
   const [dateTo, setDateTo] = useState("");
   const [dateField, setDateField] = useState<ImportDateField>("eta");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useImportPageSize();
   const [sortKey, setSortKey] = useState<ImportSortKey>("eta");
   const [sortDir, setSortDir] = useState<ImportSortDir>("asc");
   const [error, setError] = useState("");
+  const shownError = error || (loadError ? "Unable to load BOE In jobs." : "");
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
@@ -102,22 +104,6 @@ export default function ImportBoeInPage() {
     setSortDir(next.sortDir);
   };
 
-  useEffect(() => {
-    let active = true;
-    getImportLinerRecords()
-      .then((items) => {
-        if (active) setRecords(getImportBoeInRecords(items));
-      })
-      .catch(() => {
-        if (active) setError("Unable to load BOE In jobs.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const container = tableScrollRef.current;
@@ -129,7 +115,8 @@ export default function ImportBoeInPage() {
     return () => observer.disconnect();
   }, []);
 
-  const scoped = useCfsScopedImportRecords(records);
+  const userScoped = useCfsScopedImportRecords(records);
+  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(() => computeImportBoeInCounts(scoped), [scoped]);
   const cards: {
     key: ImportBoeInCard;
@@ -164,7 +151,7 @@ export default function ImportBoeInPage() {
     dateTo,
     dateField,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     sortKey,
     sortDir,
     activeCard,
@@ -238,13 +225,14 @@ export default function ImportBoeInPage() {
           setPage(0);
           setDateField(value);
         }}
+        beforeFilters={zoneSelect}
         records={filtered}
         filePrefix="import-z-type-be"
       />
 
-      {error && (
+      {shownError && (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
-          {error}
+          {shownError}
         </p>
       )}
 
@@ -260,9 +248,9 @@ export default function ImportBoeInPage() {
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
+                extraColumns={[{ key: "currentStatus", label: "Current Status" }, { key: "status", label: "Status" }]}
+                scope="ztype"
               />
-              <th className="px-3 py-3 font-semibold">Current Status</th>
-              <th className="px-3 py-3 font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -305,7 +293,16 @@ export default function ImportBoeInPage() {
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex items-center justify-end gap-2 text-xs">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
+        <ImportPageSizeSelect
+          pageSize={pageSize}
+          page={page}
+          total={filtered.length}
+          onChange={(size) => {
+            setPage(0);
+            setPageSize(size);
+          }}
+        />
         <button
           type="button"
           disabled={page === 0}
@@ -381,26 +378,35 @@ function BoeRow({
             )
           ) : null}
         </td>
-        <ImportCoreTableCells item={item} />
-        <ImportCurrentStatusCell item={item} module="ztype" />
-        <td className="px-3 py-3">
-          {busy ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-              <LoaderCircle size={12} className="animate-spin" />
-              Updating...
-            </span>
-          ) : (
-            <span
-              className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                completed
-                  ? "bg-zinc-900 text-white"
-                  : "bg-zinc-100 text-zinc-600"
-              }`}
-            >
-              {completed ? "Completed" : "In Process"}
-            </span>
-          )}
-        </td>
+        <ImportCoreTableCells
+          item={item}
+          scope="ztype"
+          extraCells={{
+            currentStatus: (
+              <ImportCurrentStatusCell item={item} module="ztype" />
+            ),
+            status: (
+              <td className="px-3 py-3">
+                {busy ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
+                    <LoaderCircle size={12} className="animate-spin" />
+                    Updating...
+                  </span>
+                ) : (
+                  <span
+                    className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                      completed
+                        ? "bg-zinc-900 text-white"
+                        : "bg-zinc-100 text-zinc-600"
+                    }`}
+                  >
+                    {completed ? "Completed" : "In Process"}
+                  </span>
+                )}
+              </td>
+            ),
+          }}
+        />
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">
@@ -470,11 +476,12 @@ function BoeExpansion({
     item.importBoeClearanceStatus ?? "rms"
   );
 
+  // Re-sync only when saved values change (an attachment upload must not wipe drafts).
   useEffect(() => {
     setInwardNo(item.inwardBoeNo ?? "");
     setInwardDate(item.inwardBoeDate ?? "");
     setClearance(item.importBoeClearanceStatus ?? "rms");
-  }, [item]);
+  }, [item.id, item.inwardBoeNo, item.inwardBoeDate, item.importBoeClearanceStatus]);
 
   const run = async (task: () => Promise<FreightForward>) => {
     if (!item.id) return;

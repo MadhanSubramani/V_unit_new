@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import {
   Check,
   ChevronDown,
   ChevronRight,
+  Download,
   LoaderCircle,
   ScanLine,
 } from "lucide-react";
@@ -28,11 +30,14 @@ import {
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
   IMPORT_TABLE_HEAD_CLASS,
+  useImportLocationLookups,
 } from "@/components/import/ImportTableExtras";
+import { exportTransportReport } from "@/lib/import/exportTransportReport";
+import type { Cfs } from "@/types/cfs";
+import type { Sez } from "@/types/sez";
 import {
   completeImportTransport,
   addImportSectionRemark,
-  getImportLinerRecords,
   saveImportTransportDraft,
   updateImportTransportCfsReached,
   updateImportTransportPortDirection,
@@ -65,12 +70,12 @@ import {
 import { uploadDocument } from "@/lib/kyc/uploadDocument";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
 import { FreightForward, ImportCfsReachedStatus, ImportPortDirection, ImportScanningResult, ImportTruckDetail } from "@/types/freightForward";
+import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
+import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
 
-const PAGE_SIZE = 10;
 
 export default function ImportTransportPage() {
-  const [records, setRecords] = useState<FreightForward[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { records, setRecords, loading, loadError } = useLiveImportRecords(getImportTransportRecords);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeCard, setActiveCard] = useState<ImportTransportCard | null>(
@@ -81,9 +86,11 @@ export default function ImportTransportPage() {
   const [dateTo, setDateTo] = useState("");
   const [dateField, setDateField] = useState<ImportDateField>("eta");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useImportPageSize();
   const [sortKey, setSortKey] = useState<ImportSortKey>("eta");
   const [sortDir, setSortDir] = useState<ImportSortDir>("asc");
   const [error, setError] = useState("");
+  const shownError = error || (loadError ? "Unable to load Transport jobs." : "");
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
   const [user] = useState(() => parseImportSessionUser());
@@ -96,22 +103,6 @@ export default function ImportTransportPage() {
     setSortDir(next.sortDir);
   };
 
-  useEffect(() => {
-    let active = true;
-    getImportLinerRecords()
-      .then((items) => {
-        if (active) setRecords(getImportTransportRecords(items));
-      })
-      .catch(() => {
-        if (active) setError("Unable to load Transport jobs.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const container = tableScrollRef.current;
@@ -123,7 +114,9 @@ export default function ImportTransportPage() {
     return () => observer.disconnect();
   }, []);
 
-  const scoped = useCfsScopedImportRecords(records);
+  const { cfsList, sezList } = useImportLocationLookups();
+  const userScoped = useCfsScopedImportRecords(records);
+  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(
     () => computeImportTransportCounts(scoped),
     [scoped]
@@ -147,7 +140,7 @@ export default function ImportTransportPage() {
     dateTo,
     dateField,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     sortKey,
     sortDir,
     activeCard,
@@ -215,13 +208,14 @@ export default function ImportTransportPage() {
           setPage(0);
           setDateField(value);
         }}
+        beforeFilters={zoneSelect}
         records={filtered}
         filePrefix="import-transport"
       />
 
-      {error && (
+      {shownError && (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
-          {error}
+          {shownError}
         </p>
       )}
 
@@ -237,9 +231,9 @@ export default function ImportTransportPage() {
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
+                extraColumns={[{ key: "currentStatus", label: "Current Status" }, { key: "status", label: "Status" }]}
+                scope="transport"
               />
-              <th className="px-3 py-3 font-semibold">Current Status</th>
-              <th className="px-3 py-3 font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -258,6 +252,8 @@ export default function ImportTransportPage() {
             ) : (
               visibleRows.map((item) => (
                 <TransportRow
+                  cfsList={cfsList}
+                  sezList={sezList}
                   key={item.id}
                   item={item}
                   expanded={expandedId === item.id}
@@ -287,7 +283,16 @@ export default function ImportTransportPage() {
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex items-center justify-end gap-2 text-xs">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
+        <ImportPageSizeSelect
+          pageSize={pageSize}
+          page={page}
+          total={filtered.length}
+          onChange={(size) => {
+            setPage(0);
+            setPageSize(size);
+          }}
+        />
         <button
           type="button"
           disabled={page === 0}
@@ -326,7 +331,11 @@ function TransportRow({
   onBusy,
   onError,
   onUpdated,
+  cfsList,
+  sezList,
 }: {
+  cfsList: Cfs[];
+  sezList: Sez[];
   item: FreightForward;
   expanded: boolean;
   busy: boolean;
@@ -359,36 +368,45 @@ function TransportRow({
             )
           ) : null}
         </td>
-        <ImportCoreTableCells item={item} />
-        <ImportCurrentStatusCell item={item} module="transport" />
-        <td className="px-3 py-3">
-          {busy ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-              <LoaderCircle size={12} className="animate-spin" />
-              Updating...
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5">
-              <ScanLine
-                size={14}
-                className={
-                  item.importScanningEnabled
-                    ? "text-zinc-900"
-                    : "text-zinc-300"
-                }
-              />
-              <span
-                className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                  completed
-                    ? "bg-zinc-900 text-white"
-                    : "bg-zinc-100 text-zinc-600"
-                }`}
-              >
-                {completed ? "Completed" : "In Process"}
-              </span>
-            </span>
-          )}
-        </td>
+        <ImportCoreTableCells
+          item={item}
+          scope="transport"
+          extraCells={{
+            currentStatus: (
+              <ImportCurrentStatusCell item={item} module="transport" />
+            ),
+            status: (
+              <td className="px-3 py-3">
+                {busy ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
+                    <LoaderCircle size={12} className="animate-spin" />
+                    Updating...
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ScanLine
+                      size={14}
+                      className={
+                        item.importScanningEnabled
+                          ? "text-zinc-900"
+                          : "text-zinc-300"
+                      }
+                    />
+                    <span
+                      className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                        completed
+                          ? "bg-zinc-900 text-white"
+                          : "bg-zinc-100 text-zinc-600"
+                      }`}
+                    >
+                      {completed ? "Completed" : "In Process"}
+                    </span>
+                  </span>
+                )}
+              </td>
+            ),
+          }}
+        />
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">
@@ -407,6 +425,8 @@ function TransportRow({
                 onBusy={onBusy}
                 onError={onError}
                 onUpdated={onUpdated}
+                cfsList={cfsList}
+                sezList={sezList}
               />
             </div>
           </td>
@@ -426,7 +446,11 @@ function TruckDetailCard({
   onBusy,
   onError,
   onUpdated,
+  cfsList,
+  sezList,
 }: {
+  cfsList: Cfs[];
+  sezList: Sez[];
   item: FreightForward;
   busy: boolean;
   username: string;
@@ -437,14 +461,19 @@ function TruckDetailCard({
   onError: (message: string) => void;
   onUpdated: (item: FreightForward) => void;
 }) {
-  const editable = actionable && canAct && !completed;
+  // Transport role (or admin) can re-open a completed Transport to edit it.
+  const [editing, setEditing] = useState(false);
+  const editable = actionable && canAct && (!completed || editing);
   const [trucks, setTrucks] = useState<ImportTruckDetail[]>(() =>
     getImportTruckDetails(item)
   );
 
+  // Re-sync only when saved truck details differ (attachment uploads must not wipe drafts).
+  const savedTrucksKey = JSON.stringify(getImportTruckDetails(item));
   useEffect(() => {
     setTrucks(getImportTruckDetails(item));
-  }, [item]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id, savedTrucksKey]);
 
   const updateTruck = (index: number, patch: Partial<ImportTruckDetail>) => {
     setTrucks((current) =>
@@ -475,6 +504,7 @@ function TruckDetailCard({
     onError("");
     try {
       onUpdated(await completeImportTransport(item.id, trucks, username));
+      setEditing(false);
     } catch (updateError) {
       onError(
         updateError instanceof Error
@@ -506,12 +536,44 @@ function TruckDetailCard({
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
       <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-          Transport workflow
-        </p>
-        <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-          Truck detail & tracking
-        </h3>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              Transport workflow
+            </p>
+            <h3 className="mt-1 text-sm font-semibold text-zinc-900">
+              Truck detail & tracking
+            </h3>
+          </div>
+          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              exportTransportReport([item], cfsList, sezList);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-zinc-800"
+            title="Download container-wise transporter, vehicle and driver report for this job"
+          >
+            <Download size={12} />
+            Transport report
+          </button>
+          {completed && canAct && actionable && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (editing) setTrucks(getImportTruckDetails(item));
+                setEditing((current) => !current);
+              }}
+              className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+            >
+              {editing ? "Cancel" : "Edit"}
+            </button>
+          )}
+          </div>
+        </div>
       </div>
       <section
         className="max-w-xl space-y-3 p-4"
@@ -718,6 +780,18 @@ function TruckDetailCard({
           </div>
           );
         })}
+        {completed && editing && canAct && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy || !allTrucksReady}
+              onClick={() => void complete()}
+              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+            >
+              Save changes
+            </button>
+          </div>
+        )}
         {!completed && canAct && (
           <div className="mt-3 flex flex-wrap gap-2">
             <button

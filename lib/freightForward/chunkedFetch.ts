@@ -12,10 +12,12 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import { FreightForward } from "@/types/freightForward";
 import { buildFreightSearchIndex } from "@/lib/freightForward/searchIndex";
+import { getLiveImportRecordsIfReady } from "@/lib/import/importLiveStore";
 
-const REF = () => collection(db, "freightForward");
+const REF = () => collection(db, col("freightForward"));
 
 /** Chunk size for full-collection / filtered scans. Keeps each read bounded. */
 export const FREIGHT_CHUNK_SIZE = 500;
@@ -95,6 +97,10 @@ export function invalidateImportLinerCache() {
 }
 
 export async function fetchAllImportLinerRecords(): Promise<FreightForward[]> {
+  // An Import page is open: the live listener already has the latest jobs.
+  const live = getLiveImportRecordsIfReady();
+  if (live) return [...live];
+
   const now = Date.now();
   if (importLinerCache && importLinerCache.expires > now) {
     return importLinerCache.records;

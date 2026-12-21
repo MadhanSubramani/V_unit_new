@@ -2,9 +2,10 @@ import { db } from "../firebase";
 import { addDoc, collection, deleteDoc, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
 import { ConfigCategory, ConfigItem } from "@/types/configuration";
 import { cacheKeys, lookupCache } from "@/lib/cache/memoryCache";
+import { col } from "@/lib/firebaseEnv";
 
 async function fetchConfigByCategory(category: ConfigCategory): Promise<ConfigItem[]> {
-  const q = query(collection(db, "configurations"), where("category", "==", category));
+  const q = query(collection(db, col("configurations")), where("category", "==", category));
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => ({
     id: d.id,
@@ -38,7 +39,7 @@ export function invalidateConfigCache(category?: ConfigCategory) {
 }
 
 export async function getAllConfigs(): Promise<ConfigItem[]> {
-  const snapshot = await getDocs(collection(db, "configurations"));
+  const snapshot = await getDocs(collection(db, col("configurations")));
   return snapshot.docs.map((d) => ({
     id: d.id,
     ...(d.data() as Omit<ConfigItem, "id">),
@@ -46,7 +47,7 @@ export async function getAllConfigs(): Promise<ConfigItem[]> {
 }
 
 export async function createConfig(data: Omit<ConfigItem, "id">) {
-  const result = await addDoc(collection(db, "configurations"), {
+  const result = await addDoc(collection(db, col("configurations")), {
     ...data,
     createdAt: new Date(),
   });
@@ -55,11 +56,11 @@ export async function createConfig(data: Omit<ConfigItem, "id">) {
 }
 
 export async function updateConfig(id: string, value: string) {
-  await updateDoc(doc(db, "configurations", id), { value });
+  await updateDoc(doc(db, col("configurations"), id), { value });
   invalidateConfigCache();
 }
 
 export async function deleteConfig(id: string) {
-  await deleteDoc(doc(db, "configurations", id));
+  await deleteDoc(doc(db, col("configurations"), id));
   invalidateConfigCache();
 }

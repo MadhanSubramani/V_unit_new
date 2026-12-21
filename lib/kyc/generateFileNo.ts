@@ -1,5 +1,6 @@
 import { doc, getDoc, runTransaction, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import { getKyc } from "@/lib/kyc/getKyc";
 
 const COUNTER_DOC = "kyc";
@@ -7,7 +8,7 @@ const COUNTER_DOC = "kyc";
 let seedPromise: Promise<void> | null = null;
 
 async function seedKycCounterIfMissing() {
-  const counterRef = doc(db, "counters", COUNTER_DOC);
+  const counterRef = doc(db, col("counters"), COUNTER_DOC);
   const existing = await getDoc(counterRef);
   if (existing.exists()) return;
 
@@ -26,7 +27,7 @@ async function seedKycCounterIfMissing() {
 export async function generateFileNo(): Promise<string> {
   await seedKycCounterIfMissing();
 
-  const counterRef = doc(db, "counters", COUNTER_DOC);
+  const counterRef = doc(db, col("counters"), COUNTER_DOC);
   const seq = await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(counterRef);
     const lastSeq = snap.exists() ? (snap.data().lastSeq as number) : 0;

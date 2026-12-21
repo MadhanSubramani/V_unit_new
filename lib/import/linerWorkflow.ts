@@ -131,8 +131,9 @@ export function matchesImportLinerCard(
       return !isIgmInward(item);
     case "do":
       return !isImportDoCompleted(item);
+    // Only jobs currently at "Received" — moving DO to Completed takes them out.
     case "doReceived":
-      return isImportDoCompleted(item);
+      return getImportDoStatus(item) === "received";
     case "completed":
       return completed;
   }

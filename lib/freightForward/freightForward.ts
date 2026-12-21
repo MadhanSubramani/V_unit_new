@@ -118,15 +118,20 @@ import {
   T_TYPE_CLEARANCE_VALUES,
 } from "@/lib/import/boeOutWorkflow";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
+import { col } from "@/lib/firebaseEnv";
 
-const REF = () => collection(db, "freightForward");
+const REF = () => collection(db, col("freightForward"));
 
+/**
+ * Only literal objects (`{}`) count. Firestore values — serverTimestamp(),
+ * deleteField(), arrayUnion(), Timestamp, DocumentReference — are class
+ * instances and must reach Firestore untouched; rebuilding them as plain maps
+ * stored `{ _methodName: "serverTimestamp" }` instead of the real time.
+ */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Object.prototype.toString.call(value) === "[object Object]"
-  );
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 /** Firestore rejects `undefined` at any depth (including inside arrays). */
@@ -235,7 +240,7 @@ async function resolveImportJobPrefix(
 /** Allocate the next number from a zone's Import counter. */
 async function allocateImportJobNumber(prefix: string) {
   await ensureImportCounterSeeded(prefix);
-  const counterRef = doc(db, "counters", getImportCounterDoc(prefix));
+  const counterRef = doc(db, col("counters"), getImportCounterDoc(prefix));
   return runTransaction(db, async (transaction) => {
     const counterSnap = await transaction.get(counterRef);
     const lastSeq = counterSnap.exists()
@@ -277,14 +282,14 @@ export async function createFreightForward(
         createdFrom: data.createdFrom ?? ("freight_forward" as const),
       };
 
-  const newDocRef = doc(collection(db, "freightForward"));
-  const counterRef = doc(db, "counters", FREIGHT_COUNTER_DOC);
+  const newDocRef = doc(collection(db, col("freightForward")));
+  const counterRef = doc(db, col("counters"), FREIGHT_COUNTER_DOC);
   const importPrefix = data.useForImport
     ? await resolveImportJobPrefix(recordData)
     : null;
   if (importPrefix) await ensureImportCounterSeeded(importPrefix);
   const importCounterRef = importPrefix
-    ? doc(db, "counters", getImportCounterDoc(importPrefix))
+    ? doc(db, col("counters"), getImportCounterDoc(importPrefix))
     : null;
   let importJobNumber: string | undefined;
 
@@ -394,8 +399,8 @@ export async function createImportLinerJob(
     ezDate: data.ezDate || new Date().toISOString().slice(0, 10),
   };
 
-  const newDocRef = doc(collection(db, "freightForward"));
-  const counterRef = doc(db, "counters", getImportCounterDoc(importPrefix));
+  const newDocRef = doc(collection(db, col("freightForward")));
+  const counterRef = doc(db, col("counters"), getImportCounterDoc(importPrefix));
 
   const jobNumber = await runTransaction(db, async (transaction) => {
     const counterSnap = await transaction.get(counterRef);
@@ -462,7 +467,7 @@ export async function updateFreightForward(
   data: Partial<FreightForwardFormData>,
   updatedBy: string
 ) {
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const beforeSnap = await getDoc(docRef);
   const beforeRecord = beforeSnap.exists()
     ? ({ id: beforeSnap.id, ...(beforeSnap.data() as Omit<FreightForward, "id">) } as FreightForward)
@@ -601,7 +606,7 @@ export async function updateWorkflowStatus(
   nextStatus: FreightForwardStatus,
   updatedBy: string
 ) {
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const snap = await getDoc(docRef);
   if (!snap.exists()) return;
 
@@ -674,7 +679,7 @@ export async function updateWorkflowStatus(
 }
 
 export async function getFreightForwardById(id: string) {
-  const snap = await getDoc(doc(db, "freightForward", id));
+  const snap = await getDoc(doc(db, col("freightForward"), id));
   if (!snap.exists()) return null;
   const item = {
     id: snap.id,
@@ -690,7 +695,7 @@ export async function getFreightForwardById(id: string) {
     item.workflowCompleted !== flags.workflowCompleted;
 
   if (drifted) {
-    await updateDoc(doc(db, "freightForward", id), flags);
+    await updateDoc(doc(db, col("freightForward"), id), flags);
     invalidateFreightForwardListCache();
   }
 
@@ -744,7 +749,7 @@ export async function updateImportLinerStage(
     throw new Error(`Invalid ${section} status: ${status}`);
   }
 
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const result = await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(docRef);
     if (!snap.exists()) throw new Error("Freight Forward job not found.");
@@ -991,7 +996,7 @@ export async function updateImportLinerRemark(
   remark: string,
   updatedBy: string
 ) {
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const snap = await getDoc(docRef);
   if (!snap.exists()) throw new Error("Freight Forward job not found.");
 
@@ -1072,7 +1077,7 @@ export async function addImportDoRemark(
 }
 
 async function loadActiveImportJob(id: string) {
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const snap = await getDoc(docRef);
   if (!snap.exists()) throw new Error("Freight Forward job not found.");
   const before = {
@@ -1739,6 +1744,30 @@ export async function saveImportTTypeBoe(
   } as FreightForward;
 }
 
+/** Job-level remarks (Remarks column in every Import table). */
+export async function updateImportJobRemarks(
+  id: string,
+  remarks: string,
+  updatedBy: string
+) {
+  const { docRef, before } = await loadActiveImportJob(id);
+  const value = remarks.trim();
+  const audit = stamp(updatedBy);
+  await updateDoc(docRef, {
+    importRemarks: value || deleteField(),
+    importRemarksAudit: audit,
+    updatedBy,
+    updatedAt: serverTimestamp(),
+  });
+  invalidateFreightForwardListCache();
+  return {
+    ...before,
+    importRemarks: value || undefined,
+    importRemarksAudit: audit,
+    updatedBy,
+  } as FreightForward;
+}
+
 /** Update the job's EZ Ref number from the T type BE section. */
 export async function updateImportEzRefNumber(
   id: string,
@@ -2237,7 +2266,7 @@ export async function appendImportOtherDocuments(
     return existing;
   }
 
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const snap = await getDoc(docRef);
   if (!snap.exists()) throw new Error("Freight Forward job not found.");
 
@@ -2263,7 +2292,7 @@ export async function setImportOtherDocuments(
   documents: FreightForwardDocument[],
   updatedBy: string
 ) {
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const snap = await getDoc(docRef);
   if (!snap.exists()) throw new Error("Freight Forward job not found.");
   const before = {
@@ -2537,7 +2566,7 @@ export async function updateEtaByVesselName(
 
 /** Soft-delete: hide from main list; keep data for Trash. */
 export async function softDeleteFreightForward(id: string, deletedBy: string) {
-  const docRef = doc(db, "freightForward", id);
+  const docRef = doc(db, col("freightForward"), id);
   const beforeSnap = await getDoc(docRef);
   const beforeRecord = beforeSnap.exists()
     ? ({ id: beforeSnap.id, ...(beforeSnap.data() as Omit<FreightForward, "id">) } as FreightForward)
@@ -2562,7 +2591,7 @@ export async function softDeleteFreightForward(id: string, deletedBy: string) {
 export async function restoreFreightForwards(ids: string[], restoredBy: string) {
   await Promise.all(
     ids.map(async (id) => {
-      const docRef = doc(db, "freightForward", id);
+      const docRef = doc(db, col("freightForward"), id);
       const beforeSnap = await getDoc(docRef);
       const beforeRecord = beforeSnap.exists()
         ? ({ id: beforeSnap.id, ...(beforeSnap.data() as Omit<FreightForward, "id">) } as FreightForward)
@@ -2645,7 +2674,7 @@ export async function permanentlyDeleteFreightForwards(ids: string[]) {
   const { deleteFreightForwardStorageFiles } = await import("./deleteStorage");
 
   for (const id of ids) {
-    const docRef = doc(db, "freightForward", id);
+    const docRef = doc(db, col("freightForward"), id);
     const snap = await getDoc(docRef);
     if (!snap.exists()) continue;
     const beforeRecord = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import {
   Check,
   ChevronDown,
@@ -30,7 +31,6 @@ import type { ImportDateField } from "@/lib/import/dateFields";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 import ActionMenu from "@/components/shared/ActionMenu";
 import {
-  getImportLinerRecords,
   addImportDoRemark,
   addImportSectionRemark,
   updateImportDoParty,
@@ -77,8 +77,9 @@ import {
   IMPORT_DO_REMARK_OPTIONS,
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
+import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
 
-const PAGE_SIZE = 10;
 
 function formatAuditDate(value: unknown) {
   if (!value) return "—";
@@ -101,8 +102,7 @@ function latestAudit(item: FreightForward, section: ImportWorkflowSection) {
 }
 
 export default function ImportLinerPage() {
-  const [records, setRecords] = useState<FreightForward[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { records, setRecords, loading, loadError } = useLiveImportRecords();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeCard, setActiveCard] = useState<ImportLinerCard | null>("do");
@@ -111,9 +111,11 @@ export default function ImportLinerPage() {
   const [dateTo, setDateTo] = useState("");
   const [dateField, setDateField] = useState<ImportDateField>("eta");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useImportPageSize();
   const [sortKey, setSortKey] = useState<ImportSortKey>("eta");
   const [sortDir, setSortDir] = useState<ImportSortDir>("asc");
   const [error, setError] = useState("");
+  const shownError = error || (loadError ? "Unable to load Import Liner jobs." : "");
   const [editItem, setEditItem] = useState<FreightForward | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const [panelWidth, setPanelWidth] = useState(0);
@@ -127,22 +129,6 @@ export default function ImportLinerPage() {
     setSortDir(next.sortDir);
   };
 
-  useEffect(() => {
-    let active = true;
-    getImportLinerRecords()
-      .then((items) => {
-        if (active) setRecords(items);
-      })
-      .catch(() => {
-        if (active) setError("Unable to load Import Liner jobs.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const container = tableScrollRef.current;
@@ -155,7 +141,8 @@ export default function ImportLinerPage() {
     return () => observer.disconnect();
   }, []);
 
-  const scoped = useCfsScopedImportRecords(records);
+  const userScoped = useCfsScopedImportRecords(records);
+  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(() => computeImportLinerCounts(scoped), [scoped]);
 
   const cards: {
@@ -183,7 +170,7 @@ export default function ImportLinerPage() {
     dateTo,
     dateField,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     sortKey,
     sortDir,
     activeCard,
@@ -371,13 +358,14 @@ export default function ImportLinerPage() {
           setPage(0);
           setDateField(value);
         }}
+        beforeFilters={zoneSelect}
         records={filtered}
         filePrefix="import-liner"
       />
 
-      {error && (
+      {shownError && (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
-          {error}
+          {shownError}
         </p>
       )}
 
@@ -394,10 +382,9 @@ export default function ImportLinerPage() {
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
+                extraColumns={[{ key: "done", label: "Done" }, { key: "currentStatus", label: "Current Status" }, { key: "status", label: "Import Status" }]}
+                scope="liner"
               />
-              <th className="px-3 py-3 font-semibold">Done</th>
-              <th className="px-3 py-3 font-semibold">Current Status</th>
-              <th className="px-3 py-3 font-semibold">Import Status</th>
             </tr>
           </thead>
           <tbody>
@@ -451,7 +438,16 @@ export default function ImportLinerPage() {
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex items-center justify-end gap-2 text-xs">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
+        <ImportPageSizeSelect
+          pageSize={pageSize}
+          page={page}
+          total={filtered.length}
+          onChange={(size) => {
+            setPage(0);
+            setPageSize(size);
+          }}
+        />
         <button
           type="button"
           disabled={page === 0}
@@ -576,29 +572,40 @@ function Row({
             )
           ) : null}
         </td>
-        <ImportCoreTableCells item={item} />
-        <td className="px-3 py-3 font-medium text-zinc-800">
-          {completedStages} / 3
-        </td>
-        <ImportCurrentStatusCell item={item} module="liner" />
-        <td className="px-3 py-3">
-          {busy ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-              <LoaderCircle size={12} className="animate-spin" />
-              Updating...
-            </span>
-          ) : (
-            <span
-              className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                isImportLinerCompleted(item)
-                  ? "bg-zinc-900 text-white"
-                  : "bg-zinc-100 text-zinc-600"
-              }`}
-            >
-              {isImportLinerCompleted(item) ? "Completed" : "In Process"}
-            </span>
-          )}
-        </td>
+        <ImportCoreTableCells
+          item={item}
+          scope="liner"
+          extraCells={{
+            done: (
+              <td className="px-3 py-3 font-medium text-zinc-800">
+                {completedStages} / 3
+              </td>
+            ),
+            currentStatus: (
+              <ImportCurrentStatusCell item={item} module="liner" />
+            ),
+            status: (
+              <td className="px-3 py-3">
+                {busy ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
+                    <LoaderCircle size={12} className="animate-spin" />
+                    Updating...
+                  </span>
+                ) : (
+                  <span
+                    className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                      isImportLinerCompleted(item)
+                        ? "bg-zinc-900 text-white"
+                        : "bg-zinc-100 text-zinc-600"
+                    }`}
+                  >
+                    {isImportLinerCompleted(item) ? "Completed" : "In Process"}
+                  </span>
+                )}
+              </td>
+            ),
+          }}
+        />
       </tr>
       {canExpand && expanded && (
         <tr className="border-t border-zinc-100 bg-zinc-100/70">

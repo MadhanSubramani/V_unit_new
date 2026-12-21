@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFreightForwardLiveRefresh } from "@/lib/freightForward/useFreightForwardLiveRefresh";
 import {
   Plus, Trash2, X, Ship,
   Package,
@@ -544,8 +545,13 @@ export default function FreightForwardPage() {
   }, []);
 
   const loadPage = useCallback(
-    async (pageIndex: number, cursorList?: (DocumentSnapshot | null)[]) => {
-      setLoading(true);
+    async (
+      pageIndex: number,
+      cursorList?: (DocumentSnapshot | null)[],
+      silent = false
+    ) => {
+      // Silent = live refresh: keep the current rows on screen while reloading.
+      if (!silent) setLoading(true);
       try {
         const pageCursors = cursorList ?? cursors;
         const result = await getFreightForwardPaginated({
@@ -576,10 +582,12 @@ export default function FreightForwardPage() {
         }
       } catch (error) {
         console.error("Failed to load freight forward list:", error);
-        setRows([]);
-        setTotal(0);
+        if (!silent) {
+          setRows([]);
+          setTotal(0);
+        }
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [
@@ -710,6 +718,12 @@ const handleStatusUpdate = async (
     await loadPage(page);
     await loadCounts();
   };
+
+  // Any job saved by any user → refresh the current page and cards in place.
+  useFreightForwardLiveRefresh(() => {
+    void loadPage(page, undefined, true);
+    void loadCounts();
+  });
 
   useEffect(() => {
     const stored = sessionStorage.getItem("user");

@@ -6,6 +6,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { col } from "@/lib/firebaseEnv";
 import { FreightForward } from "@/types/freightForward";
 import { normalizeEtaSort } from "@/lib/freightForward/etaSort";
 import { computePipelineFlags } from "@/lib/freightForward/pipelineFlags";
@@ -13,7 +14,7 @@ import { invalidateFreightForwardListCache } from "@/lib/freightForward/paginate
 
 /** One-time helper: set etaSort + pipeline flags on existing freightForward docs. */
 export async function backfillFreightForwardIndexFields() {
-  const snap = await getDocs(collection(db, "freightForward"));
+  const snap = await getDocs(collection(db, col("freightForward")));
   let batch = writeBatch(db);
   let ops = 0;
   let updated = 0;
@@ -34,7 +35,7 @@ export async function backfillFreightForwardIndexFields() {
 
     if (!needsUpdate) continue;
 
-    batch.update(doc(db, "freightForward", docSnap.id), {
+    batch.update(doc(db, col("freightForward"), docSnap.id), {
       etaSort,
       ...flags,
     });

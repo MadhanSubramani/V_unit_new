@@ -29,6 +29,8 @@ import {
   parseImportSessionUser,
 } from "@/lib/import/permissions";
 import type { ImportModuleKey } from "@/types/importRoles";
+import { IS_DEV_DB } from "@/lib/firebaseEnv";
+import AppUpdateBanner from "@/components/AppUpdateBanner";
 
 const OPERATIONS_SUB = [
   { href: "/operations/cfs", label: "CFS Master", icon: Warehouse, module: "operations_cfs" as const },
@@ -422,6 +424,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <AppUpdateBanner />
+        {IS_DEV_DB && (
+          <div className="shrink-0 bg-amber-400 px-4 py-1 text-center text-[11px] font-semibold text-amber-950">
+            DEV DATA — reading and writing dev_ collections, not live data
+          </div>
+        )}
         <header className="flex shrink-0 items-center gap-3 border-b border-zinc-200/80 bg-white px-4 py-3 md:hidden">
           <button
             onClick={() => setMobileOpen((v) => !v)}

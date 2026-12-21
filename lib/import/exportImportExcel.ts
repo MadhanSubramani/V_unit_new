@@ -46,6 +46,7 @@ export function buildImportTableExportRows(
     "T type BE No": getTTypeBoeNoDisplay(item) === "—" ? "" : getTTypeBoeNoDisplay(item),
     "T type BE Date": getTTypeBoeDateDisplay(item) === "—" ? "" : getTTypeBoeDateDisplay(item),
     "Desc of goods": item.descriptionOfGoods ?? "",
+    Remarks: item.importRemarks ?? "",
     "Created By": item.createdBy ?? "",
     "Created At": item.createdAt ? formatImportAuditDate(item.createdAt) : "",
     ...(extraColumns ? extraColumns(item) : {}),

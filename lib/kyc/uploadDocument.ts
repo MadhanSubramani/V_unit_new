@@ -5,6 +5,7 @@ import {
 } from "firebase/storage";
 
 import { storage } from "@/lib/firebase";
+import { storageFolder } from "@/lib/firebaseEnv";
 
 export async function uploadDocument(
   file: File,
@@ -12,7 +13,7 @@ export async function uploadDocument(
 ) {
   const storageRef = ref(
     storage,
-    `${folder}/${Date.now()}-${file.name}`
+    `${storageFolder(folder)}/${Date.now()}-${file.name}`
   );
 
   await uploadBytes(storageRef, file);

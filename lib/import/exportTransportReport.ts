@@ -1,0 +1,104 @@
+import * as XLSX from "xlsx";
+import { FreightForward } from "@/types/freightForward";
+import { Cfs } from "@/types/cfs";
+import { Sez } from "@/types/sez";
+import { resolveImportLocationCode } from "@/lib/import/location";
+import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
+import { formatImportAuditDate } from "@/lib/import/auditDisplay";
+import {
+  getImportTruckDetails,
+  getImportVehicleChanges,
+  isImportTransportCompleted,
+} from "@/lib/import/transportWorkflow";
+
+const PORT_DIRECTION: Record<string, string> = { port_in: "Port In", port_out: "Port Out" };
+const CFS_REACHED: Record<string, string> = { reached: "Reached", not_reached: "Not reached" };
+const SCAN_RESULT: Record<string, string> = { clean: "Clean", mismatch: "Mismatch" };
+
+/** One row per container / truck: which transporter, vehicle and driver it was allocated to. */
+export function buildTransportReportRows(
+  records: FreightForward[],
+  cfsList: Cfs[] = [],
+  sezList: Sez[] = []
+) {
+  const rows: Record<string, string | number>[] = [];
+  for (const item of records) {
+    const trucks = getImportTruckDetails(item);
+    const changes = getImportVehicleChanges(item);
+    const job = {
+      "Job No": getImportJobNo(item),
+      "FF Job No": getLinkedFfJobNo(item),
+      Consignee: item.consignmentName ?? "",
+      Client: item.clientName ?? "",
+      Location: resolveImportLocationCode(item, cfsList, sezList),
+      Vessel: item.vesselName ?? "",
+      ETA: item.eta ?? "",
+      MBL: item.mbl ?? "",
+    };
+    const tracking = {
+      "Port Direction": PORT_DIRECTION[item.importPortDirection ?? ""] ?? "",
+      "CFS / FTWZ": CFS_REACHED[item.importCfsReached ?? ""] ?? "",
+      "Transport Status": isImportTransportCompleted(item) ? "Completed" : "In Process",
+      "Completed By": item.importTransportCompleteAudit?.updatedBy ?? "",
+      "Completed At": item.importTransportCompleteAudit?.updatedAt
+        ? formatImportAuditDate(item.importTransportCompleteAudit.updatedAt)
+        : "",
+    };
+    const list = trucks.length ? trucks : [{}];
+    list.forEach((truck, index) => {
+      const change =
+        changes.find(
+          (row) => row.containerNumber && row.containerNumber === truck.containerNumber
+        ) ?? changes[index];
+      const changed = Boolean(
+        change?.newVehicleNo?.trim() || change?.newTransporter?.trim() || change?.newDriverName?.trim()
+      );
+      rows.push({
+        ...job,
+        "Truck #": trucks.length ? index + 1 : "",
+        "Container No": truck.containerNumber ?? "",
+        Transporter: truck.importTransporter ?? "",
+        "Vehicle No": truck.importVehicleNo ?? "",
+        "Driver Name": truck.importDriverName ?? "",
+        "Driver Phone": truck.importDriverPhone ?? "",
+        Status: truck.importTruckStash ? "Yes" : trucks.length ? "No" : "",
+        Scanning: truck.importScanningEnabled ? "Yes" : trucks.length ? "No" : "",
+        "Scanning Result": SCAN_RESULT[truck.importScanningResult ?? ""] ?? "",
+        ...tracking,
+        "Vehicle Changed": changed ? "Yes" : "No",
+        "New Transporter": changed ? change?.newTransporter ?? "" : "",
+        "New Vehicle No": changed ? change?.newVehicleNo ?? "" : "",
+        "New Driver Name": changed ? change?.newDriverName ?? "" : "",
+        "New Driver Phone": changed ? change?.newDriverPhone ?? "" : "",
+      });
+    });
+  }
+  return rows;
+}
+
+export function exportTransportReport(
+  records: FreightForward[],
+  cfsList: Cfs[] = [],
+  sezList: Sez[] = []
+) {
+  const rows = buildTransportReportRows(records, cfsList, sezList);
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const headers = rows.length ? Object.keys(rows[0]) : [];
+  worksheet["!cols"] = headers.map((header) => ({
+    wch: Math.min(
+      40,
+      Math.max(header.length, ...rows.map((row) => String(row[header] ?? "").length)) + 2
+    ),
+  }));
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Transport");
+  const date = new Date().toISOString().slice(0, 10);
+  const jobNo =
+    records.length === 1 ? getImportJobNo(records[0]).replace(/[^\w-]+/g, "_") : "";
+  XLSX.writeFile(
+    workbook,
+    jobNo
+      ? `transport-report-${jobNo}-${date}.xlsx`
+      : `import-transport-report-${date}.xlsx`
+  );
+}

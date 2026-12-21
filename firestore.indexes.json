@@ -4,185 +4,784 @@
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "isDeleted", "order": "ASCENDING" },
-        { "fieldPath": "deletedAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "useForImport", "order": "ASCENDING" },
-        { "fieldPath": "__name__", "order": "ASCENDING" }
+        {
+          "fieldPath": "eta",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "searchJobNumber", "order": "ASCENDING" }
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "searchMbl", "order": "ASCENDING" }
+        {
+          "fieldPath": "etaSort",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "searchHbl", "order": "ASCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingBilling",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "searchEzRef", "order": "ASCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingMomentum",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "searchVessel", "order": "ASCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingPayable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "searchConsignee", "order": "ASCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingReceivable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingSplitManifest",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "etaSort", "order": "DESCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "pendingBilling", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "workflowCompleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "pendingBilling", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "pendingBilling",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "pendingMomentum", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "pendingBilling",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "pendingPayable", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "pendingMomentum",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "pendingReceivable", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "pendingPayable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "pendingSplitManifest", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "pendingReceivable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "pendingSplitManifest",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "workflowCompleted", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" }
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "workflowCompleted", "order": "ASCENDING" },
-        { "fieldPath": "etaSort", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "eta",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "eta", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" }
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "eta", "order": "ASCENDING" }
+        {
+          "fieldPath": "workflowCompleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "createdAt", "order": "DESCENDING" },
-        { "fieldPath": "status", "order": "DESCENDING" }
+        {
+          "fieldPath": "workflowCompleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
-      "collectionGroup": "freightForward",
+      "collectionGroup": "dev_freightForward",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "eta",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "etaSort",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingBilling",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingMomentum",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingPayable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingReceivable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pendingSplitManifest",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "isDeleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "workflowCompleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pendingBilling",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pendingBilling",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pendingMomentum",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pendingPayable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pendingReceivable",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pendingSplitManifest",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "eta",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "workflowCompleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "dev_freightForward",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "workflowCompleted",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "etaSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     }
   ],
