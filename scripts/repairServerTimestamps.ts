@@ -28,6 +28,7 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { DEV_COLLECTION_PREFIX } from "../lib/firebaseEnv";
+import { signInScriptAdmin } from "./scriptAuth";
 
 const COLLECTIONS = ["freightForward", "notepad"];
 const FIELDS = ["createdAt", "updatedAt"] as const;
@@ -98,6 +99,7 @@ async function main() {
 
   const app = initializeApp({ apiKey, projectId, appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID });
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  await signInScriptAdmin(app);
   console.log(`Project: ${projectId}  target: ${target}${dryRun ? "  [DRY RUN]" : ""}`);
 
   for (const name of COLLECTIONS) {

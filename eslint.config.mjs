@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Cloud Functions build output (compiled by functions/tsconfig.json).
+    "functions/lib/**",
   ]),
 ]);
 

@@ -25,11 +25,21 @@ import {
 import {
   canViewImportSection,
   hasAppModuleAccess,
+  hasImportModuleAccess,
   isImportAdmin,
   parseImportSessionUser,
 } from "@/lib/import/permissions";
 import type { ImportModuleKey } from "@/types/importRoles";
 import { IS_DEV_DB } from "@/lib/firebaseEnv";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import {
+  loadSessionProfile,
+  logout,
+  readSessionProfile,
+  storeSessionProfile,
+  watchSessionProfile,
+} from "@/lib/auth";
 import AppUpdateBanner from "@/components/AppUpdateBanner";
 
 const OPERATIONS_SUB = [
@@ -62,6 +72,15 @@ const IMPORT_SUB: {
   { href: "/import/trash", label: "Trash", icon: Trash2, enabled: true, module: "trash" },
 ];
 
+/** Import menu item visible to this user: only the sections assigned to them. */
+function canSeeImportItem(
+  user: ReturnType<typeof parseImportSessionUser>,
+  module: ImportModuleKey | "trash" | undefined
+) {
+  if (module === "trash") return isImportAdmin(user);
+  return !!module && hasImportModuleAccess(user, module);
+}
+
 const NAV_ITEMS = [
   { href: "/export", label: "Export", icon: ArrowUpFromLine },
   { href: "/kyc", label: "KYC", icon: ShieldCheck },
@@ -82,18 +101,57 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
   const [importOpen, setImportOpen] = useState(pathname.startsWith("/import"));
 
+  // Firebase Auth gate. The profile is cached in sessionStorage("user") for the
+  // pages that read it; it is shown immediately when it matches the restored
+  // login and is then kept live (role / module changes apply without re-login).
   useEffect(() => {
-    const stored = sessionStorage.getItem("user");
-    if (!stored) {
-      router.replace("/login");
-      return;
-    }
-    try {
-      setUser(JSON.parse(stored));
-      setReady(true);
-    } catch {
-      router.replace("/login");
-    }
+    let active = true;
+    let stopProfile: (() => void) | null = null;
+
+    const stopAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      stopProfile?.();
+      stopProfile = null;
+      if (!firebaseUser) {
+        sessionStorage.removeItem("user");
+        if (active) router.replace("/login");
+        return;
+      }
+      try {
+        const cached = readSessionProfile();
+        const { claims } = await firebaseUser.getIdTokenResult();
+        let profile = cached;
+        if (!cached?.id || cached.id !== claims.userId) {
+          profile = await loadSessionProfile(firebaseUser);
+          storeSessionProfile(profile);
+        }
+        if (!active || !profile) return;
+        setUser(profile as ReturnType<typeof parseImportSessionUser>);
+        setReady(true);
+
+        let lastRole = profile.role;
+        stopProfile = watchSessionProfile(String(profile.id), (next) => {
+          if (!next) {
+            void logout();
+            return;
+          }
+          storeSessionProfile(next);
+          setUser(next as ReturnType<typeof parseImportSessionUser>);
+          if (next.role !== lastRole) {
+            lastRole = next.role;
+            void firebaseUser.getIdToken(true); // pick up the new role in security rules
+          }
+        });
+      } catch {
+        await logout();
+        if (active) router.replace("/login");
+      }
+    });
+
+    return () => {
+      active = false;
+      stopAuth();
+      stopProfile?.();
+    };
   }, [router]);
 
   useEffect(() => {
@@ -109,8 +167,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
-  const handleLogout = () => {
-    sessionStorage.removeItem("user");
+  // Opening an unassigned Import section by URL → first assigned section.
+  useEffect(() => {
+    if (!ready || !pathname.startsWith("/import/")) return;
+    const current = IMPORT_SUB.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+    );
+    if (!current || canSeeImportItem(user, current.module)) return;
+    const first = IMPORT_SUB.find((item) => canSeeImportItem(user, item.module));
+    router.replace(first?.href ?? "/");
+  }, [ready, pathname, user, router]);
+
+  const handleLogout = async () => {
+    await logout();
     router.push("/login");
   };
 
@@ -131,7 +200,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const showKyc = hasAppModuleAccess(user, "kyc");
   const showExport = hasAppModuleAccess(user, "export");
   const showNotepad = hasAppModuleAccess(user, "notepad");
-  const showImport = canViewImportSection(user);
+  const importSubItems = IMPORT_SUB.filter((item) => canSeeImportItem(user, item.module));
+  const showImport = canViewImportSection(user) && importSubItems.length > 0;
 
   const flatNavClass = (active: boolean) =>
     `flex items-center transition-all duration-200 ${
@@ -299,7 +369,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <button
             onClick={() => {
               if (collapsed) {
-                router.push("/import/eta-updater");
+                router.push(importSubItems[0]?.href ?? "/import/eta-updater");
                 return;
               }
               setImportOpen((value) => !value);
@@ -325,10 +395,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
           {!collapsed && importOpen && (
             <div className="my-2 ml-5 space-y-1 border-l border-zinc-200 py-1.5 pl-2">
-              {IMPORT_SUB.filter((item) => {
-                if (item.module === "trash") return isImportAdmin(user);
-                return true;
-              }).map(({ href, label, icon: Icon, enabled }) => {
+              {importSubItems.map(({ href, label, icon: Icon, enabled }) => {
                 const active = pathname === href;
                 return enabled ? (
                   <Link key={href} href={href} className={subNavClass(active)}>

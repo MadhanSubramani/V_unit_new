@@ -30,6 +30,7 @@ import { computeBalanceCounts } from "../lib/freightForward/statusBalance";
 import { isImportJobNumber } from "../lib/freightForward/generateJobNumber";
 import type { FreightForward } from "../types/freightForward";
 import { col } from "../lib/firebaseEnv";
+import { signInScriptAdmin } from "./scriptAuth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -90,6 +91,7 @@ async function fetchAllFreightForwardRecords(): Promise<FreightForward[]> {
 }
 
 async function main() {
+  await signInScriptAdmin(app);
   console.log(`Loading Freight Forward records (project: ${firebaseConfig.projectId})...`);
   const records = await fetchAllFreightForwardRecords();
   console.log(`Active records: ${records.length}`);

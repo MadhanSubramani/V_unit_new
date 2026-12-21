@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { loginWithCredentials } from "@/lib/auth";
+import { loginWithCredentials, storeSessionProfile, waitForAuthUser } from "@/lib/auth";
 import { IS_DEV_DB } from "@/lib/firebaseEnv";
+import ForgotPasswordPanel from "@/components/auth/ForgotPasswordPanel";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,6 +14,18 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  // Already logged in (saved login restored by Firebase) → go straight in.
+  useEffect(() => {
+    let active = true;
+    void waitForAuthUser().then((user) => {
+      if (active && user) router.replace("/freight-forward");
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
   
 
 
@@ -32,7 +45,7 @@ export default function LoginPage() {
     setLoading(false);
 
     if (result.success) {
-      sessionStorage.setItem("user", JSON.stringify(result.user));
+      if (result.user) storeSessionProfile(result.user);
       router.push("/freight-forward");
     } else {
       setError(result.error ?? "Login failed.");
@@ -67,6 +80,16 @@ export default function LoginPage() {
         </div>
 
         <div className="rounded-2xl border border-zinc-200/80 bg-white/90 p-6 shadow-sm backdrop-blur-xl">
+          {resetting ? (
+            <ForgotPasswordPanel
+              initialUsername={username.trim()}
+              onCancel={() => setResetting(false)}
+              onDone={(profile) => {
+                storeSessionProfile(profile);
+                router.push("/freight-forward");
+              }}
+            />
+          ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             <div>
               <label htmlFor="username" className="mb-1 block text-xs font-medium text-zinc-600">
@@ -107,6 +130,19 @@ export default function LoginPage() {
               </div>
             </div>
 
+            <div className="-mt-2 text-right">
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setResetting(true);
+                }}
+                className="text-[11px] text-zinc-500 underline-offset-2 hover:text-zinc-800 hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+
             {error && (
               <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
                 <p className="text-xs text-red-600">{error}</p>
@@ -142,6 +178,7 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+          )}
         </div>
       </div>
     </main>

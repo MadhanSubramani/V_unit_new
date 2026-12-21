@@ -35,6 +35,8 @@ const WORKFLOW = WORKFLOW_STEPS.map((step) => ({
 type Props = {
   selected: FreightForward;
   currentUserRole: string;
+  /** View-only access: show the workflow without any update controls. */
+  readOnly?: boolean;
   compact?: boolean;
   onComplete: (nextStatus: FreightForwardStatus) => Promise<void>;
   onMovementStatusChange?: (
@@ -72,6 +74,7 @@ function formatTimelineDate(value: unknown) {
 export default function WorkflowTimeline({
   selected,
   currentUserRole,
+  readOnly = false,
   compact = false,
   onComplete,
   onMovementStatusChange,
@@ -109,9 +112,10 @@ export default function WorkflowTimeline({
   );
 
   const canJumpStatus =
-    currentUserRole === "admin" ||
-    currentUserRole === "accountant" ||
-    currentUserRole === "user";
+    !readOnly &&
+    (currentUserRole === "admin" ||
+      currentUserRole === "accountant" ||
+      currentUserRole === "user");
 
   const selectedOption = dropdownOptions.find(
     (option) => option.value === effectiveJumpStatus
@@ -155,6 +159,7 @@ export default function WorkflowTimeline({
     : undefined;
 
   const canCompleteNext =
+    !readOnly &&
     currentUserRole === "user" &&
     nextStep &&
     nextStep.role === "operations" &&

@@ -104,11 +104,18 @@ export const T_TYPE_CLEARANCE_VALUES = T_TYPE_CLEARANCE_OPTIONS.map(
   (option) => option.value
 );
 
-/** Duty unlocks as soon as any T type status has been saved. */
+/**
+ * Duty unlocks once any T type entry has a status other than "Open"
+ * (RMS / OOC / INS / PCV / SUP). Jobs whose duty already moved past
+ * Pending stay unlocked so earlier entries remain editable.
+ */
 export function canUnlockImportDutySection(item: FreightForward) {
   if (isImportTTypeSectionCompleted(item)) return true;
-  return getImportTTypeEntries(item).some(
-    (entry) => (entry.statuses ?? []).length > 0
+  if (getImportBoeOutDutyStatus(item) !== "pending") return true;
+  return getImportTTypeEntries(item).some((entry) =>
+    (entry.statuses ?? []).some(
+      (row) => normalizeTTypeClearance(row.status) !== "open"
+    )
   );
 }
 

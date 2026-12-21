@@ -10,6 +10,7 @@ import {
   getImportVehicleChanges,
   isImportTransportCompleted,
 } from "@/lib/import/transportWorkflow";
+import { buildImportTableExportRows } from "@/lib/import/exportImportExcel";
 
 const PORT_DIRECTION: Record<string, string> = { port_in: "Port In", port_out: "Port Out" };
 const CFS_REACHED: Record<string, string> = { reached: "Reached", not_reached: "Not reached" };
@@ -74,6 +75,51 @@ export function buildTransportReportRows(
     });
   }
   return rows;
+}
+
+/**
+ * Overall Transport report: the same container-wise transport columns as the
+ * per-job report, for every job given, plus the general Import job columns
+ * (EZ No, HBL, DO, BE, Remarks…) the overall download already had.
+ */
+export function buildTransportOverallRows(
+  records: FreightForward[],
+  cfsList: Cfs[] = [],
+  sezList: Sez[] = []
+) {
+  const jobRows = buildImportTableExportRows(records, cfsList, sezList);
+  return records.flatMap((item, index) =>
+    buildTransportReportRows([item], cfsList, sezList).map((row) => ({
+      ...jobRows[index],
+      ...row,
+    }))
+  );
+}
+
+export function exportTransportOverallReport(
+  records: FreightForward[],
+  cfsList: Cfs[] = [],
+  sezList: Sez[] = []
+) {
+  const date = new Date().toISOString().slice(0, 10);
+  writeTransportWorkbook(
+    buildTransportOverallRows(records, cfsList, sezList),
+    `import-transport-report-${date}.xlsx`
+  );
+}
+
+function writeTransportWorkbook(rows: Record<string, string | number>[], fileName: string) {
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+  const headers = rows.length ? Object.keys(rows[0]) : [];
+  worksheet["!cols"] = headers.map((header) => ({
+    wch: Math.min(
+      40,
+      Math.max(header.length, ...rows.map((row) => String(row[header] ?? "").length)) + 2
+    ),
+  }));
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Transport");
+  XLSX.writeFile(workbook, fileName);
 }
 
 export function exportTransportReport(

@@ -49,11 +49,18 @@ export const APP_MODULE_OPTIONS: {
   { value: "freight_eta", label: "ETA Updater", group: "Freight Forward" },
 ];
 
+/** Per-module access level. A checked module with no level = "edit" (legacy). */
+export type ModuleAccessLevel = "view" | "edit";
+export type ModuleAccessKey = AppModuleKey | ImportModuleKey;
+export type ModuleAccessMap = Partial<Record<ModuleAccessKey, ModuleAccessLevel>>;
+
 export interface ImportSessionUser {
   username?: string;
   role?: string;
   importRoles?: ImportModuleKey[];
   appModules?: AppModuleKey[];
+  /** "view" makes that module read-only for the user; missing = "edit". */
+  moduleAccess?: ModuleAccessMap;
   /** CFS names this user may act on in Import. Empty = all CFS (legacy). */
   importCfsNames?: string[];
   /** SEZ names this user may act on in Import. Empty = all SEZ (legacy). */

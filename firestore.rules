@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// STAGE 1 (testing): the dev_ collections are protected by Firebase Auth.
+// Live collections keep their previous open access until go-live, when this
+// file switches to the locked-down version for everything (see GO-LIVE below).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Dev accounts, plus live admins (for maintenance), may use dev_ data.
+    function devMember() {
+      return signedIn()
+        && (request.auth.token.env == 'dev'
+            || (request.auth.token.env == 'prod' && request.auth.token.role == 'admin'));
+    }
+
+    function devAdmin() {
+      return devMember() && request.auth.token.role == 'admin';
+    }
+
+    // ── DEV ────────────────────────────────────────────────────────────────
+    // Profiles: own document, or all for admins. Writes only via Cloud Functions.
+    match /dev_users/{userId} {
+      allow read: if devAdmin() || (devMember() && request.auth.token.userId == userId);
+      allow write: if false;
+    }
+
+    // ── LIVE (unchanged for now) + every other dev_ collection ─────────────
+    match /{collection}/{document=**} {
+      allow read, write: if !collection.matches('dev_.*')
+        || (collection != 'dev_users' && devMember());
+    }
+  }
+}
+
+// GO-LIVE version (after live users are migrated), replacing the LIVE block:
+//   function member()  { return signedIn() && request.auth.token.env == 'prod'; }
+//   function admin()   { return member() && request.auth.token.role == 'admin'; }
+//   match /users/{userId} {
+//     allow read: if admin() || (member() && request.auth.token.userId == userId);
+//     allow write: if false;
+//   }
+//   match /{collection}/{document=**} {
+//     allow read, write: if (!collection.matches('dev_.*') && collection != 'users' && member())
+//       || (collection.matches('dev_.*') && collection != 'dev_users' && devMember());
+//   }

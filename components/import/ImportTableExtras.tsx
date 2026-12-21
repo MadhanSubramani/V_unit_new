@@ -351,7 +351,10 @@ export function ImportSearchDownloadBar({
   onDateFieldChange,
   beforeFilters,
   extraActions,
+  onDownload,
 }: {
+  /** Replaces the default table export (e.g. Transport's container-wise report). */
+  onDownload?: (records: FreightForward[]) => void;
   /** Extra buttons rendered after "Download report" (e.g. module-specific reports). */
   extraActions?: React.ReactNode;
   /** Extra controls rendered right after the search box (e.g. zone filter). */
@@ -375,13 +378,17 @@ export function ImportSearchDownloadBar({
     if (!records.length) return;
     setExporting(true);
     try {
-      exportImportTableToExcel(
-        records,
-        filePrefix,
-        cfsList,
-        sezList,
-        extraColumns
-      );
+      if (onDownload) {
+        onDownload(records);
+      } else {
+        exportImportTableToExcel(
+          records,
+          filePrefix,
+          cfsList,
+          sezList,
+          extraColumns
+        );
+      }
     } finally {
       setExporting(false);
     }

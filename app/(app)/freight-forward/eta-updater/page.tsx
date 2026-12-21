@@ -9,8 +9,10 @@ import {
 } from "@/lib/freightForward/freightForward";
 import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { FreightForward } from "@/types/freightForward";
+import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 
 export default function FreightForwardEtaUpdaterPage() {
+  const canEdit = useCanEditAppModule("freight_eta");
   const [vesselName, setVesselName] = useState("");
   const [etaDate, setEtaDate] = useState("");
   const [matches, setMatches] = useState<FreightForward[]>([]);
@@ -61,6 +63,10 @@ export default function FreightForwardEtaUpdaterPage() {
   const handleUpdate = async () => {
     setMessage("");
     setError("");
+    if (!canEdit) {
+      setError("You have view-only access to the ETA Updater.");
+      return;
+    }
     const name = vesselName.trim();
     const eta = etaDate.trim();
     if (!name) {
@@ -131,7 +137,7 @@ export default function FreightForwardEtaUpdaterPage() {
         <button
           type="button"
           onClick={handleUpdate}
-          disabled={updating || !vesselName.trim() || !etaDate || !matches.length}
+          disabled={updating || !canEdit || !vesselName.trim() || !etaDate || !matches.length}
           className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
         >
           <CalendarClock size={14} />

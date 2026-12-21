@@ -10,6 +10,9 @@
  */
 export const IS_DEV_DB = process.env.NEXT_PUBLIC_USE_DEV_DB === "true";
 
+/** Which set of login accounts this build uses (dev accounts only see dev_ data). */
+export const AUTH_ENV: "dev" | "prod" = IS_DEV_DB ? "dev" : "prod";
+
 export const DEV_COLLECTION_PREFIX = "dev_";
 export const DEV_STORAGE_PREFIX = "dev/";
 

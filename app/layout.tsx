@@ -20,7 +20,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="h-full overflow-hidden">
-      <body className={`${inter.className} h-full overflow-hidden bg-slate-50 antialiased`}>
+      {/* Browser extensions (e.g. ColorZilla) add attributes to <body>; ignore those mismatches. */}
+      <body
+        className={`${inter.className} h-full overflow-hidden bg-slate-50 antialiased`}
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>

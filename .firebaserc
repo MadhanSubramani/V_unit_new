@@ -4,6 +4,17 @@
     "vunit": "vunit-53e3d",
     "production": "vunit-53e3d"
   },
-  "targets": {},
+  "targets": {
+    "vunit-53e3d": {
+      "hosting": {
+        "live": [
+          "vunit-53e3d"
+        ],
+        "dev": [
+          "vunit-53e3d-dev"
+        ]
+      }
+    }
+  },
   "etags": {}
 }

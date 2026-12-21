@@ -79,6 +79,7 @@ import {
 } from "@/types/freightForward";
 import { Sez } from "@/types/sez";
 import WorkflowTimeline from "@/components/WorkflowTimeline";
+import { canEditAppModule, type ImportSessionUser } from "@/lib/import/permissions";
 import ProformaDialog from "@/components/freightForward/ProformaDialog";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { Kyc } from "@/types/kyc";
@@ -433,8 +434,10 @@ export default function FreightForwardPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // ── Auth ──────────────────────────────────────────────────────────────────
-  const [user, setUser] = useState<{ username?: string; role?: string } | null>(null);
+  const [user, setUser] = useState<ImportSessionUser | null>(null);
   const isAdmin = user?.role === "admin";
+  /** False when the admin gave this user View-only access to the FF Job List. */
+  const canEdit = canEditAppModule(user, "freight_forward");
 
   type UserRole = "admin" | "user" | "accountant";
   const userRole: UserRole = (user?.role as UserRole) ?? "admin";
@@ -617,7 +620,7 @@ const handleStatusUpdate = async (
   record?: FreightForward
 ) => {
     const target = record ?? selected;
-    if (!target?.id || !user) return;
+    if (!target?.id || !user || !canEdit) return;
     if (!canUpdateToStatus(nextStatus, target.statusTimeline)) return;
 
     await updateWorkflowStatus(
@@ -655,7 +658,7 @@ const handleStatusUpdate = async (
     record?: FreightForward
   ) => {
     const target = record ?? selected;
-    if (!target?.id || !user) return;
+    if (!target?.id || !user || !canEdit) return;
 
     const updated = await updateImportLinerStage(
       target.id,
@@ -819,6 +822,7 @@ const handleStatusUpdate = async (
   };
 
   const openAdd = () => {
+    if (!canEdit) return;
     setSelected(null);
     setErrors({});
     setSubmitError("");
@@ -827,6 +831,7 @@ const handleStatusUpdate = async (
   };
 
   const openEdit = (item: FreightForward) => {
+    if (!canEdit) return;
     setSelected(item);
     setForm(toFormData(item));
     loadDocumentFiles(item);
@@ -935,6 +940,10 @@ const handleStatusUpdate = async (
   const handleSave = async () => {
     if (saving) return;
     setSubmitError("");
+    if (!canEdit) {
+      setSubmitError("You have view-only access to Freight Forward.");
+      return;
+    }
     if (!validate()) return;
 
     // ── Duplicate check (MBL / HBL / Container No.) ────────────────────────
@@ -1105,7 +1114,7 @@ const handleStatusUpdate = async (
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !canEdit) return;
     await softDeleteFreightForward(deleteId, user?.username ?? "unknown");
     setDeleteId(null);
     await reload();
@@ -2259,12 +2268,14 @@ const handleStatusUpdate = async (
           Close
         </button>
 
-        <button
-          onClick={() => selected && openEdit(selected)}
-          className="flex-1 rounded-xl bg-black py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800"
-        >
-          Edit Details
-        </button>
+        {canEdit && (
+          <button
+            onClick={() => selected && openEdit(selected)}
+            className="flex-1 rounded-xl bg-black py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800"
+          >
+            Edit Details
+          </button>
+        )}
       </div>
     </div>
   );
@@ -2414,9 +2425,11 @@ const handleStatusUpdate = async (
               <FileSpreadsheet size={16} />
               {exporting ? "Generating..." : "Generate Report"}
             </button>
-            <button onClick={openAdd} className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800">
-              <Plus size={14} /> Add
-            </button>
+            {canEdit && (
+              <button onClick={openAdd} className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800">
+                <Plus size={14} /> Add
+              </button>
+            )}
           </div>
         </div>
 
@@ -2555,12 +2568,16 @@ const handleStatusUpdate = async (
                         className="px-4 py-3 text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <ActionMenu
-                          showView={false}
-                          showDelete={isAdmin}
-                          onEdit={() => openEdit(item)}
-                          onDelete={() => setDeleteId(item.id!)}
-                        />
+                        {canEdit ? (
+                          <ActionMenu
+                            showView={false}
+                            showDelete={isAdmin}
+                            onEdit={() => openEdit(item)}
+                            onDelete={() => setDeleteId(item.id!)}
+                          />
+                        ) : (
+                          <span className="text-[10px] text-zinc-400">View only</span>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -2611,6 +2628,7 @@ const handleStatusUpdate = async (
                 <WorkflowTimeline
                   selected={timelineRecord}
                   currentUserRole={userRole}
+                  readOnly={!canEdit}
                   compact
                   onComplete={(nextStatus) =>
                     handleStatusUpdate(nextStatus, timelineRecord)

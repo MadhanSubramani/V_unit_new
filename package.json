@@ -5,11 +5,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:dev": "NEXT_PUBLIC_USE_DEV_DB=true next build && rm -rf out-dev && mv out out-dev",
+    "deploy:dev": "npm run build:dev && firebase deploy --only hosting:dev",
     "start": "next start",
     "lint": "eslint",
     "seed:ff-counts": "tsx scripts/seedFreightForwardCounts.ts",
     "db:copy-to-dev": "tsx scripts/copyToDev.ts",
-    "db:repair-timestamps": "tsx scripts/repairServerTimestamps.ts"
+    "db:repair-timestamps": "tsx scripts/repairServerTimestamps.ts",
+    "auth:migrate": "tsx scripts/migrateUsers.ts",
+    "import:complete-do": "tsx scripts/bulkCompleteImportDo.ts"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.1.18",

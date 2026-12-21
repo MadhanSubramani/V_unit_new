@@ -25,11 +25,13 @@ import { getKyc } from "@/lib/kyc/getKyc";
 import { searchKyc } from "@/lib/kyc/searchKyc";
 import { deleteKyc } from "@/lib/kyc/deleteKyc";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 import { exportKycToExcel } from "@/lib/kyc/exportKycExcel";
 
 const PAGE_SIZE = 10;
 
 export default function KycPage() {
+  const canEdit = useCanEditAppModule("kyc");
   const [loading, setLoading] = useState(true);
 
   const [kycList, setKycList] = useState<Kyc[]>([]);
@@ -85,18 +87,20 @@ export default function KycPage() {
   }, [kycList, page]);
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !canEdit) return;
     await deleteKyc(deleteId);
     setDeleteId(null);
     loadData();
   };
 
   const openAddDrawer = () => {
+    if (!canEdit) return;
     setSelected(null);
     setDrawerOpen(true);
   };
 
   const openEditDrawer = (item: Kyc) => {
+    if (!canEdit) return;
     setSelected(item);
     setDrawerOpen(true);
   };
@@ -131,13 +135,15 @@ export default function KycPage() {
           <FileSpreadsheet size={16} />
           Generate File
         </button>
-        <button
-          onClick={openAddDrawer}
-          className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
-        >
-          <Plus size={16} />
-          Add KYC
-        </button>
+        {canEdit && (
+          <button
+            onClick={openAddDrawer}
+            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
+          >
+            <Plus size={16} />
+            Add KYC
+          </button>
+        )}
       </div>
     </div>
 
@@ -245,21 +251,25 @@ export default function KycPage() {
         View
       </DropdownMenu.Item>
 
-      <DropdownMenu.Item
-        onClick={() => openEditDrawer(item)}
-        className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-zinc-100"
-      >
-        <Pencil size={14} />
-        Edit
-      </DropdownMenu.Item>
+      {canEdit && (
+        <DropdownMenu.Item
+          onClick={() => openEditDrawer(item)}
+          className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-zinc-100"
+        >
+          <Pencil size={14} />
+          Edit
+        </DropdownMenu.Item>
+      )}
 
-      <DropdownMenu.Item
-        onClick={() => setDeleteId(item.id!)}
-        className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 outline-none hover:bg-red-50"
-      >
-        <Trash2 size={14} />
-        Delete
-      </DropdownMenu.Item>
+      {canEdit && (
+        <DropdownMenu.Item
+          onClick={() => setDeleteId(item.id!)}
+          className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 outline-none hover:bg-red-50"
+        >
+          <Trash2 size={14} />
+          Delete
+        </DropdownMenu.Item>
+      )}
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
 </DropdownMenu.Root>

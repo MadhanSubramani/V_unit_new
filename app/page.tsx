@@ -1,18 +1,19 @@
-// Fixed - check session first
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { waitForAuthUser } from "@/lib/auth";
 
 export default function Home() {
   const router = useRouter();
-  
+
   useEffect(() => {
-    const user = sessionStorage.getItem("user");
-    if (user) {
-      router.replace("/freight-forward"); // ← your main page
-    } else {
-      router.replace("/login");
-    }
+    let active = true;
+    void waitForAuthUser().then((user) => {
+      if (active) router.replace(user ? "/freight-forward" : "/login");
+    });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   return null;

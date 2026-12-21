@@ -14,9 +14,11 @@ export default function config(phase: string): NextConfig {
     // Set once in the main build process; build workers inherit the same value.
     process.env.APP_BUILD_ID ??= Date.now().toString(36);
     buildId = process.env.APP_BUILD_ID;
+    // devData lets the hosting predeploy check refuse a dev build for the live site.
+    const devData = process.env.NEXT_PUBLIC_USE_DEV_DB === "true";
     writeFileSync(
       join(process.cwd(), "public", "version.json"),
-      JSON.stringify({ buildId }) + "\n"
+      JSON.stringify({ buildId, devData }) + "\n"
     );
   }
 

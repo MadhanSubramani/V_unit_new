@@ -932,7 +932,7 @@ function BoeOutExpansion({
           {!dutyUnlocked ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
-              Save a T type status first
+              Save a T type status other than Open first
             </p>
           ) : (
             <div

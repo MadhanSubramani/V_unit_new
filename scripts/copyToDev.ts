@@ -38,10 +38,14 @@ import {
   type QuerySnapshot,
 } from "firebase/firestore";
 import { DEV_COLLECTION_PREFIX } from "../lib/firebaseEnv";
+import { signInScriptAdmin } from "./scriptAuth";
 
-/** Every top-level collection the app uses (lib/** col("...") calls). */
+/**
+ * Every top-level collection the app uses (lib/** col("...") calls), except
+ * users: dev_users holds the dev login profiles and is managed by the Cloud
+ * Functions (Users page / `npm run auth:migrate`), so it is never overwritten.
+ */
 const COLLECTIONS = [
-  "users",
   "configurations",
   "cfs",
   "sez",
@@ -186,6 +190,7 @@ async function main() {
 
   const app = initializeApp(firebaseConfig);
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  await signInScriptAdmin(app);
 
   console.log(
     `Project: ${firebaseConfig.projectId}${dryRun ? "  [DRY RUN]" : ""}${

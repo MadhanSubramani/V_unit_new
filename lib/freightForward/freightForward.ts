@@ -1953,7 +1953,7 @@ export async function updateImportBoeOutDuty(
     throw new Error("T type BE job is already dispatched.");
   }
   if (!canUnlockImportDutySection(before)) {
-    throw new Error("Save a T type status before updating duty.");
+    throw new Error("Save a T type status other than Open before updating duty.");
   }
   if (!["pending", "paid", "final"].includes(status)) {
     throw new Error("Invalid duty status.");

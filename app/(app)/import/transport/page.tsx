@@ -32,7 +32,10 @@ import {
   IMPORT_TABLE_HEAD_CLASS,
   useImportLocationLookups,
 } from "@/components/import/ImportTableExtras";
-import { exportTransportReport } from "@/lib/import/exportTransportReport";
+import {
+  exportTransportOverallReport,
+  exportTransportReport,
+} from "@/lib/import/exportTransportReport";
 import type { Cfs } from "@/types/cfs";
 import type { Sez } from "@/types/sez";
 import {
@@ -211,6 +214,7 @@ export default function ImportTransportPage() {
         beforeFilters={zoneSelect}
         records={filtered}
         filePrefix="import-transport"
+        onDownload={(rows) => exportTransportOverallReport(rows, cfsList, sezList)}
       />
 
       {shownError && (

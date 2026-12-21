@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2, X, Check } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 import {
   CONFIG_CATEGORIES,
   ConfigCategory,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/configurations/configurations";
 
 export default function ConfigurationsPage() {
+  const canEdit = useCanEditAppModule("operations_config");
   const [activeCategory, setActiveCategory] = useState<ConfigCategory>("container_type");
   const [items, setItems] = useState<ConfigItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +48,7 @@ export default function ConfigurationsPage() {
 
   const handleAdd = async () => {
     setNewError("");
+    if (!canEdit) return;
     if (!newValue.trim()) {
       setNewError("Value is required.");
       return;
@@ -68,6 +71,7 @@ export default function ConfigurationsPage() {
 
   const handleUpdate = async (id: string) => {
     setEditError("");
+    if (!canEdit) return;
     if (!editValue.trim()) {
       setEditError("Value is required.");
       return;
@@ -86,7 +90,7 @@ export default function ConfigurationsPage() {
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !canEdit) return;
     await deleteConfig(deleteId);
     setDeleteId(null);
     await load(activeCategory);
@@ -122,7 +126,7 @@ export default function ConfigurationsPage() {
         <div className="mt-5 rounded-2xl border border-zinc-200 p-4">
           <h3 className="text-xs font-semibold text-zinc-800">{activeLabel}</h3>
 
-          <div className="mt-3 flex gap-2">
+          <div className={`mt-3 flex gap-2 ${canEdit ? "" : "hidden"}`}>
             <input
               value={newValue}
               onChange={(e) => {
@@ -221,6 +225,8 @@ export default function ConfigurationsPage() {
                                 <X size={14} />
                               </button>
                             </>
+                          ) : !canEdit ? (
+                            <span className="text-[10px] text-zinc-400">View only</span>
                           ) : (
                             <>
                               <button

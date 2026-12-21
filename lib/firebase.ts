@@ -7,6 +7,8 @@ import {
   Firestore,
 } from "firebase/firestore";
 import { getStorage, FirebaseStorage } from "firebase/storage";
+import { getAuth, type Auth } from "firebase/auth";
+import { getFunctions, type Functions } from "firebase/functions";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -42,4 +44,9 @@ function createDb(): Firestore {
 const db: Firestore = createDb();
 const storage: FirebaseStorage = getStorage(app);
 
-export { db, storage };
+/** Firebase Auth (default persistence keeps users logged in until Logout). */
+const auth: Auth = getAuth(app);
+/** Callable Cloud Functions (user management) — same region as functions/. */
+const functions: Functions = getFunctions(app, "us-central1");
+
+export { db, storage, auth, functions };

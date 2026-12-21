@@ -2,9 +2,18 @@ import type {
   AppModuleKey,
   ImportModuleKey,
   ImportSessionUser,
+  ModuleAccessKey,
+  ModuleAccessLevel,
 } from "@/types/importRoles";
 
-export type { AppModuleKey, ImportModuleKey, ImportSessionUser } from "@/types/importRoles";
+export type {
+  AppModuleKey,
+  ImportModuleKey,
+  ImportSessionUser,
+  ModuleAccessKey,
+  ModuleAccessLevel,
+  ModuleAccessMap,
+} from "@/types/importRoles";
 export { APP_MODULE_OPTIONS, IMPORT_MODULE_OPTIONS } from "@/types/importRoles";
 
 export function parseImportSessionUser(): ImportSessionUser | null {
@@ -64,11 +73,31 @@ export function canExpandImportRow(
   return canViewImportSection(user);
 }
 
+/** Admins always edit; otherwise "view" set by the admin makes the module read-only. */
+export function getModuleAccessLevel(
+  user: ImportSessionUser | null,
+  module: ModuleAccessKey
+): ModuleAccessLevel {
+  if (isImportAdmin(user)) return "edit";
+  return user?.moduleAccess?.[module] === "view" ? "view" : "edit";
+}
+
+/** Can open the module and change data in it (not view-only). */
+export function canEditAppModule(
+  user: ImportSessionUser | null,
+  module: AppModuleKey
+) {
+  return hasAppModuleAccess(user, module) && getModuleAccessLevel(user, module) === "edit";
+}
+
 export function canActOnImportModule(
   user: ImportSessionUser | null,
   module: ImportModuleKey
 ) {
-  return hasImportModuleAccess(user, module);
+  return (
+    hasImportModuleAccess(user, module) &&
+    getModuleAccessLevel(user, module) === "edit"
+  );
 }
 
 export function canManageImportSupportingDocs(

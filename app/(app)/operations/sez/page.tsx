@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import ActionMenu from "@/components/shared/ActionMenu";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 import { Sez } from "@/types/sez";
 import { createSez, deleteSez, getSezList, updateSez } from "@/lib/sez/sez";
 
@@ -13,6 +14,7 @@ type FormErrors = Partial<Record<"name" | "code", string>>;
 const emptyForm = { name: "", code: "" };
 
 export default function SezMasterPage() {
+  const canEdit = useCanEditAppModule("operations_sez");
   const [list, setList] = useState<Sez[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -69,6 +71,7 @@ export default function SezMasterPage() {
   };
 
   const openAdd = () => {
+    if (!canEdit) return;
     setSelected(null);
     setForm(emptyForm);
     setErrors({});
@@ -77,6 +80,7 @@ export default function SezMasterPage() {
   };
 
   const openEdit = (item: Sez) => {
+    if (!canEdit) return;
     setSelected(item);
     setForm({ name: item.name, code: item.code });
     setErrors({});
@@ -85,6 +89,7 @@ export default function SezMasterPage() {
   };
 
   const handleSave = async () => {
+    if (!canEdit) return;
     setSubmitError("");
     if (!validate()) return;
     setSaving(true);
@@ -106,7 +111,7 @@ export default function SezMasterPage() {
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !canEdit) return;
     await deleteSez(deleteId);
     setDeleteId(null);
     await load();
@@ -131,13 +136,15 @@ export default function SezMasterPage() {
             }}
             className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 md:max-w-sm"
           />
-          <button
-            onClick={openAdd}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800"
-          >
-            <Plus size={14} />
-            Add SEZ
-          </button>
+          {canEdit && (
+            <button
+              onClick={openAdd}
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800"
+            >
+              <Plus size={14} />
+              Add SEZ
+            </button>
+          )}
         </div>
 
         <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200">
@@ -181,6 +188,8 @@ export default function SezMasterPage() {
                             setSelected(item);
                             setViewOpen(true);
                           }}
+                          showEdit={canEdit}
+                          showDelete={canEdit}
                           onEdit={() => openEdit(item)}
                           onDelete={() => setDeleteId(item.id!)}
                         />

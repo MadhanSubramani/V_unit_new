@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { createUser, getUsers, deleteUserData, updateUserData, User } from "@/lib/auth";
 import { APP_MODULE_OPTIONS, IMPORT_MODULE_OPTIONS } from "@/types/importRoles";
-import type { AppModuleKey, ImportModuleKey } from "@/types/importRoles";
+import type {
+    AppModuleKey,
+    ImportModuleKey,
+    ModuleAccessKey,
+    ModuleAccessLevel,
+    ModuleAccessMap,
+} from "@/types/importRoles";
 import { getCfsList } from "@/lib/cfs/cfs";
 import { Cfs } from "@/types/cfs";
 import { getSezList } from "@/lib/sez/sez";
@@ -11,23 +17,75 @@ import { Sez } from "@/types/sez";
 import { Eye, EyeOff, Pencil, Trash2 ,MoreHorizontal} from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import ModuleHeader from "@/components/ModuleHeader";
+import { formatMobile, normalizeMobile } from "@/lib/mobile";
 
 type FormErrors = {
     username?: string;
     email?: string;
+    mobile?: string;
     password?: string;
 };
 
 const emptyUserForm = (): User => ({
     username: "",
     email: "",
+    mobile: "",
     password: "",
     role: "user",
     importRoles: [],
     appModules: [],
+    moduleAccess: {},
     importCfsNames: [],
     importSezNames: [],
 });
+
+/** Drops levels for modules that are no longer checked. */
+function withoutAccessLevel(access: ModuleAccessMap | undefined, key: ModuleAccessKey) {
+    const next = { ...(access ?? {}) };
+    delete next[key];
+    return next;
+}
+
+function ModuleAccessOption({
+    label,
+    checked,
+    level,
+    onToggle,
+    onLevelChange,
+}: {
+    label: string;
+    checked: boolean;
+    level: ModuleAccessLevel;
+    onToggle: () => void;
+    onLevelChange: (level: ModuleAccessLevel) => void;
+}) {
+    return (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-2.5 py-2 text-[11px] text-zinc-700">
+            <label className="flex min-w-0 cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={checked} onChange={onToggle} />
+                <span className="truncate">{label}</span>
+            </label>
+            {checked && (
+                <div className="flex shrink-0 overflow-hidden rounded-md border border-zinc-200">
+                    {(["view", "edit"] as const).map((option) => (
+                        <button
+                            key={option}
+                            type="button"
+                            onClick={() => onLevelChange(option)}
+                            className={`px-1.5 py-0.5 text-[10px] font-medium ${
+                                level === option
+                                    ? "bg-zinc-900 text-white"
+                                    : "bg-white text-zinc-500 hover:bg-zinc-50"
+                            }`}
+                        >
+                            {option === "view" ? "View" : "Edit"}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function UsersPage() {
     const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -54,9 +112,25 @@ export default function UsersPage() {
             const next = existing.includes(role)
                 ? existing.filter((entry) => entry !== role)
                 : [...existing, role];
-            return { ...current, appModules: next };
+            return {
+                ...current,
+                appModules: next,
+                moduleAccess: next.includes(role)
+                    ? current.moduleAccess
+                    : withoutAccessLevel(current.moduleAccess, role),
+            };
         });
     };
+
+    const setModuleLevel = (key: ModuleAccessKey, level: ModuleAccessLevel) => {
+        setForm((current) => ({
+            ...current,
+            moduleAccess: { ...(current.moduleAccess ?? {}), [key]: level },
+        }));
+    };
+
+    const moduleLevel = (key: ModuleAccessKey): ModuleAccessLevel =>
+        form.moduleAccess?.[key] === "view" ? "view" : "edit";
 
     const toggleImportRole = (role: ImportModuleKey) => {
         setForm((current) => {
@@ -64,7 +138,13 @@ export default function UsersPage() {
             const next = existing.includes(role)
                 ? existing.filter((entry) => entry !== role)
                 : [...existing, role];
-            return { ...current, importRoles: next };
+            return {
+                ...current,
+                importRoles: next,
+                moduleAccess: next.includes(role)
+                    ? current.moduleAccess
+                    : withoutAccessLevel(current.moduleAccess, role),
+            };
         });
     };
 
@@ -121,8 +201,22 @@ export default function UsersPage() {
             }
         }
 
+        // New users need a mobile number (used for "Forgot password" OTP);
+        // existing users can have theirs added later.
+        if (!form.mobile?.trim()) {
+            if (!selectedUser) newErrors.mobile = "Mobile number is required.";
+        } else {
+            const mobile = normalizeMobile(form.mobile);
+            if (!mobile) {
+                newErrors.mobile = "Enter a valid mobile number.";
+            } else if (users.some((u) => normalizeMobile(u.mobile) === mobile && u.id !== selectedUser?.id)) {
+                newErrors.mobile = "This mobile number is already used by another user.";
+            }
+        }
+
+        // Editing: blank keeps the current password (passwords are never shown or stored here).
         if (!form.password.trim()) {
-            newErrors.password = "Password is required.";
+            if (!selectedUser) newErrors.password = "Password is required.";
         } else if (form.password.length < 6) {
             newErrors.password = "Password must be at least 6 characters.";
         }
@@ -154,8 +248,12 @@ export default function UsersPage() {
 
     const handleDelete = async (id: string) => {
         if (!confirm("Delete user?")) return;
-        await deleteUserData(id);
-        loadUsers();
+        try {
+            await deleteUserData(id);
+            loadUsers();
+        } catch (err) {
+            alert(err instanceof Error ? err.message : "Unable to delete user.");
+        }
     };
 
     const openAddDrawer = () => {
@@ -171,10 +269,12 @@ export default function UsersPage() {
         setForm({
             username: user.username,
             email: user.email,
-            password: user.password,
+            mobile: user.mobile ?? "",
+            password: "",
             role: user.role,
             importRoles: user.importRoles ?? [],
             appModules: user.appModules ?? [],
+            moduleAccess: user.moduleAccess ?? {},
             importCfsNames: user.importCfsNames ?? [],
             importSezNames: user.importSezNames ?? [],
         });
@@ -258,6 +358,7 @@ export default function UsersPage() {
         <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           <th className="px-4 py-3">Username</th>
           <th className="px-4 py-3">Email</th>
+          <th className="px-4 py-3">Mobile</th>
           <th className="px-4 py-3">Role</th>
           <th className="px-4 py-3 text-center">Actions</th>
         </tr>
@@ -267,7 +368,7 @@ export default function UsersPage() {
         {currentUsers.length === 0 ? (
           <tr>
             <td
-              colSpan={4}
+              colSpan={5}
               className="px-4 py-12 text-center text-sm text-zinc-400"
             >
               No users found
@@ -293,6 +394,16 @@ export default function UsersPage() {
 
               <td className="px-4 py-3 text-zinc-600">
                 {user.email}
+              </td>
+
+              <td className="px-4 py-3 text-zinc-600">
+                {user.mobile ? (
+                  formatMobile(user.mobile)
+                ) : (
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                    Not added
+                  </span>
+                )}
               </td>
 
               <td className="px-4 py-3">
@@ -498,7 +609,29 @@ export default function UsersPage() {
 
                         <div>
                             <label className="mb-1 block text-[11px] font-medium text-zinc-600">
-                                Password <span className="text-red-500">*</span>
+                                Mobile number {selectedUser ? null : <span className="text-red-500">*</span>}{" "}
+                                <span className="text-zinc-400">(OTP for &quot;Forgot password&quot; is sent here)</span>
+                            </label>
+                            <input
+                                placeholder="e.g. 98765 43210"
+                                inputMode="tel"
+                                value={form.mobile ?? ""}
+                                onChange={(e) => {
+                                    setForm({ ...form, mobile: e.target.value });
+                                    if (errors.mobile) setErrors({ ...errors, mobile: undefined });
+                                }}
+                                className={inputClass(!!errors.mobile)}
+                            />
+                            <FieldError msg={errors.mobile} />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                                {selectedUser ? (
+                                    <>New password <span className="text-zinc-400">(leave blank to keep current)</span></>
+                                ) : (
+                                    <>Password <span className="text-red-500">*</span></>
+                                )}
                             </label>
                             <div className="relative">
                                 <input
@@ -542,7 +675,7 @@ export default function UsersPage() {
                                 Module access
                             </label>
                             <p className="mb-2 text-[10px] text-zinc-500">
-                                Leave a group unchecked for full access to that group (legacy). Checking items limits the user to those modules.
+                                Leave a group unchecked for full access to that group (legacy). Checking items limits the user to those modules. For each checked module choose View (read only) or Edit.
                             </p>
                             {["Core", "Operations", "Freight Forward"].map((group) => (
                                 <div key={group} className="mb-3">
@@ -554,17 +687,14 @@ export default function UsersPage() {
                                             (option) => {
                                                 const checked = (form.appModules ?? []).includes(option.value);
                                                 return (
-                                                    <label
+                                                    <ModuleAccessOption
                                                         key={option.value}
-                                                        className="flex items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-2 text-[11px] text-zinc-700"
-                                                    >
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={checked}
-                                                            onChange={() => toggleAppModule(option.value)}
-                                                        />
-                                                        {option.label}
-                                                    </label>
+                                                        label={option.label}
+                                                        checked={checked}
+                                                        level={moduleLevel(option.value)}
+                                                        onToggle={() => toggleAppModule(option.value)}
+                                                        onLevelChange={(level) => setModuleLevel(option.value, level)}
+                                                    />
                                                 );
                                             }
                                         )}
@@ -578,17 +708,14 @@ export default function UsersPage() {
                                 {IMPORT_MODULE_OPTIONS.map((option) => {
                                     const checked = (form.importRoles ?? []).includes(option.value);
                                     return (
-                                        <label
+                                        <ModuleAccessOption
                                             key={option.value}
-                                            className="flex items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-2 text-[11px] text-zinc-700"
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() => toggleImportRole(option.value)}
-                                            />
-                                            {option.label}
-                                        </label>
+                                            label={option.label}
+                                            checked={checked}
+                                            level={moduleLevel(option.value)}
+                                            onToggle={() => toggleImportRole(option.value)}
+                                            onLevelChange={(level) => setModuleLevel(option.value, level)}
+                                        />
                                     );
                                 })}
                             </div>
@@ -679,6 +806,7 @@ export default function UsersPage() {
                         <div className="space-y-1.5 text-xs text-zinc-600">
                             <p><span className="font-medium text-zinc-800">Username:</span> {selectedUser.username}</p>
                             <p><span className="font-medium text-zinc-800">Email:</span> {selectedUser.email}</p>
+                            <p><span className="font-medium text-zinc-800">Mobile:</span> {selectedUser.mobile ? formatMobile(selectedUser.mobile) : "—"}</p>
                             <p><span className="font-medium text-zinc-800">Role:</span> <span className="capitalize">{selectedUser.role}</span></p>
                         </div>
                         <button

@@ -32,6 +32,8 @@ type Props = {
   initialNote?: Notepad | null;
   startNew?: boolean;
   onSaved?: () => void;
+  /** View-only access: read notes, no editing or saving. */
+  readOnly?: boolean;
 };
 
 function toTab(note: Notepad): TabState {
@@ -61,6 +63,7 @@ export default function NotepadDrawer({
   initialNote,
   startNew = false,
   onSaved,
+  readOnly = false,
 }: Props) {
   const [tabs, setTabs] = useState<TabState[]>([emptyTab()]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -99,7 +102,7 @@ export default function NotepadDrawer({
   const persistTab = useCallback(
     async (index: number) => {
       const tab = tabs[index];
-      if (!tab) return;
+      if (!tab || readOnly) return;
 
       const username = user?.username ?? "unknown";
 
@@ -148,7 +151,7 @@ export default function NotepadDrawer({
         );
       }
     },
-    [tabs, user?.username, onSaved]
+    [tabs, user?.username, onSaved, readOnly]
   );
 
   const updateTabHeader = (index: number, header: string) => {
@@ -264,7 +267,7 @@ export default function NotepadDrawer({
                       onDoubleClick={(e) => {
                         e.stopPropagation();
                         setActiveIndex(index);
-                        setRenamingIndex(index);
+                        if (!readOnly) setRenamingIndex(index);
                       }}
                     >
                       {tab.header}
@@ -307,21 +310,24 @@ export default function NotepadDrawer({
                 </div>
               );
             })}
-            <button
-              type="button"
-              onClick={addTab}
-              className="shrink-0 px-3 text-[13px] text-[#555] hover:bg-[#ddd]"
-              title="New tab"
-            >
-              +
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={addTab}
+                className="shrink-0 px-3 text-[13px] text-[#555] hover:bg-[#ddd]"
+                title="New tab"
+              >
+                +
+              </button>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center border-l border-[#c8c8c8] bg-[#e8e8e8]">
             <button
               type="button"
               onClick={() => persistTab(activeIndex)}
-              disabled={!activeTab?.dirty || activeTab?.saving}
+              hidden={readOnly}
+              disabled={readOnly || !activeTab?.dirty || activeTab?.saving}
               className="flex items-center gap-1 border-r border-[#c8c8c8] px-2.5 py-1 text-[11px] text-[#333] hover:bg-[#ddd] disabled:opacity-40"
             >
               <Save size={12} />
@@ -371,6 +377,7 @@ export default function NotepadDrawer({
               type="text"
               value={activeTab?.header ?? ""}
               onChange={(e) => updateTabHeader(activeIndex, e.target.value)}
+              readOnly={readOnly}
               placeholder="Note title"
               className="min-w-0 flex-1 rounded border border-[#d4d4d4] bg-white px-2 py-1 font-mono text-[12px] text-[#1a1a1a] outline-none focus:border-[#6b9bd1] focus:ring-1 focus:ring-[#6b9bd1]/30"
             />
@@ -390,6 +397,7 @@ export default function NotepadDrawer({
               ref={textareaRef}
               value={activeTab?.content ?? ""}
               onChange={(e) => updateActiveContent(e.target.value)}
+              readOnly={readOnly}
               onScroll={(e) => {
                 const gutter = e.currentTarget.previousElementSibling;
                 if (gutter) gutter.scrollTop = e.currentTarget.scrollTop;
@@ -408,7 +416,7 @@ export default function NotepadDrawer({
 
         <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#b0b0b0] bg-[#e8e8e8] px-3 font-mono text-[10px] text-[#555]">
           <span>
-            {activeTab?.dirty ? "Modified — click Save" : "Saved"}
+            {readOnly ? "View only" : activeTab?.dirty ? "Modified — click Save" : "Saved"}
           </span>
           <span>
             {activeTab?.content.length ?? 0} chars

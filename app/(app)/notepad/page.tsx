@@ -7,8 +7,10 @@ import NotepadDrawer from "@/components/notepad/NotepadDrawer";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { deleteNotepad, subscribeNotepads } from "@/lib/notepad/notepad";
 import { Notepad } from "@/types/notepad";
+import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 
 export default function NotepadPage() {
+  const canEdit = useCanEditAppModule("notepad");
   const [notes, setNotes] = useState<Notepad[]>([]);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -39,6 +41,7 @@ export default function NotepadPage() {
   };
 
   const openNew = () => {
+    if (!canEdit) return;
     setSelected(null);
     setStartNew(true);
     setDrawerOpen(true);
@@ -51,7 +54,7 @@ export default function NotepadPage() {
   };
 
   const handleDelete = async () => {
-    if (!deleteId) return;
+    if (!deleteId || !canEdit) return;
     await deleteNotepad(deleteId);
     setDeleteId(null);
   };
@@ -70,16 +73,18 @@ export default function NotepadPage() {
           description="Create and manage notes. Open a note in the editor drawer on the right."
         />
 
-        <div className="mt-5 flex justify-end">
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
-          >
-            <Plus size={16} />
-            New Note
-          </button>
-        </div>
+        {canEdit && (
+          <div className="mt-5 flex justify-end">
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
+            >
+              <Plus size={16} />
+              New Note
+            </button>
+          </div>
+        )}
 
         <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200">
           <div className="overflow-x-auto">
@@ -144,18 +149,20 @@ export default function NotepadPage() {
                             type="button"
                             onClick={() => openNote(note)}
                             className="rounded-lg border border-zinc-200 p-1.5 text-zinc-600 hover:bg-zinc-100"
-                            title="Edit"
+                            title={canEdit ? "Edit" : "View"}
                           >
                             <Pencil size={14} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteId(note.id!)}
-                            className="rounded-lg border border-zinc-200 p-1.5 text-red-500 hover:bg-red-50"
-                            title="Delete"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteId(note.id!)}
+                              className="rounded-lg border border-zinc-200 p-1.5 text-red-500 hover:bg-red-50"
+                              title="Delete"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -172,6 +179,7 @@ export default function NotepadPage() {
         onClose={closeDrawer}
         initialNote={selected}
         startNew={startNew}
+        readOnly={!canEdit}
       />
 
       <ConfirmDialog
