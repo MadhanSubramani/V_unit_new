@@ -13,10 +13,14 @@ import {
   dispatchImportBoeOut,
   updateImportBoeOutNewVehicle,
   updateImportEwayBill,
+  updateImportInOutUnloading,
   updateImportInOutMeta,
 } from "@/lib/freightForward/freightForward";
 import { generateDeliveryChallanPdf } from "@/lib/import/generateDeliveryChallanPdf";
-import { missingDeliveryChallanFields } from "@/lib/import/inOutWorkflow";
+import {
+  getImportInOutContainerUnloadingDetails,
+  missingDeliveryChallanFields,
+} from "@/lib/import/inOutWorkflow";
 import {
   canUnlockImportEwaySection,
   isImportBoeOutDispatched,
@@ -37,6 +41,34 @@ import { getImportJobNo } from "@/lib/import/jobNumber";
 
 const LORRY_TYPES = ["40", "20", "Closed Truck", "Open Truck"];
 const DOC_TYPES: ImportInOutDocType[] = ["DTA", "ZONE TO ZONE", "EXPORT"];
+
+type ImportUnloadingDraft = {
+  inTime: string;
+  happened: ImportYesNo | "";
+  team: string;
+  containers: {
+    containerNumber: string;
+    percentage: string;
+    advanceAmount: string;
+  }[];
+};
+
+function getUnloadingDraft(item: FreightForward): ImportUnloadingDraft {
+  return {
+    inTime: item.importInOutInTime ?? item.importInOutUnloadingDateTime ?? "",
+    happened: item.importInOutUnloadingHappened ?? "",
+    team: item.importInOutUnloadingTeam ?? "",
+    containers: getImportInOutContainerUnloadingDetails(item).map((detail) => ({
+      containerNumber: detail.containerNumber,
+      percentage:
+        detail.unloadingPercentage === undefined
+          ? ""
+          : String(detail.unloadingPercentage),
+      advanceAmount:
+        detail.advanceAmount === undefined ? "" : String(detail.advanceAmount),
+    })),
+  };
+}
 
 export default function ImportInOutPanel({
   item,
@@ -63,8 +95,14 @@ export default function ImportInOutPanel({
   const [vehicleChanges, setVehicleChanges] = useState<ImportVehicleChange[]>(() =>
     getImportVehicleChanges(item)
   );
+  const [unloadingDraft, setUnloadingDraft] = useState<ImportUnloadingDraft>(() =>
+    getUnloadingDraft(item)
+  );
+  const [unloadingError, setUnloadingError] = useState("");
   const dutyFinal = canUnlockImportEwaySection(item);
   const dispatched = isImportBoeOutDispatched(item);
+  const canEditUnloading = canAct && !dispatched;
+  const outTimeValue = dispatched ? item.importInOutOutTime ?? "" : "";
   const trucks = getImportTruckDetails(item);
   const ewayYes = item.importEwayBill === "yes";
   const ewayReady =
@@ -102,6 +140,74 @@ export default function ImportInOutPanel({
     void generateDeliveryChallanPdf(item);
   };
 
+  const unloadingContainers = unloadingDraft.containers;
+  const invalidPercentage = unloadingContainers.some((container) => {
+    if (unloadingDraft.happened !== "yes") return false;
+    if (!container.percentage) return true;
+    const percentage = Number(container.percentage);
+    return (
+      !Number.isFinite(percentage) || percentage < 0 || percentage > 100
+    );
+  });
+  const invalidAdvanceAmount = unloadingContainers.some((container) => {
+    if (!container.advanceAmount) return false;
+    const amount = Number(container.advanceAmount);
+    return !Number.isFinite(amount) || amount < 0;
+  });
+  const canSaveUnloading =
+    !!unloadingDraft.happened &&
+    !invalidAdvanceAmount &&
+    !invalidPercentage &&
+    (unloadingDraft.happened === "no" ||
+      (!!unloadingDraft.inTime &&
+        !!unloadingDraft.team.trim() &&
+        unloadingContainers.length > 0));
+
+  const saveUnloading = () => {
+    const happened = unloadingDraft.happened;
+    if (!canSaveUnloading) {
+      setUnloadingError(
+        !happened
+          ? "Select whether unloading happened."
+          : invalidAdvanceAmount
+            ? "Advance amounts must be zero or greater."
+            : invalidPercentage
+              ? "Enter a percentage from 0 to 100 for each container."
+              : happened === "yes" && !unloadingContainers.length
+                ? "Add a container to the job before recording unloading."
+              : "Enter the in time and team before saving unloading details."
+      );
+      return;
+    }
+    if (!happened) return;
+    setUnloadingError("");
+    void run(() =>
+      updateImportInOutUnloading(
+        item.id!,
+        {
+          inTime: unloadingDraft.inTime,
+          happened,
+          team: unloadingDraft.team,
+          containerDetails: unloadingContainers.map((container) => {
+            const percentage = Number(container.percentage);
+            const advanceAmount = Number(container.advanceAmount);
+            return {
+              containerNumber: container.containerNumber,
+              ...(happened === "yes" &&
+              container.percentage !== ""
+                ? { unloadingPercentage: percentage }
+                : {}),
+              ...(container.advanceAmount !== ""
+                ? { advanceAmount }
+                : {}),
+            };
+          }),
+        },
+        username
+      )
+    );
+  };
+
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
       <ImportJobSummary item={item} />
@@ -109,6 +215,180 @@ export default function ImportInOutPanel({
       <h3 className="text-sm font-semibold text-zinc-900">
         {getImportJobNo(item)} — In & Out
       </h3>
+      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <InOutHeading title="In / Out & unloading" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="block font-medium text-zinc-700">In time</span>
+            <input
+              type="datetime-local"
+              value={unloadingDraft.inTime}
+              disabled={busy || !canEditUnloading}
+              onChange={(event) => {
+                setUnloadingError("");
+                setUnloadingDraft((current) => ({
+                  ...current,
+                  inTime: event.target.value,
+                }));
+              }}
+              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+            />
+          </label>
+          <label className="block">
+            <span className="block font-medium text-zinc-700">Out time</span>
+            <input
+              type="datetime-local"
+              value={outTimeValue}
+              disabled
+              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500 disabled:bg-zinc-100"
+            />
+            <span className="mt-1 block text-[10px] text-zinc-500">
+              {dispatched
+                ? "Set at dispatch; cannot be changed."
+                : "Filled automatically when the job is dispatched."}
+            </span>
+          </label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <span className="block font-medium text-zinc-700">
+              Unloading happened?
+            </span>
+            <div className="mt-1 flex gap-2">
+              {(["yes", "no"] as ImportYesNo[]).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={unloadingDraft.happened === value}
+                  disabled={busy || !canEditUnloading}
+                  onClick={() => {
+                    setUnloadingError("");
+                    setUnloadingDraft((current) => ({
+                      ...current,
+                      happened: value,
+                      team: value === "no" ? "" : current.team,
+                      containers: current.containers.map((container) => ({
+                        ...container,
+                        percentage:
+                          value === "no" ? "" : container.percentage,
+                      })),
+                    }));
+                  }}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize ${
+                    unloadingDraft.happened === value
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-300 bg-white text-zinc-600"
+                  } disabled:opacity-40`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          </div>
+          {unloadingDraft.happened === "yes" && (
+            <label className="block">
+              <span className="block font-medium text-zinc-700">
+                Team that unloaded
+              </span>
+              <input
+                value={unloadingDraft.team}
+                disabled={busy || !canEditUnloading}
+                onChange={(event) => {
+                  setUnloadingError("");
+                  setUnloadingDraft((current) => ({
+                    ...current,
+                    team: event.target.value,
+                  }));
+                }}
+                placeholder="Enter team name"
+                className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              />
+            </label>
+          )}
+        </div>
+        {unloadingContainers.length ? (
+          <div className="space-y-2">
+            {unloadingContainers.map((container, index) => (
+              <div
+                key={container.containerNumber}
+                className="space-y-3 rounded-lg border border-zinc-200 p-3"
+              >
+                <h5 className="text-[11px] font-semibold text-zinc-800">
+                  {container.containerNumber}
+                </h5>
+                <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
+                  {unloadingDraft.happened === "yes" && (
+                    <label className="block">
+                      <span className="block font-medium text-zinc-700">
+                        Unloading %
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value={container.percentage}
+                        disabled={busy || !canEditUnloading}
+                        onChange={(event) => {
+                          setUnloadingError("");
+                          setUnloadingDraft((current) => ({
+                            ...current,
+                            containers: current.containers.map((row, rowIndex) =>
+                              rowIndex === index
+                                ? { ...row, percentage: event.target.value }
+                                : row
+                            ),
+                          }));
+                        }}
+                        className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                      />
+                    </label>
+                  )}
+                  <label className="block">
+                    <span className="block font-medium text-zinc-700">
+                      Advance amount
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={container.advanceAmount}
+                      disabled={busy || !canEditUnloading}
+                      onChange={(event) => {
+                        setUnloadingError("");
+                        setUnloadingDraft((current) => ({
+                          ...current,
+                          containers: current.containers.map((row, rowIndex) =>
+                            rowIndex === index
+                              ? { ...row, advanceAmount: event.target.value }
+                              : row
+                          ),
+                        }));
+                      }}
+                      className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[11px] text-amber-700">
+            Add a container to the job to record unloading and advance details.
+          </p>
+        )}
+        {unloadingError ? (
+          <p className="text-[11px] text-red-600">{unloadingError}</p>
+        ) : null}
+        <button
+          type="button"
+          disabled={busy || !canEditUnloading}
+          onClick={saveUnloading}
+          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+        >
+          Save In / Out details
+        </button>
+      </section>
       <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       <InOutHeading title="Delivery details" />
       <dl className="mt-3 grid gap-x-6 gap-y-3 text-[11px] sm:grid-cols-3">

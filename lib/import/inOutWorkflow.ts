@@ -1,4 +1,7 @@
-import { FreightForward } from "@/types/freightForward";
+import {
+  FreightForward,
+  ImportInOutContainerUnloading,
+} from "@/types/freightForward";
 import { getContainersFromRecord } from "@/lib/freightForward/containers";
 import { hasNamedAttachment } from "@/lib/import/attachments";
 import {
@@ -12,18 +15,29 @@ import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 import { getImportTruckDetails } from "@/lib/import/transportWorkflow";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 
-export type ImportInOutCard = "pending" | "ewayDone" | "dispatched";
+export type ImportInOutCard =
+  | "pending"
+  | "ewayDone"
+  | "loadingUnloading"
+  | "dispatched";
 
 export function canTakeInOutAction(item: FreightForward) {
   return isImportTTypeBoeSaved(item) || isImportTTypeSectionCompleted(item);
 }
 
 export function matchesImportInOutCard(item: FreightForward, card: ImportInOutCard) {
+  const ewayDone = item.importEwayBill === "yes" || item.importEwayBill === "no";
+  const unloadingRecorded =
+    item.importInOutUnloadingHappened === "yes" ||
+    item.importInOutUnloadingHappened === "no";
+
   switch (card) {
     case "dispatched":
       return item.importBoeOutCompleted === true;
     case "ewayDone":
-      return item.importEwayBill === "yes" || item.importEwayBill === "no";
+      return ewayDone;
+    case "loadingUnloading":
+      return ewayDone && !unloadingRecorded;
     case "pending":
       return canTakeInOutAction(item) && !item.importEwayBill;
   }
@@ -34,6 +48,9 @@ export function computeImportInOutCounts(records: FreightForward[]) {
   return {
     pending: actionable.filter((item) => matchesImportInOutCard(item, "pending")).length,
     ewayDone: actionable.filter((item) => matchesImportInOutCard(item, "ewayDone")).length,
+    loadingUnloading: actionable.filter((item) =>
+      matchesImportInOutCard(item, "loadingUnloading")
+    ).length,
     dispatched: actionable.filter((item) => matchesImportInOutCard(item, "dispatched"))
       .length,
   };
@@ -41,6 +58,40 @@ export function computeImportInOutCounts(records: FreightForward[]) {
 
 export function getImportInOutRecords(records: FreightForward[]) {
   return records.filter((item) => isImportWorklistJob(item) && canTakeInOutAction(item));
+}
+
+export function getImportInOutContainerUnloadingDetails(
+  item: FreightForward
+): ImportInOutContainerUnloading[] {
+  const storedDetails = item.importInOutContainerUnloadingDetails ?? [];
+  const detailsByContainer = new Map(
+    storedDetails.map((detail) => [detail.containerNumber, detail])
+  );
+
+  return getContainersFromRecord(item)
+    .map((container) => container.containerNumber.trim())
+    .filter(Boolean)
+    .map((containerNumber) => {
+      const stored = detailsByContainer.get(containerNumber);
+      if (stored) {
+        return {
+          ...stored,
+          containerNumber,
+          unloaded: stored.unloaded === true,
+        };
+      }
+
+      const legacyUnloaded =
+        item.importInOutUnloadingHappened === "yes" &&
+        item.importInOutUnloadedContainer === containerNumber;
+      return {
+        containerNumber,
+        unloaded: legacyUnloaded,
+        unloadingPercentage: legacyUnloaded
+          ? item.importInOutUnloadingPercentage
+          : undefined,
+      };
+    });
 }
 
 export function missingDeliveryChallanFields(item: FreightForward) {

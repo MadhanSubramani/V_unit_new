@@ -350,12 +350,17 @@ export function ImportSearchDownloadBar({
   onDateFieldChange,
   beforeFilters,
   extraActions,
+  renderDownloadActions,
   onDownload,
+  hideDefaultDownload = false,
 }: {
   /** Replaces the default table export (e.g. Transport's container-wise report). */
   onDownload?: (records: FreightForward[]) => void;
   /** Extra buttons rendered after "Download report" (e.g. module-specific reports). */
   extraActions?: React.ReactNode;
+  /** Render report buttons with access to the existing default table download. */
+  renderDownloadActions?: (downloadJob: () => void) => React.ReactNode;
+  hideDefaultDownload?: boolean;
   /** Extra controls rendered right after the search box (e.g. zone filter). */
   beforeFilters?: React.ReactNode;
   search: string;
@@ -430,16 +435,20 @@ export function ImportSearchDownloadBar({
         className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500"
         title="To date"
       />
-      <button
-        type="button"
-        disabled={!records.length || exporting}
-        onClick={handleDownload}
-        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
-      >
-        <Download size={14} />
-        {exporting ? "Downloading..." : "Download report"}
-      </button>
-      {extraActions}
+      {!hideDefaultDownload ? (
+        <button
+          type="button"
+          disabled={!records.length || exporting}
+          onClick={handleDownload}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+        >
+          <Download size={14} />
+          {exporting ? "Downloading..." : "Download report"}
+        </button>
+      ) : null}
+      {renderDownloadActions
+        ? renderDownloadActions(handleDownload)
+        : extraActions}
     </div>
   );
 }

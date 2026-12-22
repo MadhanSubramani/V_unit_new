@@ -31,6 +31,7 @@ import {
   ImportBoeOutInwardOccStatus,
   ImportCfsReachedStatus,
   ImportTTypeEntry,
+  ImportInOutContainerUnloading,
   ImportTruckDetail,
   ImportVehicleChange,
   ImportDoRemarkCategory,
@@ -50,6 +51,7 @@ import {
   hasNamedAttachment,
   normalizeAttachments,
 } from "@/lib/import/attachments";
+import { getContainersFromRecord } from "@/lib/freightForward/containers";
 import {
   ensureFreightForwardCounterSeeded,
   ensureImportCounterSeeded,
@@ -1867,6 +1869,123 @@ export async function updateImportInOutMeta(
   } as FreightForward;
 }
 
+export async function updateImportInOutUnloading(
+  id: string,
+  data: {
+    inTime: string;
+    happened: ImportYesNo;
+    team: string;
+    containerDetails: Omit<ImportInOutContainerUnloading, "unloaded">[];
+  },
+  updatedBy: string
+) {
+  const { docRef, before } = await loadActiveImportJob(id);
+  if (isImportBoeOutDispatched(before)) {
+    throw new Error("In & Out details cannot be changed after dispatch.");
+  }
+  if (data.happened !== "yes" && data.happened !== "no") {
+    throw new Error("Select whether unloading happened.");
+  }
+
+  const inTime = data.inTime.trim();
+  const containers = getContainersFromRecord(before)
+    .map((container) => container.containerNumber.trim())
+    .filter(Boolean);
+  const detailByContainer = new Map<
+    string,
+    Omit<ImportInOutContainerUnloading, "unloaded">
+  >();
+
+  if (data.happened === "yes") {
+    if (!inTime) {
+      throw new Error("Enter the in time.");
+    }
+    if (!containers.length) {
+      throw new Error("Add a container to the job before recording unloading.");
+    }
+    if (!data.team.trim()) {
+      throw new Error("Enter the team that unloaded the containers.");
+    }
+  }
+
+  for (const detail of data.containerDetails) {
+    const containerNumber = detail.containerNumber.trim();
+    if (!containers.includes(containerNumber)) {
+      throw new Error(`Container ${containerNumber || "(blank)"} is not on this job.`);
+    }
+    if (detailByContainer.has(containerNumber)) {
+      throw new Error(`Container ${containerNumber} is listed more than once.`);
+    }
+    if (
+      detail.advanceAmount !== undefined &&
+      (!Number.isFinite(detail.advanceAmount) || detail.advanceAmount < 0)
+    ) {
+      throw new Error("Advance amounts must be zero or greater.");
+    }
+    if (
+      data.happened === "yes" &&
+      (detail.unloadingPercentage === undefined ||
+        !Number.isFinite(detail.unloadingPercentage) ||
+        detail.unloadingPercentage < 0 ||
+        detail.unloadingPercentage > 100)
+    ) {
+      throw new Error("Enter an unloading percentage from 0 to 100 for each container.");
+    }
+    detailByContainer.set(containerNumber, detail);
+  }
+
+  if (
+    data.happened === "yes" &&
+    detailByContainer.size !== containers.length
+  ) {
+    throw new Error("Enter an unloading percentage for every container.");
+  }
+
+  const unloadingDetails = containers.map((containerNumber) => {
+    const detail = detailByContainer.get(containerNumber);
+    const unloadingPercentage =
+      data.happened === "yes" ? detail?.unloadingPercentage : undefined;
+    const unloaded =
+      unloadingPercentage !== undefined && unloadingPercentage > 0;
+    return {
+      containerNumber,
+      unloaded,
+      ...(unloadingPercentage !== undefined
+        ? { unloadingPercentage }
+        : {}),
+      ...(detail?.advanceAmount !== undefined
+        ? { advanceAmount: detail.advanceAmount }
+        : {}),
+    };
+  });
+  const unloadingTeam = data.happened === "yes" ? data.team.trim() : "";
+  await updateDoc(docRef, {
+    importInOutInTime: inTime || deleteField(),
+    importInOutOutTime: deleteField(),
+    importInOutUnloadingDateTime: deleteField(),
+    importInOutUnloadingHappened: data.happened,
+    importInOutUnloadingTeam: unloadingTeam || deleteField(),
+    importInOutContainerUnloadingDetails: unloadingDetails,
+    importInOutUnloadedContainer: deleteField(),
+    importInOutUnloadingPercentage: deleteField(),
+    updatedBy,
+    updatedAt: serverTimestamp(),
+  });
+  invalidateFreightForwardListCache();
+  return {
+    ...before,
+    importInOutInTime: inTime || undefined,
+    importInOutOutTime: undefined,
+    importInOutUnloadingDateTime: undefined,
+    importInOutUnloadingHappened: data.happened,
+    importInOutUnloadingTeam: unloadingTeam || undefined,
+    importInOutContainerUnloadingDetails: unloadingDetails,
+    importInOutUnloadedContainer: undefined,
+    importInOutUnloadingPercentage: undefined,
+    updatedBy,
+  } as FreightForward;
+}
+
 export async function updateImportEwayBill(
   id: string,
   value: ImportYesNo,
@@ -2118,11 +2237,19 @@ export async function dispatchImportBoeOut(id: string, updatedBy: string) {
     throw new Error("Complete new vehicle details before dispatch.");
   }
 
-  const audit = stamp(updatedBy);
+  const dispatchAt = Timestamp.now();
+  const audit = { updatedBy, updatedAt: dispatchAt };
+  const dispatchDate = dispatchAt.toDate();
+  const dispatchedAt = new Date(
+    dispatchDate.getTime() - dispatchDate.getTimezoneOffset() * 60_000
+  )
+    .toISOString()
+    .slice(0, 16);
   await updateDoc(docRef, {
     importBoeOutDispatched: true,
     importBoeOutCompleted: true,
     importBoeOutDispatchAudit: audit,
+    importInOutOutTime: dispatchedAt,
     updatedBy,
     updatedAt: serverTimestamp(),
   });
@@ -2133,6 +2260,7 @@ export async function dispatchImportBoeOut(id: string, updatedBy: string) {
     importBoeOutDispatched: true,
     importBoeOutCompleted: true,
     importBoeOutDispatchAudit: audit,
+    importInOutOutTime: dispatchedAt,
     updatedBy,
   } as FreightForward;
 }

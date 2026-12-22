@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Download } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
@@ -39,6 +39,10 @@ import {
 import { FreightForward } from "@/types/freightForward";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import {
+  exportImportLabourReport,
+  exportImportSecurityReport,
+} from "@/lib/import/exportInOutReports";
 
 
 export default function ImportInOutPage() {
@@ -92,11 +96,16 @@ export default function ImportInOutPage() {
         title="Import — In & Out"
         description="E waybill, delivery challan, vehicle change, and dispatch after duty is final."
       />
-      <div className="mt-5 grid grid-cols-3 gap-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(
           [
             { key: "pending", label: "E way pending", value: counts.pending },
             { key: "ewayDone", label: "E way done", value: counts.ewayDone },
+            {
+              key: "loadingUnloading",
+              label: "Loading / unloading",
+              value: counts.loadingUnloading,
+            },
             { key: "dispatched", label: "Dispatched", value: counts.dispatched },
           ] as { key: ImportInOutCard; label: string; value: number }[]
         ).map((card) => (
@@ -138,6 +147,42 @@ export default function ImportInOutPage() {
         beforeFilters={zoneSelect}
         records={filtered}
         filePrefix="import-in-out"
+        hideDefaultDownload
+        renderDownloadActions={(downloadJob) => (
+          <div
+            role="group"
+            aria-label="Download report"
+            className="inline-flex shrink-0 items-center rounded-full border border-zinc-200 bg-zinc-50 p-1"
+          >
+            <button
+              type="button"
+              disabled={!filtered.length}
+              onClick={() => exportImportSecurityReport(filtered, "labour")}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-white disabled:opacity-40"
+            >
+              <Download size={13} />
+              Labour
+            </button>
+            <button
+              type="button"
+              disabled={!filtered.length}
+              onClick={() => exportImportLabourReport(filtered, "security")}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-white disabled:opacity-40"
+            >
+              <Download size={13} />
+              Security
+            </button>
+            <button
+              type="button"
+              disabled={!filtered.length}
+              onClick={downloadJob}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-white disabled:opacity-40"
+            >
+              <Download size={13} />
+              Job
+            </button>
+          </div>
+        )}
       />
       {shownError && (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">

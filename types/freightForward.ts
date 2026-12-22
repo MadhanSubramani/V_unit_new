@@ -123,6 +123,12 @@ export interface ImportVehicleChange {
   newDriverName?: string;
   newDriverPhone?: string;
 }
+export interface ImportInOutContainerUnloading {
+  containerNumber: string;
+  unloaded: boolean;
+  unloadingPercentage?: number;
+  advanceAmount?: number;
+}
 export type ImportBoeOutInwardOccStatus = "pending" | "occ";
 export type ImportBoeOutDutyStatus = "pending" | "paid" | "final";
 
@@ -317,6 +323,15 @@ export interface FreightForward {
   importCmfcPrintAudit?: ImportAuditStamp;
   importInOutDocType?: ImportInOutDocType;
   importInOutLorryType?: string;
+  importInOutInTime?: string;
+  importInOutOutTime?: string;
+  /** @deprecated Read for existing records; replaced by importInOutInTime. */
+  importInOutUnloadingDateTime?: string;
+  importInOutUnloadingHappened?: ImportYesNo;
+  importInOutUnloadedContainer?: string;
+  importInOutUnloadingPercentage?: number;
+  importInOutUnloadingTeam?: string;
+  importInOutContainerUnloadingDetails?: ImportInOutContainerUnloading[];
   /** Extra named documents captured from Import Add / documents section. */
   otherDocuments?: FreightForwardDocument[];
   /** BOE In — captured after Liner completion. */
