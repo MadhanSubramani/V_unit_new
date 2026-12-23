@@ -20,6 +20,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
 import { FreightForward, FreightForwardDocument } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import { BusyLabel, Spinner } from "@/components/shared/Loader";
 
 export default function ImportJobDocumentsPanel({
   item,
@@ -40,6 +41,7 @@ export default function ImportJobDocumentsPanel({
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [confirmIndex, setConfirmIndex] = useState<number | null>(null);
   const supporting = item.otherDocuments ?? [];
@@ -47,6 +49,7 @@ export default function ImportJobDocumentsPanel({
   const addDoc = async () => {
     if (!item.id || !name.trim() || !file) return;
     setBusy(true);
+    setAdding(true);
     setError("");
     try {
       const uploaded = await uploadDocument(file, "freight-forward/other-documents");
@@ -62,6 +65,7 @@ export default function ImportJobDocumentsPanel({
       setError(addError instanceof Error ? addError.message : "Unable to add document.");
     } finally {
       setBusy(false);
+      setAdding(false);
     }
   };
 
@@ -127,9 +131,7 @@ export default function ImportJobDocumentsPanel({
               removeDisabled={busy || !canManage}
               onRemove={
                 canManage
-                  ? () => {
-                      void removeListed(doc.url);
-                    }
+                  ? () => removeListed(doc.url)
                   : undefined
               }
             />
@@ -174,8 +176,8 @@ export default function ImportJobDocumentsPanel({
               disabled={busy || !name.trim() || !file}
               className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
             >
-              <Plus size={12} />
-              Add
+              {adding ? <Spinner size={12} /> : <Plus size={12} />}
+              {adding ? "Uploading…" : "Add"}
             </button>
           </div>
           <FileInputWithClip onChange={setFile} disabled={busy} />
@@ -189,7 +191,7 @@ export default function ImportJobDocumentsPanel({
         confirmLabel="Remove"
         onCancel={() => setConfirmIndex(null)}
         onConfirm={() => {
-          if (confirmIndex !== null) void removeSupporting(confirmIndex);
+          if (confirmIndex !== null) return removeSupporting(confirmIndex);
         }}
       />
     </div>
@@ -242,7 +244,7 @@ function DocumentsDownloadAll({
             disabled={busy || disabled}
             className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
           >
-            {busy ? "Preparing..." : downloadLabel}
+            {busy ? <BusyLabel>Preparing...</BusyLabel> : downloadLabel}
           </button>
         }
       />

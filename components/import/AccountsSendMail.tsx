@@ -52,23 +52,34 @@ export default function AccountsSendMail({
         )}
       </div>
       {item.importAccountsMailSentAt ? (
-        <p className="mt-1.5 text-[10px] text-zinc-500">
-          Mailed to {sentTo.join(", ") || "consignee"} by {item.importAccountsMailSentBy || "—"} ·{" "}
-          {formatImportAuditDate(item.importAccountsMailSentAt)}
-        </p>
+        <div className="mt-1.5 space-y-1">
+          <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+            Mail sent
+          </span>
+          <p className="text-[10px] text-zinc-500">
+            Mailed to {sentTo.join(", ") || "consignee"} by {item.importAccountsMailSentBy || "—"} ·{" "}
+            {formatImportAuditDate(item.importAccountsMailSentAt)}
+          </p>
+        </div>
       ) : null}
       {open && (
         <SendMailDialog
           item={item}
           onClose={() => setOpen(false)}
-          onSent={(to) =>
+          onSent={(to) => {
+            const sentAt = new Date();
             onUpdated({
               ...item,
-              importAccountsMailSentAt: new Date(),
+              importAccountsMailSentAt: sentAt,
               importAccountsMailSentBy: username,
               importAccountsMailSentTo: to,
-            })
-          }
+              importAccountsCompleted: true,
+              importAccountsCompleteAudit: item.importAccountsCompleteAudit ?? {
+                updatedBy: username,
+                updatedAt: sentAt,
+              },
+            });
+          }}
         />
       )}
     </div>

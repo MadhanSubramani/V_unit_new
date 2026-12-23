@@ -13,6 +13,7 @@ import { generateFileNo } from "@/lib/kyc/generateFileNo";
 import { normalizeDocArray } from "@/lib/kyc/normalizeKyc";
 import { buildKycFirestoreData } from "@/lib/kyc/buildKycPayload";
 import { downloadKycDocument } from "@/lib/kyc/kycDocuments";
+import { BusyLabel } from "@/components/shared/Loader";
 
 interface Props {
   open: boolean;
@@ -703,7 +704,7 @@ export default function KycDrawer({ open, onClose, selected, onSaved }: Props) {
               disabled={loading}
               className="rounded-xl bg-zinc-900 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
             >
-              {loading ? "Saving..." : "Save"}
+              {loading ? <BusyLabel>Saving...</BusyLabel> : "Save"}
             </button>
           </div>
         </div>

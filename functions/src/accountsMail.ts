@@ -49,6 +49,7 @@ type Job = Record<string, unknown> & {
   jobNumber?: string;
   isDeleted?: boolean;
   importAccountsBillingStatus?: string;
+  importAccountsCompleted?: boolean;
 };
 
 const db = () => getFirestore();
@@ -70,7 +71,7 @@ function attachments(value: unknown): Doc[] {
 export function docGroups(job: Job) {
   return [
     {
-      label: "Pre allot",
+      label: "Pre alert",
       docs: [
         ...attachments(job.importCommercialInvoiceAttachment),
         ...attachments(job.importPackingListAttachment),
@@ -83,11 +84,19 @@ export function docGroups(job: Job) {
   ];
 }
 
-function containerNumbers(job: Job) {
-  const list = Array.isArray(job.containers) ? (job.containers as { containerNumber?: string }[]) : [];
-  const numbers = list.map((c) => clean(c?.containerNumber)).filter(Boolean);
-  if (numbers.length) return numbers;
-  return [clean(job.containerNumber)].filter(Boolean);
+function containerDetails(job: Job) {
+  const list = Array.isArray(job.containers)
+    ? (job.containers as { containerNumber?: string; containerSize?: string }[])
+    : [];
+  const containers = list
+    .map((container) => ({
+      number: clean(container?.containerNumber),
+      size: clean(container?.containerSize),
+    }))
+    .filter((container) => container.number);
+  if (containers.length) return containers;
+  const number = clean(job.containerNumber);
+  return number ? [{ number, size: clean(job.containerSize) }] : [];
 }
 
 function hblNumbers(job: Job) {
@@ -105,14 +114,17 @@ function tTypeNumbers(job: Job) {
 }
 
 export function buildSubject(job: Job) {
-  const containers = containerNumbers(job);
+  const containers = containerDetails(job);
   const hbls = hblNumbers(job);
   const tType = tTypeNumbers(job);
   return [
     clean(job.consignmentName),
     clean(job.mbl) && `MBL: ${clean(job.mbl)}`,
     hbls.length && `HBL: ${hbls.join(", ")}`,
-    containers.length && `${containers.length} x Container: ${containers.join(", ")}`,
+    containers.length &&
+      `${containers.length} x Container: ${containers
+        .map(({ number, size }) => `${number}${size ? ` - ${size}` : ""}`)
+        .join(", ")}`,
     clean(job.inwardBoeNo) && `Z type BE: ${clean(job.inwardBoeNo)}`,
     tType.length && `T type BE: ${tType.join(", ")}`,
   ]
@@ -229,40 +241,21 @@ export async function composeMail(
 ) {
   const { zip, files } = await buildZip(job);
   const subject = buildSubject(job);
-  const containers = containerNumbers(job);
-  const lines: [string, string][] = [
-    ["Job no", jobNo(job)],
-    ["Consignee", clean(job.consignmentName)],
-    ["MBL", clean(job.mbl)],
-    ["HBL", hblNumbers(job).join(", ")],
-    ["Containers", containers.length ? `${containers.length} — ${containers.join(", ")}` : ""],
-    ["Z type BE no", clean(job.inwardBoeNo)],
-    ["T type BE no", tTypeNumbers(job).join(", ")],
-  ];
-  const filled = lines.filter(([, value]) => value);
   const devNote = redirected
     ? `[DEV TEST — not sent to the customer. Would have gone to: ${to.join(", ")}]\n\n`
     : "";
   const text =
     devNote +
-    `Dear Sir/Madam,\n\nPlease find attached the documents for the shipment below.\n\n` +
-    filled.map(([label, value]) => `${label}: ${value}`).join("\n") +
-    `\n\nAttached (zip):\n` +
+    `Dear Sir/Madam,\n\nPlease find attached the pre-alert documents.\n\n` +
+    `Attached (zip):\n` +
     files.map((file) => `  ${file}`).join("\n") +
     `\n\nRegards,\n${fromName}`;
   const html =
     (redirected
       ? `<p style="color:#b45309"><b>DEV TEST — not sent to the customer.</b> Would have gone to: ${escapeHtml(to.join(", "))}</p>`
       : "") +
-    `<p>Dear Sir/Madam,</p><p>Please find attached the documents for the shipment below.</p>` +
-    `<table cellpadding="4" style="border-collapse:collapse;font-size:13px">` +
-    filled
-      .map(
-        ([label, value]) =>
-          `<tr><td style="color:#71717a">${escapeHtml(label)}</td><td><b>${escapeHtml(value)}</b></td></tr>`
-      )
-      .join("") +
-    `</table><p>Attached (zip):</p><ol>` +
+    `<p>Dear Sir/Madam,</p><p>Please find attached the pre-alert documents.</p>` +
+    `<p>Attached (zip):</p><ol>` +
     files.map((file) => `<li>${escapeHtml(file.replace(/^\d+\.\s*/, ""))}</li>`).join("") +
     `</ol><p>Regards,<br/>${escapeHtml(fromName)}</p>`;
 
@@ -358,18 +351,25 @@ export const sendAccountsMail = onCall(
       throw new HttpsError("unavailable", "The mail server rejected the message. Please try again.");
     }
 
+    const sentAt = Timestamp.now();
     await jobRef.update({
       importAccountsMailSentAt: FieldValue.serverTimestamp(),
       importAccountsMailSentBy: sender,
       importAccountsMailSentTo: to,
       importAccountsMailLog: FieldValue.arrayUnion({
-        sentAt: Timestamp.now(),
+        sentAt,
         sentBy: sender,
         to,
         subject: mail.plainSubject,
         files: mail.files,
         ...(isDev ? { devTest: true, deliveredTo: deliverTo } : {}),
       }),
+      ...(job.importAccountsCompleted
+        ? {}
+        : {
+            importAccountsCompleted: true,
+            importAccountsCompleteAudit: { updatedBy: sender, updatedAt: sentAt },
+          }),
       // The app's incremental sync relies on updatedAt moving forward.
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: sender,

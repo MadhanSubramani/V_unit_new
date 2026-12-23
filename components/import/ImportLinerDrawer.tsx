@@ -36,6 +36,7 @@ import {
   serializeHblEntries,
   todayIsoDate,
 } from "@/lib/import/hbl";
+import { BusyLabel } from "@/components/shared/Loader";
 
 type OtherDocDraft = {
   name: string;
@@ -668,7 +669,7 @@ export default function ImportLinerDrawer({
             onClick={() => void handleSave()}
             className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
           >
-            {saving ? "Saving..." : "Create Import Job"}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : "Create Import Job"}
           </button>
         </div>
       </div>

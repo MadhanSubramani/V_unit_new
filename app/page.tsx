@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { waitForAuthUser } from "@/lib/auth";
+import { PageLoader } from "@/components/shared/Loader";
 
 export default function Home() {
   const router = useRouter();
@@ -16,5 +17,5 @@ export default function Home() {
     };
   }, [router]);
 
-  return null;
+  return <PageLoader />;
 }

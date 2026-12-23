@@ -18,6 +18,8 @@ import { Eye, EyeOff, Pencil, Trash2 ,MoreHorizontal} from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import ModuleHeader from "@/components/ModuleHeader";
 import { formatMobile, normalizeMobile } from "@/lib/mobile";
+import { BusyLabel, ProgressBar, TableSkeleton } from "@/components/shared/Loader";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 
 type FormErrors = {
     username?: string;
@@ -90,6 +92,9 @@ function ModuleAccessOption({
 export default function UsersPage() {
     const [openMenu, setOpenMenu] = useState<string | null>(null);
     const [users, setUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [deleteUser, setDeleteUser] = useState<{ id: string; username?: string } | null>(null);
     const [search, setSearch] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -169,8 +174,12 @@ export default function UsersPage() {
     };
 
     const loadUsers = async () => {
-        const data = await getUsers();
-        setUsers(data);
+        setLoading(true);
+        try {
+            setUsers(await getUsers());
+        } finally {
+            setLoading(false);
+        }
     };
 
     useEffect(() => {
@@ -226,9 +235,11 @@ export default function UsersPage() {
     };
 
     const handleSave = async () => {
+        if (saving) return;
         setSubmitError("");
         if (!validate()) return;
 
+        setSaving(true);
         try {
             if (selectedUser) {
                 await updateUserData(selectedUser.id, form);
@@ -243,17 +254,16 @@ export default function UsersPage() {
             loadUsers();
         } catch (err: any) {
             setSubmitError(err?.message || "Something went wrong. Please try again.");
+        } finally {
+            setSaving(false);
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm("Delete user?")) return;
-        try {
-            await deleteUserData(id);
-            loadUsers();
-        } catch (err) {
-            alert(err instanceof Error ? err.message : "Unable to delete user.");
-        }
+    const handleDelete = async () => {
+        if (!deleteUser) return;
+        await deleteUserData(deleteUser.id);
+        setDeleteUser(null);
+        loadUsers();
     };
 
     const openAddDrawer = () => {
@@ -351,7 +361,8 @@ export default function UsersPage() {
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border border-zinc-200">
-                  <div className="rounded-2xl border border-zinc-200 bg-white">
+                  <div className="relative rounded-2xl border border-zinc-200 bg-white">
+  <ProgressBar active={loading && users.length > 0} />
   <div className="overflow-visible">
     <table className="w-full text-xs">
       <thead>
@@ -365,7 +376,9 @@ export default function UsersPage() {
       </thead>
 
       <tbody>
-        {currentUsers.length === 0 ? (
+        {loading && users.length === 0 ? (
+          <TableSkeleton columns={5} label="Loading users…" />
+        ) : currentUsers.length === 0 ? (
           <tr>
             <td
               colSpan={5}
@@ -442,7 +455,7 @@ export default function UsersPage() {
                   </button>
 
                   <button
-                    onClick={() => handleDelete(user.id)}
+                    onClick={() => setDeleteUser(user)}
                     className="flex h-8 w-8 items-center justify-center rounded-lg text-red-500 transition-all hover:bg-red-50 hover:text-red-700"
                     title="Delete User"
                   >
@@ -484,7 +497,7 @@ export default function UsersPage() {
         </DropdownMenu.Item>
 
         <DropdownMenu.Item
-          onSelect={() => handleDelete(user.id)}
+          onSelect={() => setDeleteUser(user)}
           className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-xs text-red-600"
         >
           <Trash2 size={14} />
@@ -780,9 +793,16 @@ export default function UsersPage() {
 
                         <button
                             onClick={handleSave}
-                            className="w-full rounded-xl bg-zinc-900 py-2.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800"
+                            disabled={saving}
+                            className="w-full rounded-xl bg-zinc-900 py-2.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-60"
                         >
-                            {selectedUser ? "Update User" : "Save User"}
+                            {saving ? (
+                                <BusyLabel>Saving…</BusyLabel>
+                            ) : selectedUser ? (
+                                "Update User"
+                            ) : (
+                                "Save User"
+                            )}
                         </button>
 
                         <button
@@ -798,6 +818,14 @@ export default function UsersPage() {
                     </div>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={!!deleteUser}
+                title="Delete user"
+                message={`Delete ${deleteUser?.username ?? "this user"}? They will no longer be able to log in.`}
+                onCancel={() => setDeleteUser(null)}
+                onConfirm={handleDelete}
+            />
 
             {viewOpen && selectedUser && (
                 <div className="fixed inset-0 animate-fade-in z-50 flex items-center justify-center bg-zinc-900/30 p-4 backdrop-blur-[2px]">

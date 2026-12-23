@@ -10,6 +10,7 @@ import {
 import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { FreightForward } from "@/types/freightForward";
 import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
+import { BusyLabel, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 export default function FreightForwardEtaUpdaterPage() {
   const canEdit = useCanEditAppModule("freight_eta");
@@ -39,6 +40,7 @@ export default function FreightForwardEtaUpdaterPage() {
     setError("");
     if (!trimmed) {
       setMatches([]);
+      setSearching(false);
       return;
     }
     setSearching(true);
@@ -115,7 +117,11 @@ export default function FreightForwardEtaUpdaterPage() {
           <input
             type="text"
             value={vesselName}
-            onChange={(e) => setVesselName(e.target.value)}
+            onChange={(e) => {
+              setVesselName(e.target.value);
+              // Searching starts after a short typing pause; don't show "no jobs" meanwhile.
+              setSearching(!!e.target.value.trim());
+            }}
             placeholder="Type vessel name to filter"
             className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
           />
@@ -140,11 +146,13 @@ export default function FreightForwardEtaUpdaterPage() {
           disabled={updating || !canEdit || !vesselName.trim() || !etaDate || !matches.length}
           className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
         >
-          <CalendarClock size={14} />
+          {updating ? <Spinner size={14} /> : <CalendarClock size={14} />}
           {updating ? "Updating..." : "Update ETA for all matching jobs"}
         </button>
         {searching && (
-          <span className="text-[11px] text-zinc-400">Searching jobs...</span>
+          <span className="text-[11px] text-zinc-500">
+            <BusyLabel>Searching jobs…</BusyLabel>
+          </span>
         )}
         {!searching && vesselName.trim() && (
           <span className="text-[11px] text-zinc-500">
@@ -176,11 +184,7 @@ export default function FreightForwardEtaUpdaterPage() {
                 </td>
               </tr>
             ) : searching ? (
-              <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-zinc-400">
-                  Loading...
-                </td>
-              </tr>
+              <TableSkeleton columns={6} rows={4} label="Searching jobs…" />
             ) : matches.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-zinc-400">

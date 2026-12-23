@@ -12,6 +12,7 @@ import {
 } from "@/lib/freightForward/freightForward";
 import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { FreightForward } from "@/types/freightForward";
+import { ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 function formatDeletedAt(value: unknown) {
   if (!value) return "—";
@@ -34,6 +35,8 @@ export default function FreightForwardTrashPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Jobs being recovered right now (their buttons show a spinner). */
+  const [recovering, setRecovering] = useState<string[]>([]);
   const [user, setUser] = useState<{ username?: string; role?: string } | null>(null);
   const [allowed, setAllowed] = useState(false);
 
@@ -101,11 +104,13 @@ export default function FreightForwardTrashPage() {
   const handleRecover = async (ids: string[]) => {
     if (!ids.length || busy) return;
     setBusy(true);
+    setRecovering(ids);
     try {
       await restoreFreightForwards(ids, user?.username ?? "unknown");
       await loadTrash();
     } finally {
       setBusy(false);
+      setRecovering([]);
     }
   };
 
@@ -142,7 +147,7 @@ export default function FreightForwardTrashPage() {
               onClick={() => handleRecover([...selectedIds])}
               className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <RotateCcw size={14} />
+              {recovering.length > 0 ? <Spinner size={14} /> : <RotateCcw size={14} />}
               Recover
             </button>
             <button
@@ -157,7 +162,8 @@ export default function FreightForwardTrashPage() {
           </div>
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="relative mt-4 overflow-hidden rounded-2xl border border-zinc-200">
+          <ProgressBar active={busy || (loading && rows.length > 0)} />
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -194,12 +200,8 @@ export default function FreightForwardTrashPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="py-10 text-center text-zinc-500">
-                      Loading...
-                    </td>
-                  </tr>
+                {loading && rows.length === 0 ? (
+                  <TableSkeleton columns={9} label="Loading trash…" />
                 ) : rows.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-10 text-center text-zinc-400">
@@ -252,7 +254,11 @@ export default function FreightForwardTrashPage() {
                             onClick={() => handleRecover([id])}
                             className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
                           >
-                            <RotateCcw size={12} />
+                            {recovering.includes(id) ? (
+                              <Spinner size={12} />
+                            ) : (
+                              <RotateCcw size={12} />
+                            )}
                             Recover
                           </button>
                         </td>
@@ -270,7 +276,7 @@ export default function FreightForwardTrashPage() {
         open={confirmOpen}
         title="Permanently delete jobs?"
         message={`This will permanently delete ${selectedIds.size} job(s) and all uploaded files from storage. This cannot be undone.`}
-        confirmLabel={busy ? "Deleting..." : "Delete forever"}
+        confirmLabel="Delete forever"
         onCancel={() => {
           if (!busy) setConfirmOpen(false);
         }}

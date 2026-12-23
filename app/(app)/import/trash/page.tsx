@@ -15,6 +15,7 @@ import { getContainersFromRecord } from "@/lib/freightForward/containers";
 import { ContainerNumbers } from "@/components/import/ImportJobTableCells";
 import { FreightForward } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import { BusyLabel, ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 function formatDeletedAt(value: unknown) {
   if (!value) return "—";
@@ -37,6 +38,8 @@ export default function ImportTrashPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Jobs being recovered right now (their buttons show a spinner). */
+  const [recovering, setRecovering] = useState<string[]>([]);
   const [user] = useState<{ username?: string; role?: string } | null>(() => {
     if (typeof window === "undefined") return null;
     const stored = sessionStorage.getItem("user");
@@ -103,11 +106,13 @@ export default function ImportTrashPage() {
   const handleRecover = async (ids: string[]) => {
     if (!ids.length || busy) return;
     setBusy(true);
+    setRecovering(ids);
     try {
       await restoreFreightForwards(ids, user?.username ?? "unknown");
       await loadTrash();
     } finally {
       setBusy(false);
+      setRecovering([]);
     }
   };
 
@@ -137,7 +142,7 @@ export default function ImportTrashPage() {
           onClick={() => void handleRecover([...selectedIds])}
           className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-medium disabled:opacity-40"
         >
-          <RotateCcw size={14} />
+          {recovering.length > 0 ? <Spinner size={14} /> : <RotateCcw size={14} />}
           Recover selected
         </button>
         <button
@@ -151,7 +156,9 @@ export default function ImportTrashPage() {
         </button>
       </div>
 
-      <HorizontalDragScroll className="mt-4 overflow-x-auto rounded-xl border border-zinc-200">
+      <div className="relative mt-4">
+      <ProgressBar active={busy || (loading && rows.length > 0)} />
+      <HorizontalDragScroll className="overflow-x-auto rounded-xl border border-zinc-200">
         <table className="min-w-[960px] w-full text-left text-xs">
           <thead className="bg-zinc-50 text-[10px] uppercase tracking-wide text-zinc-500">
             <tr>
@@ -172,12 +179,8 @@ export default function ImportTrashPage() {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-zinc-400">
-                  Loading trash...
-                </td>
-              </tr>
+            {loading && rows.length === 0 ? (
+              <TableSkeleton columns={8} label="Loading trash…" />
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center text-zinc-400">
@@ -213,7 +216,11 @@ export default function ImportTrashPage() {
                       onClick={() => void handleRecover([item.id!])}
                       className="rounded-lg border border-zinc-200 px-2 py-1 text-[11px] disabled:opacity-40"
                     >
-                      Recover
+                      {recovering.includes(item.id!) ? (
+                        <BusyLabel>Recover</BusyLabel>
+                      ) : (
+                        "Recover"
+                      )}
                     </button>
                   </td>
                 </tr>
@@ -222,13 +229,14 @@ export default function ImportTrashPage() {
           </tbody>
         </table>
       </HorizontalDragScroll>
+      </div>
 
       <ConfirmDialog
         open={confirmOpen}
         title="Delete permanently?"
         message="Selected Import jobs and their files will be permanently deleted. This cannot be undone."
         confirmLabel="Delete permanently"
-        onConfirm={() => void handlePermanentDelete()}
+        onConfirm={handlePermanentDelete}
         onCancel={() => setConfirmOpen(false)}
       />
     </div>

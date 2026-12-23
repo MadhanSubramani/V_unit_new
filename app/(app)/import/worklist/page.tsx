@@ -40,6 +40,7 @@ import {
 import { FreightForward } from "@/types/freightForward";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 type WorklistCard = "inProgress" | "completed";
@@ -116,6 +117,7 @@ export default function ImportWorklistPage() {
       setDeleteId(null);
       // The live listener drops the trashed job from the list.
     } catch {
+      setDeleteId(null);
       setError("Unable to move job to trash.");
     }
   };
@@ -156,7 +158,7 @@ export default function ImportWorklistPage() {
                 <span className={countCardDotClass(card.label)} />
                 {card.label}
               </p>
-              <p className="mt-1 text-2xl font-bold text-zinc-900">{card.value}</p>
+              <p className="mt-1 text-2xl font-bold text-zinc-900">{loading ? <CountSkeleton /> : card.value}</p>
             </button>
           );
         })}
@@ -210,11 +212,7 @@ export default function ImportWorklistPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={28} className="px-4 py-10 text-center text-zinc-400">
-                  Loading job list...
-                </td>
-              </tr>
+              <TableSkeleton columns={28} label="Loading job list…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={28} className="px-4 py-10 text-center text-zinc-400">
@@ -340,7 +338,7 @@ export default function ImportWorklistPage() {
         title="Move to trash?"
         message="This Import job will move to Import Trash. You can recover it later."
         confirmLabel="Move to trash"
-        onConfirm={() => void handleDelete()}
+        onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
       />
     </div>

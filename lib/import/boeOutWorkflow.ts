@@ -1,6 +1,7 @@
 import { FreightForward, ImportBoeClearanceStatus, ImportTTypeEntry } from "@/types/freightForward";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 import { isImportTransportCompleted } from "@/lib/import/transportWorkflow";
+import { alignBoeEntries, getBoeHblNumbers, newBoeCardId } from "@/lib/import/boeCards";
 
 export type ImportBoeOutCard =
   | "inProcess"
@@ -61,9 +62,27 @@ export function isImportTTypeBoeSaved(item: FreightForward) {
   return item.importTTypeBoeSaved === true;
 }
 
+/**
+ * One T type card per HBL, saved values filled in. Saved entries beyond the HBL
+ * count (added before cards followed the HBLs) are kept as extra cards.
+ */
+export function getImportTTypeCards(item: FreightForward): ImportTTypeEntry[] {
+  const stored = getImportTTypeEntries(item);
+  const { slots, extra } = alignBoeEntries(getBoeHblNumbers(item), stored);
+  const taken = new Set(stored.map((entry) => entry.id));
+  const cards = slots.map(({ hblNumber, entry }, index) =>
+    entry
+      ? { ...entry, hblNumber }
+      : { ...createEmptyTTypeEntry(), id: newBoeCardId("tt", index, taken), hblNumber }
+  );
+  return [...cards, ...extra.map((entry) => ({ ...entry, hblNumber: "" }))];
+}
+
+/** Every HBL's T type (and any extra one) must be OOC. Dispatched jobs are not reopened. */
 export function isImportTTypeSectionCompleted(item: FreightForward) {
   const entries = getImportTTypeEntries(item);
-  return entries.length > 0 && entries.every(isTTypeEntryCompleted);
+  const required = item.importBoeOutCompleted ? 1 : getBoeHblNumbers(item).length;
+  return entries.length >= required && entries.every(isTTypeEntryCompleted);
 }
 
 export function getImportBoeOutDutyStatus(item: FreightForward) {
@@ -188,9 +207,9 @@ export function getTTypeBoeDateDisplay(item: FreightForward) {
   return item.importTTypeBoeDate?.trim() || "—";
 }
 
-export function createEmptyTTypeEntry(): ImportTTypeEntry {
+function createEmptyTTypeEntry(): ImportTTypeEntry {
   return {
-    id: `tt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    id: "",
     boeNo: "",
     boeDate: "",
     weight: "",

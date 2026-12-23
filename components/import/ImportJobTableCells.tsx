@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FreightForward } from "@/types/freightForward";
 
@@ -24,6 +24,7 @@ export function ImportTableCell({
   className = "",
   display,
   tooltipLines,
+  selectableTooltip = false,
 }: {
   value: unknown;
   width?: number;
@@ -32,11 +33,34 @@ export function ImportTableCell({
   display?: React.ReactNode;
   /** When set, hovering always shows these lines (not only when truncated). */
   tooltipLines?: string[];
+  /** Keep tooltip open while the pointer moves over its selectable text. */
+  selectableTooltip?: boolean;
 }) {
   const text = String(value || "—");
   const textRef = useRef<HTMLSpanElement | null>(null);
   const [tooltip, setTooltip] = useState<{ left: number; top: number } | null>(
     null
+  );
+  const hideTooltipTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearHideTooltipTimeout = () => {
+    if (hideTooltipTimeout.current) clearTimeout(hideTooltipTimeout.current);
+    hideTooltipTimeout.current = null;
+  };
+  const hideTooltip = () => {
+    clearHideTooltipTimeout();
+    if (!selectableTooltip) {
+      setTooltip(null);
+      return;
+    }
+    hideTooltipTimeout.current = setTimeout(() => setTooltip(null), 200);
+  };
+
+  useEffect(
+    () => () => {
+      clearHideTooltipTimeout();
+    },
+    []
   );
 
   const showTooltip = (cell: HTMLElement) => {
@@ -55,8 +79,11 @@ export function ImportTableCell({
   return (
     <td
       className={`px-3 py-2.5 ${className}`}
-      onMouseEnter={(event) => showTooltip(event.currentTarget)}
-      onMouseLeave={() => setTooltip(null)}
+      onMouseEnter={(event) => {
+        clearHideTooltipTimeout();
+        showTooltip(event.currentTarget);
+      }}
+      onMouseLeave={hideTooltip}
     >
       <span
         ref={textRef}
@@ -68,8 +95,14 @@ export function ImportTableCell({
       {tooltip &&
         createPortal(
           <span
-            className="pointer-events-none fixed z-[9999] max-w-80 whitespace-normal break-words rounded-md bg-zinc-950 px-2.5 py-1.5 text-[11px] leading-4 text-white shadow-lg"
+            className={`fixed z-[9999] max-w-80 whitespace-normal break-words rounded-md bg-zinc-950 px-2.5 py-1.5 text-[11px] leading-4 text-white shadow-lg ${
+              selectableTooltip
+                ? "pointer-events-auto cursor-text select-text"
+                : "pointer-events-none"
+            }`}
             style={{ left: tooltip.left, top: tooltip.top }}
+            onMouseEnter={selectableTooltip ? clearHideTooltipTimeout : undefined}
+            onMouseLeave={selectableTooltip ? hideTooltip : undefined}
           >
             {tooltipLines?.length
               ? tooltipLines.map((line, index) => (
@@ -147,6 +180,7 @@ export function ImportContainersCell({
       width={width}
       display={<ContainerNumbers item={item} />}
       tooltipLines={lines}
+      selectableTooltip={!!lines}
     />
   );
 }

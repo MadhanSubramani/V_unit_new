@@ -43,6 +43,7 @@ import {
   exportImportLabourReport,
   exportImportSecurityReport,
 } from "@/lib/import/exportInOutReports";
+import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 export default function ImportInOutPage() {
@@ -122,7 +123,7 @@ export default function ImportInOutPage() {
               <span className={countCardDotClass(card.label)} />
               {card.label}
             </p>
-            <p className="mt-1 text-2xl font-bold text-zinc-900">{card.value}</p>
+            <p className="mt-1 text-2xl font-bold text-zinc-900">{loading ? <CountSkeleton /> : card.value}</p>
           </button>
         ))}
       </div>
@@ -212,9 +213,7 @@ export default function ImportInOutPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">Loading In & Out...</td>
-              </tr>
+              <TableSkeleton columns={27} label="Loading In & Out…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">No T type jobs yet.</td>
@@ -252,6 +251,7 @@ export default function ImportInOutPage() {
                     </tr>
                     {canExpand && expanded && (
                       <ImportSideDrawer
+                        busy={busy}
                         section="In & Out"
                         item={item}
                         nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}

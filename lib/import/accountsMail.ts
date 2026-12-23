@@ -31,10 +31,10 @@ function uniqueDocs(docs: FreightForwardDocument[]) {
   });
 }
 
-/** Zip order: Pre allot, DO invoice, T BE OOC, Z BE (inward BOE), Tax invoice. */
+/** Zip order: Pre alert, DO invoice, T BE OOC, Z BE (inward BOE), Tax invoice. */
 export function getAccountsMailDocGroups(item: FreightForward): AccountsMailDocGroup[] {
   return [
-    { label: "Pre allot", docs: uniqueDocs(getImportPreAllotDocs(item)) },
+    { label: "Pre alert", docs: uniqueDocs(getImportPreAllotDocs(item)) },
     { label: "DO invoice", docs: normalizeAttachments(item.importDoInvoiceAttachment) },
     { label: "T type OOC", docs: normalizeAttachments(item.importTTypeBoeAttachment) },
     { label: "Z type inward BOE", docs: normalizeAttachments(item.importInwardBoeAttachment) },
@@ -56,7 +56,11 @@ function hblNumbers(item: FreightForward) {
 
 export function buildAccountsMailSubject(item: FreightForward) {
   const containers = getContainersFromRecord(item)
-    .map((container) => clean(container.containerNumber))
+    .map((container) => {
+      const number = clean(container.containerNumber);
+      const size = clean(container.containerSize);
+      return number ? `${number}${size ? ` - ${size}` : ""}` : "";
+    })
     .filter(Boolean);
   const parts = [
     clean(item.consignmentName),

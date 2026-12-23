@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import type { FreightForward } from "@/types/freightForward";
+import { BusyLabel, ProgressBar } from "@/components/shared/Loader";
 
 export type ImportDrawerNav = {
   position: number;
@@ -43,12 +44,15 @@ let mountedDrawers = 0;
 export default function ImportSideDrawer({
   section,
   item,
+  busy = false,
   nav,
   onClose,
   children,
 }: {
   section: string;
   item: FreightForward;
+  /** A change to this job is being saved. */
+  busy?: boolean;
   nav?: ImportDrawerNav;
   onClose: () => void;
   children: React.ReactNode;
@@ -119,7 +123,8 @@ export default function ImportSideDrawer({
           animate ? "animate-slide-in-right" : ""
         }`}
       >
-        <header className="flex shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-5 py-3">
+        <header className="relative flex shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-5 py-3">
+          <ProgressBar active={busy} label="Saving" />
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
               {section}
@@ -133,6 +138,11 @@ export default function ImportSideDrawer({
               ) : null}
             </p>
           </div>
+          {busy ? (
+            <span className="shrink-0 text-[11px] font-medium text-zinc-500">
+              <BusyLabel>Saving…</BusyLabel>
+            </span>
+          ) : null}
           {nav && nav.total > 1 ? (
             <div className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
               <button

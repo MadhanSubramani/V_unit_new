@@ -40,13 +40,13 @@ import {
   updateImportBoeOutInwardOcc,
 } from "@/lib/freightForward/freightForward";
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
-import { hasNamedAttachment } from "@/lib/import/attachments";
+import { boeCardTitle, getBoeCardDocs, getBoeHblNumbers } from "@/lib/import/boeCards";
 import {
   canTakeTTypeAction,
   canUnlockImportDutySection,
   canUnlockImportTTypeSection,
   computeImportBoeOutCounts,
-  createEmptyTTypeEntry,
+  getImportTTypeCards,
   getImportBoeOutDutyStatus,
   getImportBoeOutInwardOccStatus,
   getImportBoeOutRecords,
@@ -83,6 +83,7 @@ import {
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 export default function ImportBoeOutPage() {
@@ -181,7 +182,7 @@ export default function ImportBoeOutPage() {
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {card.value}
+                {loading ? <CountSkeleton /> : card.value}
               </p>
             </button>
           );
@@ -239,11 +240,7 @@ export default function ImportBoeOutPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
-                  Loading T type BE jobs...
-                </td>
-              </tr>
+              <TableSkeleton columns={27} label="Loading T type BE jobs…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
@@ -391,6 +388,7 @@ function BoeOutRow({
       </tr>
       {canExpand && expanded && (
         <ImportSideDrawer
+          busy={busy}
           section="T type BE"
           item={item}
           nav={nav}
@@ -441,10 +439,9 @@ function BoeOutExpansion({
   const dutyStatus = getImportBoeOutDutyStatus(item);
   const occStatus = getImportBoeOutInwardOccStatus(item);
 
-  const [tTypeEntries, setTTypeEntries] = useState<ImportTTypeEntry[]>(() => {
-    const existing = getImportTTypeEntries(item);
-    return existing.length ? existing : [createEmptyTTypeEntry()];
-  });
+  const [tTypeEntries, setTTypeEntries] = useState<ImportTTypeEntry[]>(() =>
+    getImportTTypeCards(item)
+  );
   const [statusPick, setStatusPick] = useState<Record<string, ImportBoeClearanceStatus>>(
     {}
   );
@@ -454,10 +451,12 @@ function BoeOutExpansion({
 
   // Re-sync drafts only when the *saved* value changes. Other updates to the
   // job (e.g. uploading an attachment) must not wipe what the user has typed.
-  const savedEntriesKey = JSON.stringify(getImportTTypeEntries(item));
+  const savedEntriesKey = JSON.stringify([
+    getBoeHblNumbers(item),
+    getImportTTypeEntries(item),
+  ]);
   useEffect(() => {
-    const existing = getImportTTypeEntries(item);
-    setTTypeEntries(existing.length ? existing : [createEmptyTTypeEntry()]);
+    setTTypeEntries(getImportTTypeCards(item));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id, savedEntriesKey]);
   useEffect(() => {
@@ -530,6 +529,14 @@ function BoeOutExpansion({
 
   const tTypeShowsComplete = tTypeEntries.some(
     (entry) => (statusPick[entry.id] ?? "open") === "ooc"
+  );
+
+  const hblCount = getBoeHblNumbers(item).length;
+  // Cards with details entered that have no T BE OOC file yet.
+  const missingOocAttachment = tTypeEntries.some(
+    (entry, index) =>
+      entry.boeNo.trim() !== "" &&
+      !getBoeCardDocs(item.importTTypeBoeAttachment, entry.id, index === 0).length
   );
 
   const updateEntry = (id: string, patch: Partial<ImportTTypeEntry>) => {
@@ -723,6 +730,7 @@ function BoeOutExpansion({
             >
               {tTypeEntries.map((entry, index) => {
                 const done = isTTypeEntryCompleted(entry);
+                const extra = index >= hblCount;
                 return (
                   <div
                     key={entry.id}
@@ -731,6 +739,11 @@ function BoeOutExpansion({
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                       T type {index + 1}
                       {done ? " — completed" : ""}
+                    </p>
+                    <p className="break-all text-[11px] font-semibold text-zinc-900">
+                      {extra
+                        ? "Additional entry (no matching HBL)"
+                        : boeCardTitle(item, entry.hblNumber ?? "")}
                     </p>
                     <label className="block text-xs">
                       <span className="font-medium text-zinc-700">T type No</span>
@@ -747,9 +760,7 @@ function BoeOutExpansion({
                         className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
                       />
                     </label>
-                    <div
-                      className={`grid items-end gap-2 ${index === 0 ? "sm:grid-cols-2" : ""}`}
-                    >
+                    <div className="grid items-end gap-2 sm:grid-cols-2">
                       <label className="block text-xs">
                         <span className="font-medium text-zinc-700">Date</span>
                         <input
@@ -762,17 +773,16 @@ function BoeOutExpansion({
                           className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
                         />
                       </label>
-                      {index === 0 && (
-                        <ImportNamedFileField
-                          item={item}
-                          field="importTTypeBoeAttachment"
-                          label="T BE OOC"
-                          folder="import/t-type"
-                          username={username}
-                          disabled={busy || !canAct}
-                          onUpdated={onUpdated}
-                        />
-                      )}
+                      <ImportNamedFileField
+                        item={item}
+                        field="importTTypeBoeAttachment"
+                        card={{ id: entry.id, isFirst: index === 0 }}
+                        label="T BE OOC"
+                        folder="import/t-type"
+                        username={username}
+                        disabled={busy || !canAct}
+                        onUpdated={onUpdated}
+                      />
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <label className="block text-xs">
@@ -852,19 +862,6 @@ function BoeOutExpansion({
               {!tTypeLocked && (
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    setTTypeEntries((current) => [...current, createEmptyTTypeEntry()])
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700"
-                >
-                  <Plus size={12} />
-                  Add T type
-                </button>
-              )}
-              {!tTypeLocked && (
-                <button
-                  type="button"
                   disabled={
                     busy ||
                     !tTypeEntries.some(
@@ -872,8 +869,7 @@ function BoeOutExpansion({
                         INWARD_BOE_NO_REGEX.test(entry.boeNo.trim()) &&
                         Boolean(entry.boeDate)
                     ) ||
-                    (tTypeShowsComplete &&
-                      !hasNamedAttachment(item.importTTypeBoeAttachment))
+                    (tTypeShowsComplete && missingOocAttachment)
                   }
                   onClick={tTypeShowsComplete ? completeTType : saveTType}
                   className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
@@ -886,9 +882,9 @@ function BoeOutExpansion({
                   All T type BEs completed
                 </p>
               )}
-              {!hasNamedAttachment(item.importTTypeBoeAttachment) && (
+              {missingOocAttachment && (
                 <p className="text-[10px] text-amber-700">
-                  T BE OOC attachment is required to complete OOC.
+                  T BE OOC attachment is required on each T type to complete OOC.
                 </p>
               )}
             </div>

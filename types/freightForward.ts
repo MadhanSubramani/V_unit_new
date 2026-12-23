@@ -33,6 +33,8 @@ export type ExWorksItem = ExpenseItem;
 export interface FreightForwardDocument {
   name: string;
   url: string;
+  /** Per-HBL BOE card (Z type / T type) the file was uploaded on. Untagged files belong to the first card. */
+  boeRef?: string;
 }
 
 /** Single file or multi-file attachment value (legacy single still supported). */
@@ -81,8 +83,21 @@ export interface ImportTTypeStatusEntry {
   updatedAt?: Timestamp | Date | unknown;
 }
 
+/** One Z type inward BOE, filed against one HBL. */
+export interface ImportInwardBoeEntry {
+  id: string;
+  hblNumber?: string;
+  boeNo: string;
+  boeDate: string;
+  clearance: ImportBoeClearanceStatus;
+  completed?: boolean;
+  savedBy?: string;
+  savedAt?: Timestamp | Date | unknown;
+}
+
 export interface ImportTTypeEntry {
   id: string;
+  hblNumber?: string;
   boeNo: string;
   boeDate: string;
   weight?: string;
@@ -351,6 +366,8 @@ export interface FreightForward {
   importBoeInOocCompleteAudit?: ImportAuditStamp;
   importBoeFilingStatus?: ImportBoeFilingStatus;
   importBoeFilingAudit?: ImportAuditStamp;
+  /** Per-HBL inward BOEs. inwardBoeNo / Date / clearance below are the job-level summary. */
+  importInwardBoeEntries?: ImportInwardBoeEntry[];
   inwardBoeNo?: string;
   inwardBoeDate?: string;
   importBoeClearanceStatus?: ImportBoeClearanceStatus;

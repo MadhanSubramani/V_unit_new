@@ -16,7 +16,8 @@ export default function ImportDocumentLink({
   label: string;
   doc?: FreightForwardDocument;
   variant?: "full" | "icon";
-  onRemove?: () => void;
+  /** Return the promise so the confirm dialog can show progress. */
+  onRemove?: () => void | Promise<void>;
   removeDisabled?: boolean;
 }) {
   const [error, setError] = useState("");
@@ -73,9 +74,9 @@ export default function ImportDocumentLink({
       message="Remove this file and delete it from storage so a new file can be uploaded in its place?"
       confirmLabel="Remove"
       onCancel={() => setConfirmRemove(false)}
-      onConfirm={() => {
+      onConfirm={async () => {
+        await onRemove?.();
         setConfirmRemove(false);
-        onRemove?.();
       }}
     />
   );

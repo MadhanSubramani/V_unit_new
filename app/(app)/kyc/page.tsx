@@ -27,12 +27,14 @@ import { deleteKyc } from "@/lib/kyc/deleteKyc";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 import { exportKycToExcel } from "@/lib/kyc/exportKycExcel";
+import { ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 const PAGE_SIZE = 10;
 
 export default function KycPage() {
   const canEdit = useCanEditAppModule("kyc");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const [kycList, setKycList] = useState<Kyc[]>([]);
 
@@ -111,9 +113,14 @@ export default function KycPage() {
   };
 
   const handleGenerateFile = async () => {
-    const data = await getKyc();
-    if (!data.length) return;
-    exportKycToExcel(data);
+    setExporting(true);
+    try {
+      const data = await getKyc();
+      if (!data.length) return;
+      exportKycToExcel(data);
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (<>
@@ -129,11 +136,11 @@ export default function KycPage() {
       <div className="flex flex-col gap-2 sm:flex-row">
         <button
           onClick={handleGenerateFile}
-          disabled={!kycList.length}
+          disabled={!kycList.length || exporting}
           className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
         >
-          <FileSpreadsheet size={16} />
-          Generate File
+          {exporting ? <Spinner size={16} /> : <FileSpreadsheet size={16} />}
+          {exporting ? "Generating…" : "Generate File"}
         </button>
         {canEdit && (
           <button
@@ -147,7 +154,8 @@ export default function KycPage() {
       </div>
     </div>
 
-    <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+    <div className="relative mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+      <ProgressBar active={loading && kycList.length > 0} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -177,15 +185,8 @@ export default function KycPage() {
           </thead>
 
           <tbody>
-            {loading ? (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="py-10 text-center text-zinc-500"
-                >
-                  Loading...
-                </td>
-              </tr>
+            {loading && kycList.length === 0 ? (
+              <TableSkeleton columns={7} />
             ) : currentData.length === 0 ? (
               <tr>
                 <td

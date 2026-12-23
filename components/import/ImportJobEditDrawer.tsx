@@ -44,6 +44,7 @@ import {
 } from "@/lib/import/hbl";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
+import { BusyLabel } from "@/components/shared/Loader";
 
 type OtherDocDraft = {
   name: string;
@@ -807,7 +808,7 @@ export default function ImportJobEditDrawer({
               onClick={() => void handleSave()}
               className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
             >
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? <BusyLabel>Saving...</BusyLabel> : "Save Changes"}
             </button>
           )}
         </div>

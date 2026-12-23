@@ -8,6 +8,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { deleteNotepad, subscribeNotepads } from "@/lib/notepad/notepad";
 import { Notepad } from "@/types/notepad";
 import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
+import { TableSkeleton } from "@/components/shared/Loader";
 
 export default function NotepadPage() {
   const canEdit = useCanEditAppModule("notepad");
@@ -110,11 +111,7 @@ export default function NotepadPage() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr>
-                    <td colSpan={5} className="py-10 text-center text-zinc-500">
-                      Loading...
-                    </td>
-                  </tr>
+                  <TableSkeleton columns={5} />
                 ) : notes.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-zinc-400">

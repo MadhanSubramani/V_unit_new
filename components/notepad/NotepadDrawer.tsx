@@ -15,6 +15,7 @@ import {
   updateNotepad,
 } from "@/lib/notepad/notepad";
 import { Notepad } from "@/types/notepad";
+import { Spinner } from "@/components/shared/Loader";
 
 type TabState = {
   id?: string;
@@ -330,7 +331,7 @@ export default function NotepadDrawer({
               disabled={readOnly || !activeTab?.dirty || activeTab?.saving}
               className="flex items-center gap-1 border-r border-[#c8c8c8] px-2.5 py-1 text-[11px] text-[#333] hover:bg-[#ddd] disabled:opacity-40"
             >
-              <Save size={12} />
+              {activeTab?.saving ? <Spinner size={12} /> : <Save size={12} />}
               {activeTab?.saving ? "Saving..." : "Save"}
             </button>
             <button

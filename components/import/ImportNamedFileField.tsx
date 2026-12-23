@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import FileInputWithClip from "@/components/import/FileInputWithClip";
 import ImportDocumentLink from "@/components/import/ImportDocumentLink";
 import {
@@ -8,6 +9,7 @@ import {
   type ImportNamedAttachmentField,
 } from "@/lib/freightForward/freightForward";
 import { normalizeAttachments } from "@/lib/import/attachments";
+import { getBoeCardDocs } from "@/lib/import/boeCards";
 import { uploadDocument } from "@/lib/kyc/uploadDocument";
 import { FreightForward } from "@/types/freightForward";
 
@@ -20,6 +22,7 @@ export default function ImportNamedFileField({
   disabled,
   onUpdated,
   extraFields = [],
+  card,
 }: {
   item: FreightForward;
   field: ImportNamedAttachmentField;
@@ -30,9 +33,50 @@ export default function ImportNamedFileField({
   username: string;
   disabled?: boolean;
   onUpdated: (item: FreightForward) => void;
+  /** Show and upload only one BOE card's files (see getBoeCardDocs). */
+  card?: { id: string; isFirst: boolean };
 }) {
+  const [uploads, setUploads] = useState(0);
+  const [error, setError] = useState("");
+
+  const upload = async (file: File) => {
+    if (!item.id) return;
+    setUploads((count) => count + 1);
+    setError("");
+    try {
+      const uploaded = await uploadDocument(file, folder);
+      onUpdated(
+        await saveImportNamedAttachment(
+          item.id,
+          field,
+          { name: file.name, url: uploaded.url, ...(card ? { boeRef: card.id } : {}) },
+          username
+        )
+      );
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error ? uploadError.message : `Unable to upload ${file.name}.`
+      );
+    } finally {
+      setUploads((count) => count - 1);
+    }
+  };
+
+  const remove = async (source: ImportNamedAttachmentField, url: string) => {
+    if (!item.id || disabled) return;
+    setError("");
+    try {
+      onUpdated(await clearImportNamedAttachment(item.id, source, username, url));
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Unable to remove file.");
+    }
+  };
+
   const docs = [field, ...extraFields].flatMap((source) =>
-    normalizeAttachments(item[source]).map((doc) => ({ ...doc, source }))
+    (card
+      ? getBoeCardDocs(item[source], card.id, card.isFirst)
+      : normalizeAttachments(item[source])
+    ).map((doc) => ({ ...doc, source }))
   );
 
   return (
@@ -46,41 +90,20 @@ export default function ImportNamedFileField({
               label={`${label} ${docs.length > 1 ? index + 1 : ""}`.trim()}
               doc={doc}
               removeDisabled={disabled}
-              onRemove={() => {
-                if (!item.id || disabled) return;
-                void (async () => {
-                  onUpdated(
-                    await clearImportNamedAttachment(
-                      item.id!,
-                      doc.source,
-                      username,
-                      doc.url
-                    )
-                  );
-                })();
-              }}
+              onRemove={() => remove(doc.source, doc.url)}
             />
           ))}
         </div>
       )}
       <FileInputWithClip
         disabled={disabled}
+        uploading={uploads > 0}
         multiple
         onChange={(file) => {
-          if (!file || !item.id) return;
-          void (async () => {
-            const uploaded = await uploadDocument(file, folder);
-            onUpdated(
-              await saveImportNamedAttachment(
-                item.id!,
-                field,
-                { name: file.name, url: uploaded.url },
-                username
-              )
-            );
-          })();
+          if (file) void upload(file);
         }}
       />
+      {error && <p className="text-[10px] text-red-500">{error}</p>}
     </div>
   );
 }

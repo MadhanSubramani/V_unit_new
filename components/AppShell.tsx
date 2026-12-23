@@ -41,6 +41,7 @@ import {
   watchSessionProfile,
 } from "@/lib/auth";
 import AppUpdateBanner from "@/components/AppUpdateBanner";
+import { LinkIcon, PageLoader } from "@/components/shared/Loader";
 
 const OPERATIONS_SUB = [
   { href: "/operations/cfs", label: "CFS Master", icon: Warehouse, module: "operations_cfs" as const },
@@ -183,7 +184,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/login");
   };
 
-  if (!ready) return null;
+  if (!ready) return <PageLoader label="Opening V-Unit Operations…" />;
 
   const isAdmin = user?.role === "admin";
   const isOperationsActive = pathname.startsWith("/operations");
@@ -312,7 +313,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 const active = pathname === href;
                 return (
                   <Link key={href} href={href} className={subNavClass(active)}>
-                    <Icon size={14} strokeWidth={active ? 2.5 : 2} />
+                    <LinkIcon icon={Icon} size={14} strokeWidth={active ? 2.5 : 2} />
                     <span>{label}</span>
                   </Link>
                 );
@@ -354,7 +355,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 const active = pathname === href;
                 return (
                   <Link key={href} href={href} className={subNavClass(active)}>
-                    <Icon size={14} strokeWidth={active ? 2.5 : 2} />
+                    <LinkIcon icon={Icon} size={14} strokeWidth={active ? 2.5 : 2} />
                     <span>{label}</span>
                   </Link>
                 );
@@ -399,7 +400,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 const active = pathname === href;
                 return enabled ? (
                   <Link key={href} href={href} className={subNavClass(active)}>
-                    <Icon size={14} strokeWidth={active ? 2.5 : 2} />
+                    <LinkIcon icon={Icon} size={14} strokeWidth={active ? 2.5 : 2} />
                     <span>{label}</span>
                   </Link>
                 ) : (
@@ -424,7 +425,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link key={href} href={href} className={flatNavClass(active)}>
-              <Icon size={collapsed ? 16 : 15} strokeWidth={active ? 2.25 : 2} />
+              <LinkIcon icon={Icon} size={collapsed ? 16 : 15} strokeWidth={active ? 2.25 : 2} />
               {!collapsed && <span className="text-xs font-medium">{label}</span>}
             </Link>
           );
@@ -435,7 +436,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             href="/users"
             className={flatNavClass(pathname === "/users" || pathname.startsWith("/users/"))}
           >
-            <Users size={collapsed ? 16 : 15} />
+            <LinkIcon icon={Users} size={collapsed ? 16 : 15} />
             {!collapsed && <span className="text-xs font-medium">Users</span>}
           </Link>
         )}
@@ -445,7 +446,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           href="/notepad"
           className={flatNavClass(pathname === "/notepad" || pathname.startsWith("/notepad/"))}
         >
-          <StickyNote size={collapsed ? 16 : 15} />
+          <LinkIcon icon={StickyNote} size={collapsed ? 16 : 15} />
           {!collapsed && <span className="text-xs font-medium">Notepad</span>}
         </Link>
         )}

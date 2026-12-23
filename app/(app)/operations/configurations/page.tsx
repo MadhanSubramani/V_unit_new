@@ -16,6 +16,7 @@ import {
   getConfigByCategory,
   updateConfig,
 } from "@/lib/configurations/configurations";
+import { ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 export default function ConfigurationsPage() {
   const canEdit = useCanEditAppModule("operations_config");
@@ -40,6 +41,7 @@ export default function ConfigurationsPage() {
   };
 
   useEffect(() => {
+    setItems([]); // never show one category's values under another
     load(activeCategory);
     setNewValue("");
     setNewError("");
@@ -145,13 +147,14 @@ export default function ConfigurationsPage() {
               disabled={saving}
               className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
             >
-              <Plus size={14} />
+              {saving && !editId ? <Spinner size={14} /> : <Plus size={14} />}
               Add
             </button>
           </div>
           {newError && <p className="mt-1 text-[11px] text-red-500">{newError}</p>}
 
-          <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200">
+          <div className="relative mt-4 overflow-hidden rounded-xl border border-zinc-200">
+            <ProgressBar active={saving || (loading && items.length > 0)} />
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-zinc-200 bg-slate-50">
@@ -164,12 +167,8 @@ export default function ConfigurationsPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={2} className="py-8 text-center text-zinc-500">
-                      Loading...
-                    </td>
-                  </tr>
+                {loading && items.length === 0 ? (
+                  <TableSkeleton columns={2} rows={5} />
                 ) : items.length === 0 ? (
                   <tr>
                     <td colSpan={2} className="py-8 text-center text-zinc-400">
@@ -208,10 +207,11 @@ export default function ConfigurationsPage() {
                             <>
                               <button
                                 onClick={() => handleUpdate(item.id!)}
-                                className="rounded-lg p-1.5 text-green-600 hover:bg-green-50"
+                                disabled={saving}
+                                className="rounded-lg p-1.5 text-green-600 hover:bg-green-50 disabled:opacity-60"
                                 title="Save"
                               >
-                                <Check size={14} />
+                                {saving ? <Spinner size={14} /> : <Check size={14} />}
                               </button>
                               <button
                                 onClick={() => {

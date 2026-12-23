@@ -78,6 +78,7 @@ import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
 import { FreightForward, ImportCfsReachedStatus, ImportPortDirection, ImportScanningResult, ImportTruckDetail } from "@/types/freightForward";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 export default function ImportTransportPage() {
@@ -172,7 +173,7 @@ export default function ImportTransportPage() {
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {card.value}
+                {loading ? <CountSkeleton /> : card.value}
               </p>
             </button>
           );
@@ -231,11 +232,7 @@ export default function ImportTransportPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
-                  Loading Transport jobs...
-                </td>
-              </tr>
+              <TableSkeleton columns={27} label="Loading Transport jobs…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
@@ -403,6 +400,7 @@ function TransportRow({
       </tr>
       {canExpand && expanded && (
         <ImportSideDrawer
+          busy={busy}
           section="Transport"
           item={item}
           nav={nav}
@@ -454,6 +452,8 @@ function TruckDetailCard({
 }) {
   // Transport role (or admin) can re-open a completed Transport to edit it.
   const [editing, setEditing] = useState(false);
+  // Stash files being uploaded/removed, per truck; saving waits for them.
+  const [stashWork, setStashWork] = useState<number[]>([]);
   const editable = actionable && canAct && (!completed || editing);
   const [trucks, setTrucks] = useState<ImportTruckDetail[]>(() =>
     getImportTruckDetails(item)
@@ -470,6 +470,23 @@ function TruckDetailCard({
     setTrucks((current) =>
       current.map((truck, i) => (i === index ? { ...truck, ...patch } : truck))
     );
+  };
+
+  const runStashWork = async (index: number, task: () => Promise<void>) => {
+    setStashWork((current) => [...current, index]);
+    onError("");
+    try {
+      await task();
+    } catch (stashError) {
+      onError(
+        stashError instanceof Error ? stashError.message : "Unable to update the status file."
+      );
+    } finally {
+      setStashWork((current) => {
+        const at = current.indexOf(index);
+        return current.filter((_, i) => i !== at);
+      });
+    }
   };
 
   const saveDraft = async () => {
@@ -632,23 +649,24 @@ function TruckDetailCard({
                     label={`Status file ${stashDocs.length > 1 ? docIndex + 1 : ""}`.trim()}
                     doc={doc}
                     removeDisabled={busy || !editable}
-                    onRemove={() => {
-                      void (async () => {
+                    onRemove={() =>
+                      runStashWork(index, async () => {
                         await deleteStorageFileByUrl(doc.url);
                         const next = stashDocs.filter((row) => row.url !== doc.url);
                         updateTruck(index, {
                           importTruckStashAttachment: next.length ? next : undefined,
                         });
-                      })();
-                    }}
+                      })
+                    }
                   />
                 ))}
                 <FileInputWithClip
                   disabled={busy || !editable}
+                  uploading={stashWork.includes(index)}
                   multiple
                   onChange={(file) => {
                     if (!file) return;
-                    void (async () => {
+                    void runStashWork(index, async () => {
                       const uploaded = await uploadDocument(
                         file,
                         "import/transport-stash"
@@ -659,7 +677,7 @@ function TruckDetailCard({
                           { name: file.name, url: uploaded.url },
                         ],
                       });
-                    })();
+                    });
                   }}
                 />
                 {!hasNamedAttachment(truck.importTruckStashAttachment) && (
@@ -778,7 +796,7 @@ function TruckDetailCard({
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy || !allTrucksReady}
+              disabled={busy || stashWork.length > 0 || !allTrucksReady}
               onClick={() => void complete()}
               className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
             >
@@ -790,7 +808,7 @@ function TruckDetailCard({
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy || !actionable || !stashAttachmentsReady}
+              disabled={busy || stashWork.length > 0 || !actionable || !stashAttachmentsReady}
               onClick={() => void saveDraft()}
               className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
             >
@@ -798,7 +816,7 @@ function TruckDetailCard({
             </button>
             <button
               type="button"
-              disabled={busy || !editable || !allTrucksReady}
+              disabled={busy || stashWork.length > 0 || !editable || !allTrucksReady}
               onClick={() => void complete()}
               className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
             >

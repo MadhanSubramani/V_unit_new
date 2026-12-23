@@ -8,9 +8,9 @@ import {
   getDoc,
   getDocs,
   orderBy,
+  runTransaction,
   query,
   QueryConstraint,
-  runTransaction,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -31,6 +31,7 @@ import {
   ImportBoeOutInwardOccStatus,
   ImportCfsReachedStatus,
   ImportTTypeEntry,
+  ImportInwardBoeEntry,
   ImportInOutContainerUnloading,
   ImportTruckDetail,
   ImportVehicleChange,
@@ -94,11 +95,13 @@ import {
   isIgmInward,
 } from "@/lib/import/linerWorkflow";
 import { getHblEntries, serializeHblEntries } from "@/lib/import/hbl";
+import { getBoeCardDocs } from "@/lib/import/boeCards";
 import { findDuplicateBlConflict } from "@/lib/import/uniqueBls";
 import {
   isBoeChecklistAllItemsDone,
   isBoeChecklistComplete,
   isBoeIgmInwardDone,
+  getImportInwardBoeCards,
   isImportBoeInCompleted,
 } from "@/lib/import/boeInWorkflow";
 import {
@@ -116,6 +119,7 @@ import {
   isImportBoeOutInwardOccDone,
   isImportTTypeBoeSaved,
   isImportTTypeSectionCompleted,
+  getImportTTypeCards,
   isTTypeEntryCompleted,
   T_TYPE_CLEARANCE_VALUES,
 } from "@/lib/import/boeOutWorkflow";
@@ -1192,8 +1196,14 @@ export async function updateImportBoeFiling(
     updatedBy,
     updatedAt: serverTimestamp(),
   };
+  // Un-filing reopens the inward BOE cards so they can be completed again.
+  const reopened =
+    filingStatus !== "filed"
+      ? before.importInwardBoeEntries?.map((entry) => ({ ...entry, completed: false }))
+      : undefined;
   if (filingStatus !== "filed") {
     patch.importBoeInCompleted = false;
+    if (reopened) patch.importInwardBoeEntries = reopened;
   }
 
   await updateDoc(docRef, patch);
@@ -1203,15 +1213,18 @@ export async function updateImportBoeFiling(
     ...before,
     importBoeFilingStatus: filingStatus,
     importBoeFilingAudit: audit,
+    ...(reopened ? { importInwardBoeEntries: reopened } : {}),
     importBoeInCompleted:
       filingStatus === "filed" ? before.importBoeInCompleted : false,
     updatedBy,
   } as FreightForward;
 }
 
+/** Saves one HBL's inward BOE. The job completes only when every HBL's is RMS or OOC. */
 export async function saveImportBoeInInward(
   id: string,
   data: {
+    cardId: string;
     inwardBoeNo: string;
     inwardBoeDate: string;
     importBoeClearanceStatus: ImportBoeClearanceStatus;
@@ -1232,99 +1245,96 @@ export async function saveImportBoeInInward(
   if (before.importBoeFilingStatus !== "filed") {
     throw new Error("Mark BOE as Filed before saving inward BOE.");
   }
-  if (before.importBoeInCompleted && !options?.allowCompletedEdit) {
-    throw new Error("BOE In is already completed.");
+
+  const cards = getImportInwardBoeCards(before);
+  const index = cards.findIndex((card) => card.id === data.cardId);
+  if (index < 0) {
+    throw new Error("This HBL has changed. Reopen the job and try again.");
+  }
+  if (
+    (before.importBoeInCompleted || cards[index].completed) &&
+    !options?.allowCompletedEdit
+  ) {
+    throw new Error("This inward BOE is already completed.");
   }
 
-  const inwardBoeNo = data.inwardBoeNo.trim();
-  if (!INWARD_BOE_NO_REGEX.test(inwardBoeNo)) {
+  const boeNo = data.inwardBoeNo.trim();
+  if (!INWARD_BOE_NO_REGEX.test(boeNo)) {
     throw new Error("Inward No must be 7 digits.");
   }
-  const inwardBoeDate = data.inwardBoeDate.trim().slice(0, 10);
-  if (!inwardBoeDate) throw new Error("Date is required.");
-  if (!["rms", "open", "ooc"].includes(data.importBoeClearanceStatus)) {
+  const boeDate = data.inwardBoeDate.trim().slice(0, 10);
+  if (!boeDate) throw new Error("Date is required.");
+  const clearance = data.importBoeClearanceStatus;
+  if (!["rms", "open", "ooc"].includes(clearance)) {
     throw new Error("Select RMS, Open, or OOC.");
   }
+  const cardDone = clearance !== "open";
+  if (
+    cardDone &&
+    !getBoeCardDocs(before.importInwardBoeAttachment, data.cardId, index === 0).length
+  ) {
+    throw new Error("Upload the Z type BE attachment before Complete.");
+  }
 
-  const complete =
-    data.importBoeClearanceStatus === "rms" ||
-    data.importBoeClearanceStatus === "ooc";
   const saveAudit = stamp(updatedBy);
-  const search = buildFreightSearchIndex({ ...before, inwardBoeNo });
+  cards[index] = {
+    ...cards[index],
+    boeNo,
+    boeDate,
+    clearance,
+    completed: cardDone,
+    savedBy: updatedBy,
+    savedAt: Timestamp.now(),
+  };
+
+  const entered = cards.filter((card) => card.boeNo);
+  const complete = cards.every((card) => card.completed);
+  const allOoc = complete && cards.every((card) => card.clearance === "ooc");
+  const inwardBoeNo = entered.map((card) => card.boeNo).join(", ");
+  const inwardBoeDate = entered.map((card) => card.boeDate).sort().at(-1) ?? "";
+  const summaryClearance: ImportBoeClearanceStatus = entered.some(
+    (card) => card.clearance === "open"
+  )
+    ? "open"
+    : allOoc
+      ? "ooc"
+      : "rms";
+  const entries = stripUndefinedDeep(cards) as ImportInwardBoeEntry[];
+
   const patch: Record<string, unknown> = {
+    importInwardBoeEntries: entries,
     inwardBoeNo,
     inwardBoeDate,
-    importBoeClearanceStatus: data.importBoeClearanceStatus,
+    importBoeClearanceStatus: summaryClearance,
     importBoeInCompleted: complete,
-    ...search,
+    ...buildFreightSearchIndex({ ...before, inwardBoeNo }),
     updatedBy,
     updatedAt: serverTimestamp(),
   };
-  if (complete && !hasNamedAttachment(before.importInwardBoeAttachment)) {
-    throw new Error("Upload the Z type BE attachment before Complete.");
-  }
   if (complete) {
     patch.importBoeInCompleteAudit = saveAudit;
     patch.importBoeInInwardSaveAudit = deleteField();
-    if (data.importBoeClearanceStatus === "ooc") {
-      patch.importBoeInOocCompleted = true;
-      patch.importBoeInOocCompleteAudit = saveAudit;
-    }
   } else {
     patch.importBoeInInwardSaveAudit = saveAudit;
-    if (before.importBoeInCompleted) {
-      patch.importBoeInCompleted = false;
-      patch.importBoeInCompleteAudit = deleteField();
-    }
+    patch.importBoeInCompleteAudit = deleteField();
   }
+  patch.importBoeInOocCompleted = allOoc ? true : deleteField();
+  patch.importBoeInOocCompleteAudit = allOoc ? saveAudit : deleteField();
 
   await updateDoc(docRef, patch);
   invalidateFreightForwardListCache();
 
   return {
     ...before,
+    importInwardBoeEntries: entries,
     inwardBoeNo,
     inwardBoeDate,
-    importBoeClearanceStatus: data.importBoeClearanceStatus,
+    importBoeClearanceStatus: summaryClearance,
     importBoeInCompleted: complete,
     importBoeInCompleteAudit: complete ? saveAudit : undefined,
     importBoeInInwardSaveAudit: complete ? undefined : saveAudit,
-    importBoeInOocCompleted:
-      complete && data.importBoeClearanceStatus === "ooc" ? true : before.importBoeInOocCompleted,
-    importBoeInOocCompleteAudit:
-      complete && data.importBoeClearanceStatus === "ooc"
-        ? saveAudit
-        : before.importBoeInOocCompleteAudit,
-    updatedBy,
-  } as FreightForward;
-}
-
-export async function completeImportBoeInOoc(id: string, updatedBy: string) {
-  const { docRef, before } = await loadActiveImportJob(id);
-  if (before.importBoeClearanceStatus !== "ooc") {
-    throw new Error("OOC complete is only available after an OOC save.");
-  }
-  if (!before.inwardBoeNo?.trim()) {
-    throw new Error("Save inward BOE before completing OOC.");
-  }
-
-  const audit = stamp(updatedBy);
-  await updateDoc(docRef, {
-    importBoeInOocCompleted: true,
-    importBoeInOocCompleteAudit: audit,
-    importBoeInCompleted: true,
-    importBoeInCompleteAudit: audit,
-    updatedBy,
-    updatedAt: serverTimestamp(),
-  });
-  invalidateFreightForwardListCache();
-
-  return {
-    ...before,
-    importBoeInOocCompleted: true,
-    importBoeInOocCompleteAudit: audit,
-    importBoeInCompleted: true,
-    importBoeInCompleteAudit: audit,
+    importBoeInOocCompleted: allOoc ? true : undefined,
+    importBoeInOocCompleteAudit: allOoc ? saveAudit : undefined,
     updatedBy,
   } as FreightForward;
 }
@@ -1332,6 +1342,7 @@ export async function completeImportBoeInOoc(id: string, updatedBy: string) {
 export async function completeImportBoeIn(
   id: string,
   data: {
+    cardId: string;
     inwardBoeNo: string;
     inwardBoeDate: string;
     importBoeClearanceStatus: ImportBoeClearanceStatus;
@@ -1378,6 +1389,7 @@ export async function revertImportBoeInAdmin(
     patch.importZtypeOtherAttachments = deleteField();
     patch.importBoeFilingStatus = "unfiled";
     patch.importBoeFilingAudit = deleteField();
+    patch.importInwardBoeEntries = deleteField();
     patch.inwardBoeNo = deleteField();
     patch.inwardBoeDate = deleteField();
     patch.importBoeClearanceStatus = deleteField();
@@ -1387,6 +1399,7 @@ export async function revertImportBoeInAdmin(
   } else if (section === "filing") {
     patch.importBoeFilingStatus = "unfiled";
     patch.importBoeFilingAudit = deleteField();
+    patch.importInwardBoeEntries = deleteField();
     patch.inwardBoeNo = deleteField();
     patch.inwardBoeDate = deleteField();
     patch.importBoeClearanceStatus = deleteField();
@@ -1394,6 +1407,7 @@ export async function revertImportBoeInAdmin(
     patch.importBoeInCompleteAudit = deleteField();
     patch.importBoeInInwardSaveAudit = deleteField();
   } else {
+    patch.importInwardBoeEntries = deleteField();
     patch.inwardBoeNo = deleteField();
     patch.inwardBoeDate = deleteField();
     patch.importBoeClearanceStatus = deleteField();
@@ -1688,6 +1702,7 @@ export async function saveImportTTypeBoe(
     });
     cleaned.push({
       id: entry.id || `tt-${Date.now().toString(36)}`,
+      ...(entry.hblNumber ? { hblNumber: entry.hblNumber } : {}),
       boeNo,
       boeDate,
       weight,
@@ -1703,7 +1718,10 @@ export async function saveImportTTypeBoe(
 
   const first = cleaned[0];
   const lastStatus = first.statuses.at(-1)?.status;
-  const allCompleted = cleaned.every(isTTypeEntryCompleted);
+  const allCompleted = isImportTTypeSectionCompleted({
+    ...before,
+    importTTypeEntries: cleaned,
+  });
   const audit = stamp(updatedBy);
   const payload = stripUndefinedDeep({
     importTTypeEntries: cleaned,
@@ -1720,8 +1738,17 @@ export async function saveImportTTypeBoe(
     payload.importTTypeBoeClearanceStatus = deleteField();
   }
   // Save (non-OOC) works without the attachment; completing OOC requires it.
-  if (allCompleted && !hasNamedAttachment(before.importTTypeBoeAttachment)) {
-    throw new Error("Upload the T BE OOC attachment before completing OOC.");
+  const firstCardId = getImportTTypeCards(before)[0]?.id;
+  for (const entry of cleaned) {
+    if (
+      isTTypeEntryCompleted(entry) &&
+      !getBoeCardDocs(before.importTTypeBoeAttachment, entry.id, entry.id === firstCardId)
+        .length
+    ) {
+      throw new Error(
+        `Upload the T BE OOC attachment for T type ${entry.boeNo} before completing OOC.`
+      );
+    }
   }
   if (allCompleted) {
     payload.importTTypeOocCompleted = true;
@@ -1794,30 +1821,6 @@ export async function updateImportEzRefNumber(
     ezRefNumber: value,
     importEzRefAudit: audit,
     ...search,
-    updatedBy,
-  } as FreightForward;
-}
-
-export async function completeImportTTypeOoc(id: string, updatedBy: string) {
-  const { docRef, before } = await loadActiveImportJob(id);
-  if (before.importTTypeBoeClearanceStatus !== "ooc") {
-    throw new Error("OOC complete is only available for OOC T type.");
-  }
-  if (!isImportTTypeBoeSaved(before)) {
-    throw new Error("Save T type before completing OOC.");
-  }
-  const audit = stamp(updatedBy);
-  await updateDoc(docRef, {
-    importTTypeOocCompleted: true,
-    importTTypeOocCompleteAudit: audit,
-    updatedBy,
-    updatedAt: serverTimestamp(),
-  });
-  invalidateFreightForwardListCache();
-  return {
-    ...before,
-    importTTypeOocCompleted: true,
-    importTTypeOocCompleteAudit: audit,
     updatedBy,
   } as FreightForward;
 }
@@ -2361,6 +2364,9 @@ export async function completeImportAccounts(id: string, updatedBy: string) {
   }
   if (before.importAccountsBillingStatus !== "completed") {
     throw new Error("Complete billing before completing the job.");
+  }
+  if (!before.importAccountsMailSentAt) {
+    throw new Error("Send the consignee mail before completing the job.");
   }
   // Payment removed from Accounts — completing no longer needs payment received.
   // if (before.importAccountsPaymentStatus !== "received") {

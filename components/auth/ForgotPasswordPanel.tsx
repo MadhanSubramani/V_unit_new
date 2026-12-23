@@ -10,6 +10,7 @@ import {
   setNewPassword,
 } from "@/lib/auth";
 import { formatMobile, normalizeMobile } from "@/lib/mobile";
+import { BusyLabel } from "@/components/shared/Loader";
 
 const inputClass =
   "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-900 placeholder-zinc-400 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-200";
@@ -154,7 +155,7 @@ export default function ForgotPasswordPanel({
           />
           <div ref={recaptchaHost} className="flex min-h-[78px] justify-center" />
           <button type="submit" disabled={busy || !robotChecked} className={buttonClass}>
-            {busy ? "Sending OTP..." : "Send OTP"}
+            {busy ? <BusyLabel>Sending OTP...</BusyLabel> : "Send OTP"}
           </button>
         </form>
       )}
@@ -170,7 +171,7 @@ export default function ForgotPasswordPanel({
             className={`${inputClass} tracking-[0.4em]`}
           />
           <button type="submit" disabled={busy || code.length !== 6} className={buttonClass}>
-            {busy ? "Verifying..." : "Verify OTP"}
+            {busy ? <BusyLabel>Verifying...</BusyLabel> : "Verify OTP"}
           </button>
           <button
             type="button"
@@ -205,7 +206,7 @@ export default function ForgotPasswordPanel({
             className={inputClass}
           />
           <button type="submit" disabled={busy} className={buttonClass}>
-            {busy ? "Saving..." : "Save password & sign in"}
+            {busy ? <BusyLabel>Saving...</BusyLabel> : "Save password & sign in"}
           </button>
         </form>
       )}

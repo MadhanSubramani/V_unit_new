@@ -44,12 +44,12 @@ export default function LoginPage() {
 
     const result = await loginWithCredentials(username.trim(), password);
 
-    setLoading(false);
-
     if (result.success) {
+      // Keep the button busy until the next page replaces this one.
       if (result.user) storeSessionProfile(result.user);
       router.push("/freight-forward");
     } else {
+      setLoading(false);
       setError(result.error ?? "Login failed.");
     }
   }

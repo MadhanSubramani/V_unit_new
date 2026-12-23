@@ -38,6 +38,7 @@ body {
   --animate-page-in: page-in 280ms var(--ease-smooth) backwards;
   --animate-fade-in: fade-in 180ms ease-out backwards;
   --animate-pop-in: pop-in 200ms var(--ease-smooth) backwards;
+  --animate-progress: progress 1.1s ease-in-out infinite;
   --animate-slide-in-right: slide-in-right 300ms var(--ease-smooth) backwards;
 
   @keyframes page-in {
@@ -55,6 +56,14 @@ body {
     from {
       opacity: 0;
       transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes progress {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
     }
   }
   @keyframes slide-in-right {
@@ -88,5 +97,11 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* A frozen spinner looks like a hang: keep loaders moving, just slower. */
+  .loader-motion {
+    animation-duration: 2s !important;
+    animation-iteration-count: infinite !important;
   }
 }

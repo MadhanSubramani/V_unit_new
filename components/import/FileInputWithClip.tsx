@@ -1,16 +1,21 @@
 "use client";
 
 import { Paperclip } from "lucide-react";
+import { Spinner } from "@/components/shared/Loader";
 
 export default function FileInputWithClip({
   onChange,
-  disabled,
+  disabled: disabledProp,
+  uploading = false,
   multiple = false,
 }: {
   onChange: (file: File | null) => void;
   disabled?: boolean;
+  /** Shows a spinner and blocks picking another file. */
+  uploading?: boolean;
   multiple?: boolean;
 }) {
+  const disabled = disabledProp || uploading;
   return (
     <label
       className={`inline-flex items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition focus-within:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-200 ${
@@ -19,8 +24,12 @@ export default function FileInputWithClip({
           : "cursor-pointer hover:border-zinc-500 hover:bg-white"
       }`}
     >
-      <Paperclip size={13} className="shrink-0 text-zinc-500" />
-      {multiple ? "Attach files" : "Attach file"}
+      {uploading ? (
+        <Spinner size={13} className="text-zinc-500" />
+      ) : (
+        <Paperclip size={13} className="shrink-0 text-zinc-500" />
+      )}
+      {uploading ? "Uploading…" : multiple ? "Attach files" : "Attach file"}
       <input
         type="file"
         multiple={multiple}

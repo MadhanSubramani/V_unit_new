@@ -12,6 +12,7 @@ import {
 export type ImportAccountsCard =
   | "inProcess"
   | "billingPending"
+  | "pendingMail"
   // | "paymentPending" (payment removed from Accounts)
   | "completed";
 
@@ -60,6 +61,8 @@ export function matchesImportAccountsCard(
     case "billingPending":
       // Only jobs whose T type BE no is entered are ready to bill.
       return !completed && !billingDone && hasImportTTypeBoeNo(item);
+    case "pendingMail":
+      return !completed && billingDone && !item.importAccountsMailSentAt;
     // case "paymentPending":
     //   return !completed && billingDone && !paymentReceived;
     case "completed":
@@ -73,6 +76,9 @@ export function computeImportAccountsCounts(records: FreightForward[]) {
     inProcess: records.length - completed,
     billingPending: records.filter((item) =>
       matchesImportAccountsCard(item, "billingPending")
+    ).length,
+    pendingMail: records.filter((item) =>
+      matchesImportAccountsCard(item, "pendingMail")
     ).length,
     // paymentPending: records.filter((item) =>
     //   matchesImportAccountsCard(item, "paymentPending")

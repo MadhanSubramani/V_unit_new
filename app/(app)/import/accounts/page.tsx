@@ -33,7 +33,6 @@ import type { ImportDateField } from "@/lib/import/dateFields";
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
 import ImportSectionRemarks from "@/components/import/ImportSectionRemarks";
 import {
-  completeImportAccounts,
   addImportSectionRemark,
   updateImportAccountsBilling,
   // Payment removed from Accounts (kept for reference):
@@ -70,6 +69,7 @@ import {
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 export default function ImportAccountsPage() {
@@ -115,6 +115,11 @@ export default function ImportAccountsPage() {
       label: "Billing Pending",
       value: counts.billingPending,
     },
+    {
+      key: "pendingMail",
+      label: "Pending Mail",
+      value: counts.pendingMail,
+    },
     // Payment Pending card removed from Accounts (kept for reference):
     // {
     //   key: "paymentPending",
@@ -152,10 +157,10 @@ export default function ImportAccountsPage() {
     <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <ModuleHeader
         title="Import — Accounts"
-        description="All Import jobs. Billing unlocks after T type BE is dispatched. Jobs stay incomplete until Accounts is completed."
+        description="All Import jobs. Billing unlocks after T type BE is dispatched. Sending the consignee mail completes the Accounts job."
       />
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cards.map((card) => {
           const selected = activeCard === card.key;
           return (
@@ -175,7 +180,7 @@ export default function ImportAccountsPage() {
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {card.value}
+                {loading ? <CountSkeleton /> : card.value}
               </p>
             </button>
           );
@@ -233,11 +238,7 @@ export default function ImportAccountsPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
-                  Loading Accounts jobs...
-                </td>
-              </tr>
+              <TableSkeleton columns={27} label="Loading Accounts jobs…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
@@ -382,6 +383,7 @@ function AccountsRow({
       </tr>
       {canExpand && expanded && (
         <ImportSideDrawer
+          busy={busy}
           section="Accounts"
           item={item}
           nav={nav}
@@ -471,10 +473,6 @@ function AccountsExpansion({
   //     updateImportAccountsPayment(item.id!, status, paymentRemark, username)
   //   );
   // };
-
-  const completeJob = () => {
-    void run(() => completeImportAccounts(item.id!, username));
-  };
 
   return (
     <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
@@ -707,18 +705,9 @@ function AccountsExpansion({
               */}
             </div>
           ) : (
-            <div className="mt-3" onClick={(event) => event.stopPropagation()}>
-              {canAct && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={completeJob}
-                  className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
-                >
-                  Complete job
-                </button>
-              )}
-            </div>
+            <p className="mt-3 text-[11px] text-zinc-600">
+              Send the consignee mail to complete this job.
+            </p>
           )}
           <ImportAuditLine audit={item.importAccountsCompleteAudit} />
         </section>

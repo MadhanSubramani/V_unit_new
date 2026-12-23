@@ -8,6 +8,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 import { Sez } from "@/types/sez";
 import { createSez, deleteSez, getSezList, updateSez } from "@/lib/sez/sez";
+import { BusyLabel, ProgressBar, TableSkeleton } from "@/components/shared/Loader";
 
 type FormErrors = Partial<Record<"name" | "code", string>>;
 
@@ -147,7 +148,8 @@ export default function SezMasterPage() {
           )}
         </div>
 
-        <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="relative mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+          <ProgressBar active={loading && list.length > 0} />
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -165,12 +167,8 @@ export default function SezMasterPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={3} className="py-10 text-center text-zinc-500">
-                      Loading...
-                    </td>
-                  </tr>
+                {loading && list.length === 0 ? (
+                  <TableSkeleton columns={3} />
                 ) : current.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="py-10 text-center text-zinc-400">
@@ -280,7 +278,7 @@ export default function SezMasterPage() {
               disabled={saving}
               className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Save"}
+              {saving ? <BusyLabel>Saving...</BusyLabel> : "Save"}
             </button>
           </div>
         </div>

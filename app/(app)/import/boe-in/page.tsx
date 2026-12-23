@@ -42,6 +42,7 @@ import {
 } from "@/lib/freightForward/freightForward";
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
 import { hasNamedAttachment } from "@/lib/import/attachments";
+import { boeCardTitle, getBoeCardDocs } from "@/lib/import/boeCards";
 import {
   BOE_CHECKLIST_ITEMS,
   computeImportBoeInCounts,
@@ -52,6 +53,7 @@ import {
   isBoeChecklistComplete,
   isBoeIgmInwardDone,
   isImportBoeInCompleted,
+  getImportInwardBoeCards,
   matchesImportBoeInCard,
   hasImportPreAllot,
 } from "@/lib/import/boeInWorkflow";
@@ -72,11 +74,13 @@ import {
   ImportBoeChecklist,
   ImportBoeClearanceStatus,
   ImportBoeFilingStatus,
+  ImportInwardBoeEntry,
   INWARD_BOE_NO_REGEX,
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 export default function ImportBoeInPage() {
@@ -124,7 +128,7 @@ export default function ImportBoeInPage() {
     },
     {
       key: "inwardPending",
-      label: "Inward Pending",
+      label: "IGM Inward Pending",
       value: counts.inwardPending,
     },
     { key: "unfiledBoe", label: "Unfiled BOE", value: counts.unfiledBoe },
@@ -187,7 +191,7 @@ export default function ImportBoeInPage() {
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {card.value}
+                {loading ? <CountSkeleton /> : card.value}
               </p>
             </button>
           );
@@ -245,11 +249,7 @@ export default function ImportBoeInPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
-                  Loading BOE In jobs...
-                </td>
-              </tr>
+              <TableSkeleton columns={27} label="Loading BOE In jobs…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">
@@ -400,6 +400,7 @@ function BoeRow({
       </tr>
       {canExpand && expanded && (
         <ImportSideDrawer
+          busy={busy}
           section="Z type BE"
           item={item}
           nav={nav}
@@ -458,18 +459,7 @@ function BoeExpansion({
   const checklistAttached = hasNamedAttachment(item.importBoeChecklistAttachment);
   const allItemsDone = isBoeChecklistAllItemsDone(item);
   const readyToFile = allItemsDone && igmInwardDone && checklistAttached;
-  const [inwardNo, setInwardNo] = useState(item.inwardBoeNo ?? "");
-  const [inwardDate, setInwardDate] = useState(item.inwardBoeDate ?? "");
-  const [clearance, setClearance] = useState<ImportBoeClearanceStatus>(
-    item.importBoeClearanceStatus ?? "rms"
-  );
-
-  // Re-sync only when saved values change (an attachment upload must not wipe drafts).
-  useEffect(() => {
-    setInwardNo(item.inwardBoeNo ?? "");
-    setInwardDate(item.inwardBoeDate ?? "");
-    setClearance(item.importBoeClearanceStatus ?? "rms");
-  }, [item.id, item.inwardBoeNo, item.inwardBoeDate, item.importBoeClearanceStatus]);
+  const cards = getImportInwardBoeCards(item);
 
   const run = async (task: () => Promise<FreightForward>) => {
     if (!item.id) return;
@@ -508,33 +498,22 @@ function BoeExpansion({
     void run(() => updateImportBoeFiling(item.id!, status, username));
   };
 
-  const complete = () => {
+  const saveCard = (
+    cardId: string,
+    data: {
+      inwardBoeNo: string;
+      inwardBoeDate: string;
+      importBoeClearanceStatus: ImportBoeClearanceStatus;
+    }
+  ) => {
+    const save =
+      data.importBoeClearanceStatus === "open"
+        ? saveImportBoeInInward
+        : completeImportBoeIn;
     void run(() =>
-      completeImportBoeIn(
-        item.id!,
-        {
-          inwardBoeNo: inwardNo,
-          inwardBoeDate: inwardDate,
-          importBoeClearanceStatus: clearance,
-        },
-        username,
-        { allowCompletedEdit: isAdmin && adminEdit }
-      )
-    );
-  };
-
-  const saveOpen = () => {
-    void run(() =>
-      saveImportBoeInInward(
-        item.id!,
-        {
-          inwardBoeNo: inwardNo,
-          inwardBoeDate: inwardDate,
-          importBoeClearanceStatus: clearance,
-        },
-        username,
-        { allowCompletedEdit: isAdmin && adminEdit }
-      )
+      save(item.id!, { cardId, ...data }, username, {
+        allowCompletedEdit: isAdmin && adminEdit,
+      })
     );
   };
 
@@ -554,7 +533,7 @@ function BoeExpansion({
               {getImportJobNo(item) || "Import"} — checklist, IGM inward, filing, inward
             </h3>
           </div>
-          {isAdmin && completed && (
+          {isAdmin && (completed || cards.some((card) => card.completed)) && (
             <button
               type="button"
               onClick={(event) => {
@@ -824,6 +803,13 @@ function BoeExpansion({
               )}
             </span>
             <h3 className="text-sm font-semibold text-zinc-900">Inward BOE</h3>
+            {filed && (
+              <span className="ml-auto text-[10px] font-semibold text-zinc-500">
+                {completed
+                  ? "Completed"
+                  : `${cards.filter((card) => card.completed).length} / ${cards.length} completed`}
+              </span>
+            )}
           </div>
           {!filed ? (
             <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
@@ -832,102 +818,34 @@ function BoeExpansion({
             </p>
           ) : (
             <div
-              className="mt-3 space-y-2"
+              className="mt-3 space-y-3"
               onClick={(event) => event.stopPropagation()}
             >
-              <label className="block text-xs">
-                <span className="font-medium text-zinc-700">Inward No</span>
-                <input
-                  value={inwardNo}
-                  maxLength={7}
-                  disabled={busy || readOnly}
-                  onChange={(event) =>
-                    setInwardNo(event.target.value.replace(/\D/g, "").slice(0, 7))
-                  }
-                  placeholder="7 digits"
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              {cards.map((card, index) => (
+                <InwardBoeCard
+                  key={`${item.id}-${card.id}`}
+                  item={item}
+                  card={card}
+                  isFirst={index === 0}
+                  busy={busy}
+                  username={username}
+                  readOnly={readOnly || (!!card.completed && !(isAdmin && adminEdit))}
+                  onSave={(data) => saveCard(card.id, data)}
+                  onUpdated={onUpdated}
                 />
-              </label>
-              <label className="block text-xs">
-                <span className="font-medium text-zinc-700">Date</span>
-                <input
-                  type="date"
-                  value={inwardDate}
-                  disabled={busy || readOnly}
-                  onChange={(event) => setInwardDate(event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
-                />
-              </label>
-              <ImportNamedFileField
-                item={item}
-                field="importInwardBoeAttachment"
-                label="Z type BE attachment"
-                folder="import/z-type"
-                username={username}
-                disabled={busy || readOnly}
-                onUpdated={onUpdated}
-              />
-              <label className="block text-xs">
-                <span className="font-medium text-zinc-700">Status</span>
-                <select
-                  value={clearance}
-                  disabled={busy || readOnly}
-                  onChange={(event) =>
-                    setClearance(event.target.value as ImportBoeClearanceStatus)
-                  }
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              ))}
+              {item.importBoeInOocCompleted && (
+                <p className="text-[11px] font-medium text-zinc-700">OOC completed</p>
+              )}
+              {isAdmin && adminEdit && canAct && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => revertSection("inward")}
+                  className="rounded-lg border border-red-200 px-3 py-1.5 text-[10px] font-semibold text-red-600"
                 >
-                  <option value="rms">RMS</option>
-                  <option value="open">Open</option>
-                  <option value="ooc">OOC</option>
-                </select>
-              </label>
-              {(!readOnly || (isAdmin && adminEdit)) && canAct && (
-                <div className="flex flex-wrap gap-2">
-                  {clearance === "open" ? (
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !INWARD_BOE_NO_REGEX.test(inwardNo.trim()) ||
-                        !inwardDate
-                      }
-                      onClick={saveOpen}
-                      className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
-                    >
-                      Save
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !INWARD_BOE_NO_REGEX.test(inwardNo.trim()) ||
-                        !inwardDate ||
-                        !hasNamedAttachment(item.importInwardBoeAttachment)
-                      }
-                      onClick={complete}
-                      className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
-                    >
-                      Complete
-                    </button>
-                  )}
-                  {item.importBoeInOocCompleted && (
-                    <p className="text-[11px] font-medium text-zinc-700">
-                      OOC completed
-                    </p>
-                  )}
-                  {isAdmin && adminEdit && canAct && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => revertSection("inward")}
-                      className="rounded-lg border border-red-200 px-3 py-1.5 text-[10px] font-semibold text-red-600"
-                    >
-                      Clear inward
-                    </button>
-                  )}
-                </div>
+                  Clear inward
+                </button>
               )}
             </div>
           )}
@@ -954,6 +872,124 @@ function BoeExpansion({
         onUpdated={onUpdated}
       />
       <ImportSectionProgress steps={getImportModuleProgressSteps(item)} />
+    </div>
+  );
+}
+
+function InwardBoeCard({
+  item,
+  card,
+  isFirst,
+  busy,
+  username,
+  readOnly,
+  onSave,
+  onUpdated,
+}: {
+  item: FreightForward;
+  card: ImportInwardBoeEntry;
+  isFirst: boolean;
+  busy: boolean;
+  username: string;
+  readOnly: boolean;
+  onSave: (data: {
+    inwardBoeNo: string;
+    inwardBoeDate: string;
+    importBoeClearanceStatus: ImportBoeClearanceStatus;
+  }) => void;
+  onUpdated: (item: FreightForward) => void;
+}) {
+  const [inwardNo, setInwardNo] = useState(card.boeNo);
+  const [inwardDate, setInwardDate] = useState(card.boeDate);
+  const [clearance, setClearance] = useState<ImportBoeClearanceStatus>(card.clearance);
+  const attached =
+    getBoeCardDocs(item.importInwardBoeAttachment, card.id, isFirst).length > 0;
+
+  // Re-sync only when saved values change (an attachment upload must not wipe drafts).
+  useEffect(() => {
+    setInwardNo(card.boeNo);
+    setInwardDate(card.boeDate);
+    setClearance(card.clearance);
+  }, [card.boeNo, card.boeDate, card.clearance]);
+
+  const valid = INWARD_BOE_NO_REGEX.test(inwardNo.trim()) && Boolean(inwardDate);
+
+  return (
+    <div className="space-y-2 rounded-lg border border-zinc-200 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 break-all text-[11px] font-semibold text-zinc-900">
+          {boeCardTitle(item, card.hblNumber ?? "")}
+        </p>
+        {card.completed && (
+          <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-white">
+            Completed
+          </span>
+        )}
+      </div>
+      <label className="block text-xs">
+        <span className="font-medium text-zinc-700">Inward No</span>
+        <input
+          value={inwardNo}
+          maxLength={7}
+          disabled={busy || readOnly}
+          onChange={(event) =>
+            setInwardNo(event.target.value.replace(/\D/g, "").slice(0, 7))
+          }
+          placeholder="7 digits"
+          className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+        />
+      </label>
+      <label className="block text-xs">
+        <span className="font-medium text-zinc-700">Date</span>
+        <input
+          type="date"
+          value={inwardDate}
+          disabled={busy || readOnly}
+          onChange={(event) => setInwardDate(event.target.value)}
+          className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+        />
+      </label>
+      <ImportNamedFileField
+        item={item}
+        field="importInwardBoeAttachment"
+        card={{ id: card.id, isFirst }}
+        label="Z type BE attachment"
+        folder="import/z-type"
+        username={username}
+        disabled={busy || readOnly}
+        onUpdated={onUpdated}
+      />
+      <label className="block text-xs">
+        <span className="font-medium text-zinc-700">Status</span>
+        <select
+          value={clearance}
+          disabled={busy || readOnly}
+          onChange={(event) =>
+            setClearance(event.target.value as ImportBoeClearanceStatus)
+          }
+          className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+        >
+          <option value="rms">RMS</option>
+          <option value="open">Open</option>
+          <option value="ooc">OOC</option>
+        </select>
+      </label>
+      {!readOnly && (
+        <button
+          type="button"
+          disabled={busy || !valid || (clearance !== "open" && !attached)}
+          onClick={() =>
+            onSave({
+              inwardBoeNo: inwardNo,
+              inwardBoeDate: inwardDate,
+              importBoeClearanceStatus: clearance,
+            })
+          }
+          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+        >
+          {clearance === "open" ? "Save" : "Complete"}
+        </button>
+      )}
     </div>
   );
 }

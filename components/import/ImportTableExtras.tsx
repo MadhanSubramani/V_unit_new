@@ -36,6 +36,7 @@ import { getImportJobNo, getLinkedFfJobNo } from "@/lib/import/jobNumber";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 import { useImportColumnOrder } from "@/components/import/useImportColumnOrder";
 import { ImportRemarksCell } from "@/components/import/ImportRemarksCell";
+import { Spinner } from "@/components/shared/Loader";
 
 export function ImportDoTableCells({ item }: { item: FreightForward }) {
   return (
@@ -442,7 +443,7 @@ export function ImportSearchDownloadBar({
           onClick={handleDownload}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
         >
-          <Download size={14} />
+          {exporting ? <Spinner size={14} /> : <Download size={14} />}
           {exporting ? "Downloading..." : "Download report"}
         </button>
       ) : null}

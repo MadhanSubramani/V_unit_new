@@ -84,6 +84,7 @@ import { canEditAppModule, type ImportSessionUser } from "@/lib/import/permissio
 import ProformaDialog from "@/components/freightForward/ProformaDialog";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { Kyc } from "@/types/kyc";
+import { BusyLabel, CountSkeleton, ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 type FormErrors = Partial<Record<string, string>>;
 type CardFilter =
@@ -340,6 +341,7 @@ export default function FreightForwardPage() {
   // ── Data ──────────────────────────────────────────────────────────────────
   const [rows, setRows] = useState<FreightForward[]>([]);
   const [loading, setLoading] = useState(true);
+  const [countsReady, setCountsReady] = useState(false);
   const [total, setTotal] = useState(0);
 
   const [page, setPage] = useState(0); // 0-indexed
@@ -543,6 +545,7 @@ export default function FreightForwardPage() {
       // Counts come from the live synced store; saves mark it for a server check.
       const counts = await getFreightForwardCardCounts();
       setCardCounts(counts);
+      setCountsReady(true);
     } catch (error) {
       console.error("Failed to load freight forward counts:", error);
     }
@@ -681,6 +684,7 @@ const handleStatusUpdate = async (
     if (!item.id) return;
 
     setTimelinePopupOpen(true);
+    setTimelineRecord(item); // job no. in the header straight away
     setTimelineLoading(true);
     try {
       const latest = await getFreightForwardById(item.id);
@@ -842,11 +846,13 @@ const handleStatusUpdate = async (
   };
 
   const openView = async (item: FreightForward) => {
+      // Open at once with the row's data, then swap in the latest copy.
+      setSelected(item);
+      setDrawerMode("view");
       const latest = await getFreightForwardById(item.id!);
       if (latest) {
-          setSelected(latest);
+          setSelected((current) => (current?.id === item.id ? latest : current));
       }
-      setDrawerMode("view");
   };
 
   const drawerOpen = drawerMode !== null;
@@ -1956,7 +1962,7 @@ const handleStatusUpdate = async (
       <div className="mt-5 flex gap-2">
         <button onClick={closeDrawer} className="flex-1 rounded-xl border border-zinc-200 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50">Cancel</button>
         <button onClick={handleSave} disabled={saving} className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50">
-          {saving ? "Saving..." : "Save"}
+          {saving ? <BusyLabel>Saving...</BusyLabel> : "Save"}
         </button>
       </div>
     </div>
@@ -2362,9 +2368,13 @@ const handleStatusUpdate = async (
                 </p>
 
                 <p className="mt-1 text-2xl font-bold leading-none text-zinc-900">
-                  {"displayCount" in card && card.displayCount
-                    ? card.displayCount
-                    : card.count}
+                  {!countsReady ? (
+                    <CountSkeleton />
+                  ) : "displayCount" in card && card.displayCount ? (
+                    card.displayCount
+                  ) : (
+                    card.count
+                  )}
                 </p>
               </button>
             );
@@ -2413,7 +2423,7 @@ const handleStatusUpdate = async (
               disabled={!dateFrom || !dateTo || exporting}
               className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
             >
-              <FileSpreadsheet size={16} />
+              {exporting ? <Spinner size={16} /> : <FileSpreadsheet size={16} />}
               {exporting ? "Generating..." : "Generate Report"}
             </button>
             {canEdit && (
@@ -2470,7 +2480,8 @@ const handleStatusUpdate = async (
           </div>
         </div>
         {/* Table */}
-        <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="relative mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+          <ProgressBar active={loading && rows.length > 0} />
           <HorizontalDragScroll className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -2515,9 +2526,9 @@ const handleStatusUpdate = async (
                   })}
                 </tr>
               </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={15} className="py-10 text-center text-zinc-500">Loading...</td></tr>
+              <tbody className={`transition-opacity ${loading && rows.length > 0 ? "opacity-60" : ""}`}>
+                {loading && rows.length === 0 ? (
+                  <TableSkeleton columns={15} rows={10} label="Loading jobs…" />
                 ) : rows.length === 0 ? (
                   <tr><td colSpan={15} className="py-10 text-center text-zinc-400">No freight forward records found.</td></tr>
                 ) : (
@@ -2614,7 +2625,9 @@ const handleStatusUpdate = async (
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {timelineLoading ? (
-                <p className="p-4 text-xs text-zinc-500">Loading workflow...</p>
+                <p className="p-4 text-xs text-zinc-500">
+                  <BusyLabel>Loading workflow…</BusyLabel>
+                </p>
               ) : timelineRecord ? (
                 <WorkflowTimeline
                   selected={timelineRecord}

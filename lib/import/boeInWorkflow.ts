@@ -2,7 +2,9 @@ import {
   FreightForward,
   ImportBoeChecklist,
   ImportBoeFilingStatus,
+  ImportInwardBoeEntry,
 } from "@/types/freightForward";
+import { alignBoeEntries, getBoeHblNumbers, newBoeCardId } from "@/lib/import/boeCards";
 import { hasNamedAttachment, normalizeAttachments } from "@/lib/import/attachments";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 
@@ -75,6 +77,40 @@ export function isBoeChecklistComplete(item: FreightForward) {
 
 export function getBoeFilingStatus(item: FreightForward): ImportBoeFilingStatus {
   return item.importBoeFilingStatus === "filed" ? "filed" : "unfiled";
+}
+
+/** Saved inward BOEs. Jobs saved before per-HBL cards have one, on the job itself. */
+function getStoredInwardBoeEntries(item: FreightForward): ImportInwardBoeEntry[] {
+  if (item.importInwardBoeEntries?.length) return item.importInwardBoeEntries;
+  if (!item.inwardBoeNo?.trim()) return [];
+  return [
+    {
+      id: "z-1",
+      boeNo: item.inwardBoeNo,
+      boeDate: item.inwardBoeDate ?? "",
+      clearance: item.importBoeClearanceStatus ?? "rms",
+      completed: item.importBoeInCompleted === true,
+    },
+  ];
+}
+
+/** One inward BOE card per HBL, saved values filled in. */
+export function getImportInwardBoeCards(item: FreightForward): ImportInwardBoeEntry[] {
+  const stored = getStoredInwardBoeEntries(item);
+  const { slots } = alignBoeEntries(getBoeHblNumbers(item), stored);
+  const taken = new Set(stored.map((entry) => entry.id));
+  return slots.map(({ hblNumber, entry }, index) =>
+    entry
+      ? { ...entry, hblNumber }
+      : {
+          id: newBoeCardId("z", index, taken),
+          hblNumber,
+          boeNo: "",
+          boeDate: "",
+          clearance: "rms",
+          completed: false,
+        }
+  );
 }
 
 export function isImportBoeInCompleted(item: FreightForward) {

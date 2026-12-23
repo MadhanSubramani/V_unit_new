@@ -20,6 +20,7 @@ import {
 } from "@/types/freightForward";
 import { getImportMovementStatus } from "@/lib/import/linerWorkflow";
 import { Check } from "lucide-react";
+import { BusyLabel } from "@/components/shared/Loader";
 
 const WORKFLOW = WORKFLOW_STEPS.map((step) => ({
   ...step,
@@ -247,7 +248,7 @@ export default function WorkflowTimeline({
               }`}
             >
               {updating
-                ? "Updating..."
+                ? <BusyLabel>Updating...</BusyLabel>
                 : effectiveJumpStatus === "momentum" && selected.useForImport
                   ? "Update Movement"
                   : "Complete Status"}
@@ -304,7 +305,7 @@ export default function WorkflowTimeline({
               className="rounded-lg bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-40"
             >
               {updating
-                ? "Updating..."
+                ? <BusyLabel>Updating...</BusyLabel>
                 : isNextImportMovement
                   ? "Update Movement"
                   : "Complete Stage"}

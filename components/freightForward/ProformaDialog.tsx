@@ -5,6 +5,7 @@ import { FreightForward } from "@/types/freightForward";
 import { Kyc } from "@/types/kyc";
 import type { GstMode, ProformaInput } from "@/lib/freightForward/generateProformaPdf";
 import { getTotalOceanFreight } from "@/lib/freightForward/containers";
+import { BusyLabel } from "@/components/shared/Loader";
 
 interface ProformaDialogProps {
   open: boolean;
@@ -215,7 +216,7 @@ export default function ProformaDialog({
             disabled={generating}
             className="rounded-xl bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60"
           >
-            {generating ? "Generating..." : "Generate"}
+            {generating ? <BusyLabel>Generating...</BusyLabel> : "Generate"}
           </button>
         </div>
       </div>

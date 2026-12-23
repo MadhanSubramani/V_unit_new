@@ -10,6 +10,7 @@ import {
   parseImportSessionUser,
 } from "@/lib/import/permissions";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
+import { BusyLabel } from "@/components/shared/Loader";
 
 /**
  * Remarks column: shows the job's remarks; clicking opens a popup with an
@@ -136,7 +137,7 @@ export function ImportRemarksCell({ item }: { item: FreightForward }) {
                       disabled={busy || draft.trim() === text.trim()}
                       className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
                     >
-                      {busy ? "Saving…" : "Save"}
+                      {busy ? <BusyLabel>Saving…</BusyLabel> : "Save"}
                     </button>
                   )}
                 </div>

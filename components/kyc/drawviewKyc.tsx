@@ -12,6 +12,7 @@ import {
 } from "@/lib/kyc/kycDocuments";
 import DownloadFormatMenu from "@/components/shared/DownloadFormatMenu";
 import { DownloadFormat } from "@/lib/import/mergeDocuments";
+import { BusyLabel } from "@/components/shared/Loader";
 
 interface Props {
   open: boolean;
@@ -304,7 +305,7 @@ function KycDownloadAllFooter({ kyc }: { kyc: Kyc }) {
               disabled={busy || !documents.length}
               className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
             >
-              {busy ? "Preparing..." : "Download all"}
+              {busy ? <BusyLabel>Preparing...</BusyLabel> : "Download all"}
             </button>
           }
         />

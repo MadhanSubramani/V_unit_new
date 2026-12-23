@@ -82,6 +82,7 @@ import {
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
 import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { BusyLabel, CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
 
 
 function formatAuditDate(value: unknown) {
@@ -318,7 +319,7 @@ export default function ImportLinerPage() {
                 {card.label}
               </p>
               <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {card.value}
+                {loading ? <CountSkeleton /> : card.value}
               </p>
             </button>
           );
@@ -377,11 +378,7 @@ export default function ImportLinerPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={29} className="px-4 py-10 text-center text-zinc-400">
-                  Loading Import Liner jobs...
-                </td>
-              </tr>
+              <TableSkeleton columns={29} label="Loading Import Liner jobs…" />
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={29} className="px-4 py-10 text-center text-zinc-400">
@@ -597,6 +594,7 @@ function Row({
       </tr>
       {canExpand && expanded && (
         <ImportSideDrawer
+          busy={busy}
           section="Liner"
           item={item}
           nav={nav}
@@ -773,6 +771,7 @@ function StageCard({
     item.importDoPlaceOfDelivery ?? ""
   );
   const [doDateError, setDoDateError] = useState("");
+  const [partySaves, setPartySaves] = useState(0);
   const [doRemarkCategory, setDoRemarkCategory] =
     useState<ImportDoRemarkCategory>("invoice_pending");
   const igmUsername = parseImportSessionUser()?.username ?? "Unknown";
@@ -788,6 +787,22 @@ function StageCard({
       setPlaceOfDelivery(item.importDoPlaceOfDelivery ?? "");
     }
   }, [item, section]);
+
+  // Client name / number / address save by themselves when the field is left.
+  const saveDoParty = async (patch: Parameters<typeof updateImportDoParty>[1]) => {
+    if (!item.id) return;
+    setPartySaves((count) => count + 1);
+    setDoDateError("");
+    try {
+      onJobUpdated?.(await updateImportDoParty(item.id, patch, igmUsername));
+    } catch (saveError) {
+      setDoDateError(
+        saveError instanceof Error ? saveError.message : "Unable to save client details."
+      );
+    } finally {
+      setPartySaves((count) => count - 1);
+    }
+  };
 
   const handleStatusChange = (nextStatus: string) => {
     if (section === "do" && nextStatus === "received") {
@@ -965,11 +980,7 @@ function StageCard({
               disabled={busy || !canAct}
               onBlur={(event) => {
                 if (!item.id) return;
-                void updateImportDoParty(
-                  item.id,
-                  { name: event.target.value },
-                  igmUsername
-                ).then((updated) => onJobUpdated?.(updated));
+                void saveDoParty({ name: event.target.value });
               }}
               className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
             />
@@ -981,11 +992,7 @@ function StageCard({
               disabled={busy || !canAct}
               onBlur={(event) => {
                 if (!item.id) return;
-                void updateImportDoParty(
-                  item.id,
-                  { number: event.target.value },
-                  igmUsername
-                ).then((updated) => onJobUpdated?.(updated));
+                void saveDoParty({ number: event.target.value });
               }}
               className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
             />
@@ -997,11 +1004,7 @@ function StageCard({
               disabled={busy || !canAct}
               onBlur={(event) => {
                 if (!item.id) return;
-                void updateImportDoParty(
-                  item.id,
-                  { address: event.target.value },
-                  igmUsername
-                ).then((updated) => onJobUpdated?.(updated));
+                void saveDoParty({ address: event.target.value });
               }}
               className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
             />
@@ -1047,6 +1050,11 @@ function StageCard({
               onUpdated={(updated) => onJobUpdated?.(updated)}
             />
           </div>
+          {partySaves > 0 && (
+            <p className="text-[11px] text-zinc-500 sm:col-span-2">
+              <BusyLabel>Saving client details…</BusyLabel>
+            </p>
+          )}
           {doDateError && (
             <p className="sm:col-span-2 text-[11px] text-red-500">{doDateError}</p>
           )}

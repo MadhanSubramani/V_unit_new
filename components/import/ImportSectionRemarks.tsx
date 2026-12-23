@@ -4,6 +4,7 @@ import { useState } from "react";
 import { MessageSquareText, Plus } from "lucide-react";
 import { ImportFreeRemark } from "@/types/freightForward";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
+import { Spinner } from "@/components/shared/Loader";
 
 export default function ImportSectionRemarks({
   title = "Remarks",
@@ -24,13 +25,19 @@ export default function ImportSectionRemarks({
   variant?: "inline" | "card";
 }) {
   const [draft, setDraft] = useState("");
-  const canSubmit = !busy && !!draft.trim();
+  const [adding, setAdding] = useState(false);
+  const canSubmit = !busy && !adding && !!draft.trim();
 
   const submit = async () => {
     const text = draft.trim();
-    if (!text || busy) return;
-    await onAdd(text);
-    setDraft("");
+    if (!text || busy || adding) return;
+    setAdding(true);
+    try {
+      await onAdd(text);
+      setDraft("");
+    } finally {
+      setAdding(false);
+    }
   };
 
   const shell =
@@ -76,8 +83,8 @@ export default function ImportSectionRemarks({
             onClick={() => void submit()}
             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 text-[11px] font-semibold text-white disabled:opacity-40"
           >
-            <Plus size={13} />
-            Add
+            {adding ? <Spinner size={13} /> : <Plus size={13} />}
+            {adding ? "Adding…" : "Add"}
           </button>
         </div>
       )}
