@@ -65,7 +65,7 @@ export async function scanBl(file: File): Promise<BlScan> {
  */
 export async function learnFromJob(
   { pages, result }: BlScan,
-  saved: { mbl: string; hblNumbers: string[]; vesselName: string },
+  saved: Parameters<typeof learnFormat>[1],
   username: string
 ) {
   const format = learnFormat(pages, saved, result);
@@ -154,6 +154,13 @@ export function consigneeOnly(scan: BlScanResult): BlScanResult {
     consigneeOnDocument: scan.consigneeOnDocument,
     locationType: "",
     locationName: "",
+    pol: "",
+    pod: "",
+    etd: "",
+    freightOnDocument: "",
+    freightTerms: "",
+    liner: "",
+    agent: "",
     notes: [],
   };
 }

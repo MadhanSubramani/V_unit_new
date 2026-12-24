@@ -550,6 +550,12 @@ export default function ImportInOutPanel({
                         {truck.containerNumber ? ` — ${truck.containerNumber}` : ""}
                       </p>
                       <dl className="mt-1 grid gap-1 text-[11px] text-zinc-700 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <dt className="text-zinc-500">Route</dt>
+                          <dd className="font-medium">
+                            {truck.importRoute?.trim() || "—"}
+                          </dd>
+                        </div>
                         <div>
                           <dt className="text-zinc-500">Transporter</dt>
                           <dd className="font-medium">

@@ -9,7 +9,7 @@ export type Spot = { x: number; y: number };
 export type BlFormat = {
   name: string;
   /** Where each value starts on page 1, as a fraction of the page. */
-  spots: { mbl?: Spot; hbl?: Spot; vesselName?: Spot };
+  spots: { mbl?: Spot; hbl?: Spot; vesselName?: Spot; pol?: Spot; pod?: Spot };
   /** Printed form labels and their places; they tell similar layouts apart. */
   labels: ({ key: string } & Spot)[];
 };

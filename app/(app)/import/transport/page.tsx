@@ -690,6 +690,17 @@ function TruckDetailCard({
             )}
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <label className="block text-xs sm:col-span-2">
+                <span className="font-medium text-zinc-700">Route</span>
+                <input
+                  value={truck.importRoute ?? ""}
+                  disabled={fieldsLocked}
+                  onChange={(event) =>
+                    updateTruck(index, { importRoute: event.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                />
+              </label>
+              <label className="block text-xs sm:col-span-2">
                 <span className="font-medium text-zinc-700">Transporter</span>
                 <input
                   value={truck.importTransporter ?? ""}

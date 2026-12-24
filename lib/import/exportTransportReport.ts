@@ -58,6 +58,7 @@ export function buildTransportReportRows(
         ...job,
         "Truck #": trucks.length ? index + 1 : "",
         "Container No": truck.containerNumber ?? "",
+        Route: truck.importRoute ?? "",
         Transporter: truck.importTransporter ?? "",
         "Vehicle No": truck.importVehicleNo ?? "",
         "Driver Name": truck.importDriverName ?? "",

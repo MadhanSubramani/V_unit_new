@@ -17,6 +17,7 @@ import { loginEmailFor, type AuthEnv } from "./loginEmail";
 import { normalizeMobile } from "./mobile";
 
 export { sendAccountsMail } from "./accountsMail";
+export { whatsappWebhook } from "./whatsappWebhook";
 
 initializeApp();
 setGlobalOptions({ region: "us-central1", maxInstances: 5 });

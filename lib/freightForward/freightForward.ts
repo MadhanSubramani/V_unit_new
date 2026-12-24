@@ -1514,6 +1514,7 @@ function normalizeOneTruck(
 
   const truck: ImportTruckDetail = {
     containerNumber: data.containerNumber ?? "",
+    importRoute: (data.importRoute ?? "").trim(),
     importTransporter,
     importTruckStash: stashYes,
     importVehicleNo,

@@ -81,6 +81,7 @@ export function getImportTruckSlotCount(item: FreightForward) {
 export function emptyTruckDetail(containerNumber = ""): ImportTruckDetail {
   return {
     containerNumber,
+    importRoute: "",
     importTransporter: "",
     importTruckStash: false,
     importVehicleNo: "",
@@ -91,6 +92,7 @@ export function emptyTruckDetail(containerNumber = ""): ImportTruckDetail {
   };
 }
 
+/** KEEP IN SYNC with truckSlots in functions/src/truckMessage.ts (WhatsApp messages). */
 export function getImportTruckDetails(item: FreightForward): ImportTruckDetail[] {
   const count = getImportTruckSlotCount(item);
   const containers = getContainersFromRecord(item);

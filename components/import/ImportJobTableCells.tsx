@@ -103,6 +103,9 @@ export function ImportTableCell({
             style={{ left: tooltip.left, top: tooltip.top }}
             onMouseEnter={selectableTooltip ? clearHideTooltipTimeout : undefined}
             onMouseLeave={selectableTooltip ? hideTooltip : undefined}
+            // Selecting text here must not count as a click on the table row.
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
           >
             {tooltipLines?.length
               ? tooltipLines.map((line, index) => (
@@ -155,9 +158,11 @@ function getContainerNumbers(item: FreightForward) {
 export function ImportContainersCell({
   item,
   width = 170,
+  className,
 }: {
   item: FreightForward;
   width?: number;
+  className?: string;
 }) {
   const containers = getContainersFromRecord(item).filter((container) =>
     container.containerNumber?.trim()
@@ -178,6 +183,7 @@ export function ImportContainersCell({
     <ImportTableCell
       value={all.join(", ")}
       width={width}
+      className={className}
       display={<ContainerNumbers item={item} />}
       tooltipLines={lines}
       selectableTooltip={!!lines}

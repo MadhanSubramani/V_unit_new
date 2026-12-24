@@ -116,6 +116,8 @@ export type ImportPortDirection = "port_in" | "port_out";
 export type ImportCfsReachedStatus = "reached" | "not_reached";
 export interface ImportTruckDetail {
   containerNumber?: string;
+  /** e.g. "CCTL TO SRICITY TO HYDERABAD"; also filled from WhatsApp messages. */
+  importRoute?: string;
   importTransporter?: string;
   importTruckStash?: boolean;
   /** Required when stash is Yes before further fields, Save, or Complete. */

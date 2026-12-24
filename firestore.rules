@@ -30,8 +30,10 @@ service cloud.firestore {
 
     // ── LIVE (unchanged for now) + every other dev_ collection ─────────────
     match /{collection}/{document=**} {
-      allow read, write: if !collection.matches('dev_.*')
-        || (collection != 'dev_users' && devMember());
+      // The WhatsApp message log is only for Cloud Functions.
+      allow read, write: if !(collection in ['whatsappMessages', 'dev_whatsappMessages'])
+        && (!collection.matches('dev_.*')
+          || (collection != 'dev_users' && devMember()));
     }
   }
 }
@@ -44,6 +46,7 @@ service cloud.firestore {
 //     allow write: if false;
 //   }
 //   match /{collection}/{document=**} {
-//     allow read, write: if (!collection.matches('dev_.*') && collection != 'users' && member())
-//       || (collection.matches('dev_.*') && collection != 'dev_users' && devMember());
+//     allow read, write: if !(collection in ['whatsappMessages', 'dev_whatsappMessages'])
+//       && ((!collection.matches('dev_.*') && collection != 'users' && member())
+//         || (collection.matches('dev_.*') && collection != 'dev_users' && devMember()));
 //   }

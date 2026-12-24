@@ -77,4 +77,6 @@ In Freight Forward code, the "movement" status is stored as `momentum`.
 
 `functions/` cannot import from `lib/`, so these pairs must be edited together: `loginEmail.ts`, `mobile.ts`, `accountsMail.ts` (`lib/import/` ↔ `functions/src/`), and the zip writer (`lib/import/zipBytes.ts` ↔ `functions/src/zip.ts`).
 
+`whatsappWebhook` (`functions/src/whatsappWebhook.ts`) fills in Transport truck details from WhatsApp messages. It writes jobs directly, so `functions/src/truckMessage.ts` mirrors the truck slot logic in `lib/import/transportWorkflow.ts` and `trucksToLegacyPatch()`; edit them together. `WHATSAPP_ENV` in `functions/.env` chooses dev or live data, and results are logged in `whatsappMessages`.
+
 `sendAccountsMail` emails real customers from live. Dev sends are redirected to the sender mailbox unless every recipient is in the `DEV_TEST_RECIPIENTS` secret.

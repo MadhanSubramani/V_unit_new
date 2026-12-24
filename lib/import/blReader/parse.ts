@@ -7,7 +7,7 @@ import {
   round,
   segmentAt,
 } from "@/lib/import/blReader/formats";
-import { findLiner } from "@/lib/freightForward/liners";
+import { findLiner, LINER_NAMES } from "@/lib/freightForward/liners";
 import type { Cfs } from "@/types/cfs";
 import type { Kyc } from "@/types/kyc";
 import type { Sez } from "@/types/sez";
@@ -30,6 +30,18 @@ export type BlScanResult = {
   consigneeOnDocument: string;
   locationType: "cfs" | "sez" | "";
   locationName: string;
+  /** Ports of loading and discharge as printed, e.g. "NINGBO, CHINA". */
+  pol: string;
+  pod: string;
+  /** Shipped-on-board date, YYYY-MM-DD. */
+  etd: string;
+  /** Freight wording as printed ("FREIGHT AS ARRANGED") and the trade term it stands for. */
+  freightOnDocument: string;
+  freightTerms: string;
+  /** Name from LINERS, by MBL number or the carrier named on the document. */
+  liner: string;
+  /** The forwarder that issued a house BL, as printed. */
+  agent: string;
   notes: string[];
 };
 
@@ -245,8 +257,42 @@ function topRightNumber(page: Page) {
   return numbers.size === 1 ? [...numbers][0] : "";
 }
 
-const CARRIERS =
-  /MEDITERRANEAN SHIPPING|PACIFIC INTERNATIONAL LINES|CMA CGM|WAN HAI LINES|INTERASIA (SHIPPING )?LINES|KOREA MARINE TRANSPORT|JJSHIPPING|SHANGHAI JINJIANG|NAMSUNG|MAERSK (A\/S|LINE)|COSCO SHIPPING LINES|EVERGREEN (LINE|MARINE)|OCEAN NETWORK EXPRESS|ORIENT OVERSEAS CONTAINER|HAPAG|SITC CONTAINER|SINOKOR|T\.?S\.? LINES|REGIONAL CONTAINER LINES|EMIRATES SHIPPING|SINOTRANS CONTAINER|YANG MING|HMM CO/;
+/** Company names, not brands: "WAN HAI 353" and "COSCO SHIPPING ROSE" are vessels. */
+const CARRIERS: [string, RegExp][] = [
+  ["MSC", /MEDITERRANEAN SHIPPING/],
+  ["PIL", /PACIFIC INTERNATIONAL LINES/],
+  ["CMA CGM", /CMA CGM (S\.?A|THE FRENCH)|CMA[- ]CGM\.COM/],
+  ["Wan Hai", /WAN HAI LINES/],
+  ["Interasia", /INTERASIA (SHIPPING )?LINES/],
+  ["KMTC", /KOREA MARINE TRANSPORT/],
+  ["JJ Shipping", /JJSHIPPING|SHANGHAI JINJIANG/],
+  ["Namsung", /NAMSUNG SHIPPING/],
+  ["Maersk", /MAERSK (A\/S|LINE)/],
+  ["COSCO", /COSCO SHIPPING LINES/],
+  ["Evergreen", /EVERGREEN (LINE|MARINE)/],
+  ["ONE", /OCEAN NETWORK EXPRESS/],
+  ["OOCL", /ORIENT OVERSEAS CONTAINER/],
+  ["SITC", /SITC CONTAINER/],
+  ["Sinokor", /SINOKOR MERCHANT/],
+  ["TS Lines", /\bT\.?S\.? LINES/],
+  ["RCL", /REGIONAL CONTAINER LINES/],
+  ["Emirates", /EMIRATES SHIPPING/],
+  ["SNL", /SINOTRANS CONTAINER/],
+];
+const ANY_CARRIER =
+  /CMA CGM|NAMSUNG|SINOKOR|HAPAG|YANG MING|HMM CO/;
+const namesCarrier = (text: string) =>
+  ANY_CARRIER.test(text) || CARRIERS.some(([, pattern]) => pattern.test(text));
+
+/** By MBL number, else the only carrier named, else the carrier whose layout this is. */
+function findLinerName(text: string, mbl: string, formats: BlFormat[]) {
+  const byNumber = findLiner("", mbl)?.name;
+  if (byNumber) return byNumber;
+  const named = CARRIERS.filter(([, pattern]) => pattern.test(text));
+  if (named.length) return named.length === 1 ? named[0][0] : "";
+  const layout = formats.find((format) => BUILT_IN_FORMATS.includes(format))?.name ?? "";
+  return LINER_NAMES.includes(layout) ? layout : "";
+}
 
 // ── vessel ──────────────────────────────────────────────────────────────────
 
@@ -277,6 +323,89 @@ function findVessel(pages: Page[], vessels: string[]) {
     if (vessel && known.has(squash(vessel))) return vessel;
   }
   return "";
+}
+
+// ── ports ───────────────────────────────────────────────────────────────────
+
+const INDIAN_PORTS =
+  /^(NHAVA ?SHEVA|JNPT|JAWAHARLAL NEHRU|MUNDRA|PIPAVAV|HAZIRA|KANDLA|MUMBAI|CHENNAI|ENNORE|KATTUPALLI|KOLKATA|CALCUTTA|HALDIA|COCHIN|KOCHI|TUTICORIN|THOOTHUKUDI|VISAKHAPATNAM|VIZAG|KRISHNAPATNAM|MANGALORE|MORMUGAO|VIZHINJAM)\b/;
+const FOREIGN_PORTS =
+  /^(SHANGHAI|NINGBO|SHENZHEN|YANTIAN|SHEKOU|CHIWAN|DA CHAN BAY|NANSHA|GUANGZHOU|HUANGPU|QINGDAO|TIANJIN|XINGANG|XIAMEN|FUZHOU|DALIAN|LIANYUNGANG|TAICANG|NANJING|ZHANGJIAGANG|WUHAN|SHANTOU|ZHUHAI|ZHONGSHAN|FOSHAN|JIANGMEN|HONG ?KONG|KAOHSIUNG|KEELUNG|TAICHUNG|BUSAN|PUSAN|INCHEON|KWANGYANG|TOKYO|YOKOHAMA|OSAKA|KOBE|NAGOYA|SINGAPORE|PORT KE?LANG|PASIR GUDANG|PENANG|TANJUNG PELEPAS|JAKARTA|SURABAYA|SEMARANG|BELAWAN|BANGKOK|LAEM ?CHABANG|LAT KRABANG|HO CHI MINH|CAT LAI|HAI ?PHONG|DA ?NANG|MANILA|COLOMBO|CHITTAGONG|CHATTOGRAM|KARACHI|JEBEL ALI|DUBAI|ABU DHABI|KHALIFA|DAMMAM|JEDDAH|HAMAD|SOHAR|ROTTERDAM|ANTWERP|HAMBURG|BREMERHAVEN|FELIXSTOWE|SOUTHAMPTON|LE HAVRE|GENOA|LA SPEZIA|VALENCIA|BARCELONA|ALGECIRAS|MERSIN|ISTANBUL|AMBARLI|NEW YORK|LOS ANGELES|LONG BEACH|HOUSTON|SAVANNAH|NORFOLK|DURBAN|MOMBASA|MELBOURNE|SYDNEY)\b/;
+
+/** A port name in a piece of text, or "" when it is another label or a sentence. */
+export function cleanPort(text: string) {
+  const value = upper(text)
+    .replace(/^[^A-Z]+|[^A-Z)]+$/g, "")
+    .replace(/\s+,/g, ",");
+  if (!/^[A-Z][A-Z .,'()/-]{2,44}$/.test(value)) return "";
+  if (
+    /\b(PORT OF|PLACE|VESSEL|VOYAGE|VOY|FLAG|DELIVERY|RECEIPT|LOADING|DISCHARGE|CARRIAGE|CARRIER|TRANSHIPMENT|FREIGHT|PAYABLE|FINAL|DESTINATION|NUMBER|MARKS|CONTAINER|SHIPPER|CONSIGNEE|NOTIFY|AGENT|ORIGINAL|MOVEMENT|SERVICE|THE|SHALL)\b/.test(value)
+  ) {
+    return "";
+  }
+  return value;
+}
+/** "NINGBO, CHINA" and "NINGBO" are the same port. */
+const portCity = (text: string) => cleanPort(text).split(/[,(/]/)[0].trim();
+
+function labelledPort(pages: Page[], label: RegExp, known: RegExp, vessel: string) {
+  for (const values of labelled(pages, label)) {
+    const ports = values.map(cleanPort).filter((port) => port && squash(port) !== squash(vessel));
+    const port = ports.find((value) => known.test(value)) ?? ports[0];
+    if (port) return port;
+  }
+  return "";
+}
+
+/** Without a label: a well-known port in the upper half of page 1, only when there is no doubt. */
+function knownPort(page: Page, known: RegExp, vessel: string) {
+  const hits = page.segments.filter(
+    (s) => s.y > 0.2 && s.y < 0.55 && known.test(cleanPort(s.text))
+  );
+  if (new Set(hits.map((s) => portCity(s.text))).size === 1) return cleanPort(hits[0].text);
+  // The port of loading is printed next to the vessel; the place of receipt is not.
+  const ship = vessel && page.segments.find((s) => cleanVessel(s.text) === vessel);
+  const beside = ship ? hits.filter((s) => Math.abs(s.y - ship.y) < 0.006) : [];
+  return beside.length === 1 ? cleanPort(beside[0].text) : "";
+}
+
+const ON_BOARD =
+  /^(DATE )?((CLEAN )?(SHIPPED|LADEN) ON[- ]?BOARD|ON[- ]?BOARD DATE|DATE OF (SHIPMENT|SAILING)|SAILING DATE|ETD\b)( ?DATE)?/i;
+
+function findEtd(pages: Page[]) {
+  for (const values of labelled(pages, ON_BOARD)) {
+    for (const value of values) {
+      const date = value.length <= 60 ? readDate(value) : "";
+      if (date) return date;
+    }
+  }
+  // "10 DEC 2026 SHIPPED ON BOARD"
+  for (const { text } of pages.flatMap((page) => page.segments)) {
+    if (text.length <= 60 && /ON[- ]?BOARD/i.test(text) && readDate(text)) return readDate(text);
+  }
+  return "";
+}
+
+// ── freight terms ───────────────────────────────────────────────────────────
+
+const FREIGHT_WORDS =
+  /\bFREIGHT\b[ :.&A-Z]{0,20}?\b(PRE[- ]?PAID|COLLECT|ARRANGED)\b|\bAS ARRANGED\b/;
+
+/**
+ * The team enters all of these as Freight Prepaid: "As arranged", "Freight
+ * arranged", "Freight prepaid" and "Freight collect".
+ */
+function findFreightTerms(pages: Page[], options: string[]) {
+  const option = options.find((item) => /PRE[- ]?PAID/.test(upper(item))) ?? "";
+  // Long lines are printed conditions, not this shipment's terms.
+  const found = pages
+    .flatMap((page) => page.segments)
+    .map((s) => upper(s.text))
+    .filter((text) => text.length <= 60)
+    .map((text) => text.match(FREIGHT_WORDS)?.[0] ?? "")
+    .filter(Boolean);
+  const printed = found.find((words) => !words.includes("COLLECT")) ?? found[0] ?? "";
+  return { printed, option: printed ? option : "" };
 }
 
 // ── parties ─────────────────────────────────────────────────────────────────
@@ -347,6 +476,74 @@ function findConsignee(pages: Page[], kyc: BlMasters["kyc"]) {
     printed,
     onlyOwn: !printed && named.some(isOwnCompany),
   };
+}
+
+// ── house BL issuer ─────────────────────────────────────────────────────────
+
+const COMPANY = /\b(CO|LTD|LIMITED|INC|CORP|CORPORATION|LLC|GMBH|PTE|SDN|BHD)\b/;
+const FORWARDER =
+  /LOGISTIC|FORWARD|FREIGHT|SHIPPING|TRANSPORT|CARGO|SUPPLY ?CHAIN|EXPRESS|CONSOLIDAT|OCEAN|MARITIME|LINES?\b|INTERNATIONAL|INT'?L/;
+const SIGNATURE = /^((SIGNED )?FOR (AND )?ON BEHALF OF|SIGNED (FOR|BY)|ON BEHALF OF|ISSUED BY)\b[ :]*(THE CARRIER\b)?[ :]*/i;
+
+/** The company on the letterhead or in the signature, never one of the parties. */
+function findIssuer(pages: Page[]) {
+  const page = pages[0];
+  const companyIn = (text: string) => {
+    const value = upper(text)
+      .replace(SIGNATURE, "")
+      .replace(/^(AS )?(AGENTS? (FOR|OF)|CARRIER)\b[ :]*/, "")
+      .replace(/^[^A-Z]+|[\s,;:]+$/g, "");
+    if (value.length < 8 || value.length > 80 || !COMPANY.test(value) || !FORWARDER.test(value)) return "";
+    return isOwnCompany(value) || namesCarrier(value) ? "" : value;
+  };
+  // Shipper, consignee and notify party are on the left; the delivery agent is under its own label.
+  const agentLabels = page.segments.filter((s) =>
+    /DELIVERY AGENT|AGENT AT (DESTINATION|PORT)|(DELIVERY OF (THE )?(GOODS|CARGO)|DELIVERY).{0,20}APPLY|PLEASE APPLY TO|DESTINATION AGENT/i.test(s.text)
+  );
+  const parties = new Set(partyNames(page).map(companyKey));
+  const isParty = (s: Segment) =>
+    (s.x < 0.2 && s.y > 0.04 && s.y < 0.34) ||
+    parties.has(companyKey(s.text)) ||
+    agentLabels.some((label) => s.y >= label.y - 0.004 && s.y < label.y + 0.05 && Math.abs(s.x - label.x) < 0.1);
+
+  const free = page.segments.filter((s) => !isParty(s));
+  const letterhead = free.filter((s) => s.y < 0.3).sort((a, b) => b.h - a.h || a.y - b.y);
+  const signature = free.filter((s) => s.y > 0.7).sort((a, b) => a.y - b.y);
+  for (const segment of [...letterhead, ...signature]) {
+    const company = companyIn(segment.text);
+    if (company) return company;
+  }
+  return "";
+}
+
+/** "SHENZHEN HANS LOGISTICS CO., LTD" → ["HANS", "LOGISTICS", …]: the city says little. */
+function nameWords(company: string) {
+  const words = upper(company).replace(/[^A-Z0-9&]+/g, " ").trim().split(" ");
+  while (words.length > 1 && (FOREIGN_PORTS.test(words[0]) || /^(CHINA|JIANGSU|ZHEJIANG|GUANGDONG|FUJIAN|SHANDONG)$/.test(words[0]))) {
+    words.shift();
+  }
+  return words;
+}
+
+/**
+ * The name the team already uses for this company in other jobs ("WIN ASIA" for
+ * "WIN ASIA LOGISTICS CO., LTD"), else the name as printed.
+ */
+export function usualAgentName(company: string, used: string[]) {
+  const printed = nameWords(company).join(" ");
+  const counts = new Map<string, { name: string; words: string; jobs: number }>();
+  for (const name of used) {
+    // "V STAR / PROSTAR" names two companies.
+    if (name.includes("/")) continue;
+    const words = nameWords(name).join(" ");
+    if (words.length < 4 || FOREIGN_PORTS.test(words) || INDIAN_PORTS.test(words)) continue;
+    if (!`${printed} `.startsWith(`${words} `)) continue;
+    const entry = counts.get(words) ?? { name: upper(name), words, jobs: 0 };
+    entry.jobs += 1;
+    counts.set(words, entry);
+  }
+  const [best] = [...counts.values()].sort((a, b) => b.words.length - a.words.length || b.jobs - a.jobs);
+  return best?.name ?? company;
 }
 
 // ── the rest ────────────────────────────────────────────────────────────────
@@ -481,8 +678,8 @@ function findLocation(pages: Page[], masters: BlMasters) {
 // ── everything together ─────────────────────────────────────────────────────
 
 /** Newest learned layouts first: they hold the team's own corrections. */
-function matchFormat(page: Page, learned: BlFormat[]) {
-  return [...learned, ...BUILT_IN_FORMATS].find((format) => {
+function matchFormats(page: Page, learned: BlFormat[]) {
+  return [...learned, ...BUILT_IN_FORMATS].filter((format) => {
     if (!labelsMatch(page, format)) return false;
     const { mbl, hbl, vesselName } = format.spots;
     return (
@@ -503,12 +700,21 @@ export function parseBl(
   const text = upper(pages.flatMap((page) => page.segments.map((s) => s.text)).join("\n"));
   const at = (spot?: { x: number; y: number }) => (spot && segmentAt(first, spot)?.text) ?? "";
 
-  const format = matchFormat(first, learned);
+  const formats = matchFormats(first, learned);
+  const format = formats[0];
+  // Layouts learned in Import have no ports, so any matching layout may give them.
+  const portAt = (key: "pol" | "pod") => {
+    for (const { spots } of formats) {
+      const port = cleanPort(at(spots[key]));
+      if (port) return port;
+    }
+    return "";
+  };
   let mbl = blNumberIn(at(format?.spots.mbl)) || labelledNumber(pages, MBL_LABEL);
   let hbl = blNumberIn(at(format?.spots.hbl)) || labelledNumber(pages, HBL_LABEL);
   if (!mbl && !hbl) {
     const number = labelledNumber(pages, BL_LABEL) || topRightNumber(first);
-    const fromLiner = !!findLiner("", number) || CARRIERS.test(text);
+    const fromLiner = !!findLiner("", number) || namesCarrier(text);
     if (number && !fromLiner && /\b(LOGISTICS|FORWARD(ER|ING)|FREIGHT|TRANSITOS?)\b/.test(upper(first.segments.filter((s) => s.x > 0.45 && s.y < 0.3).map((s) => s.text).join("\n")))) {
       hbl = number;
     } else {
@@ -538,6 +744,8 @@ export function parseBl(
     notes.push(OWN_COMPANY_ONLY);
   }
   const place = findLocation(pages, masters);
+  const vesselName = cleanVessel(at(format?.spots.vesselName)) || findVessel(pages, masters.vessels);
+  const freight = findFreightTerms(pages, masters.tradeTerms);
   const air = first.segments.some((s) => /^AIR ?WAY ?BILL\b|^MAWB\b/i.test(s.text));
   if (pages.some((page) => page.ocr)) {
     notes.push("This was read from a picture, so check the numbers letter by letter.");
@@ -555,7 +763,7 @@ export function parseBl(
         : "",
     blType: findBlType(pages, fileName, masters.blTypes),
     tradeTerms: findTradeTerms(pages, masters.tradeTerms),
-    vesselName: cleanVessel(at(format?.spots.vesselName)) || findVessel(pages, masters.vessels),
+    vesselName,
     eta: findEta(pages),
     descriptionOfGoods: findGoods(pages),
     containers: air ? [] : containers,
@@ -563,6 +771,19 @@ export function parseBl(
     consigneeOnDocument: consignee.printed,
     locationType: place.type,
     locationName: place.name,
+    pol:
+      portAt("pol") ||
+      labelledPort(pages, /^PORT OF LOADING\b|^LOADING PORT\b|^POL\b/i, FOREIGN_PORTS, vesselName) ||
+      knownPort(first, FOREIGN_PORTS, vesselName),
+    pod:
+      portAt("pod") ||
+      labelledPort(pages, /^PORT OF DISCHARGE\b|^DISCHARGE PORT\b|^POD\b/i, INDIAN_PORTS, vesselName) ||
+      knownPort(first, INDIAN_PORTS, ""),
+    etd: findEtd(pages),
+    freightOnDocument: freight.printed,
+    freightTerms: freight.option,
+    liner: findLinerName(text, mbl, formats),
+    agent: findIssuer(pages),
     notes,
   };
 }
@@ -618,6 +839,13 @@ export function mergeReadings(a: BlScanResult, b: BlScanResult, vessels: string[
     consigneeOnDocument: a.consigneeOnDocument || b.consigneeOnDocument,
     locationType: place.locationType,
     locationName: place.locationName,
+    pol: a.pol || b.pol,
+    pod: a.pod || b.pod,
+    etd: a.etd || b.etd,
+    freightOnDocument: a.freightOnDocument || b.freightOnDocument,
+    freightTerms: a.freightTerms || b.freightTerms,
+    liner: a.liner || b.liner,
+    agent: a.agent || b.agent,
     notes: [...notes],
   };
 }
@@ -630,8 +858,8 @@ export function mergeReadings(a: BlScanResult, b: BlScanResult, vessels: string[
  */
 export function learnFormat(
   pages: Page[],
-  saved: { mbl: string; hblNumbers: string[]; vesselName: string },
-  read: Pick<BlScanResult, "mbl" | "hblNumbers" | "vesselName">
+  saved: { mbl: string; hblNumbers: string[]; vesselName: string; pol?: string; pod?: string },
+  read: Pick<BlScanResult, "mbl" | "hblNumbers" | "vesselName" | "pol" | "pod">
 ): BlFormat | null {
   const page = pages[0];
   if (!page) return null;
@@ -647,15 +875,35 @@ export function learnFormat(
   const hbl = saved.hblNumbers.map((number) => spotOf(number, blNumberIn)).find(Boolean);
   const vesselName = spotOf(saved.vesselName, cleanVessel);
 
+  const portSpot = (value = "") => {
+    const city = squash(portCity(value));
+    const hits = page.segments
+      .filter((s) => city.length > 2 && squash(portCity(s.text)) === city)
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    // Also printed as place of receipt: the port of loading is the one next to the vessel.
+    const hit = hits.find((s) => vesselName && Math.abs(s.y - vesselName.y) < 0.006) ?? hits[0];
+    return hit && { x: round(hit.x), y: round(hit.y) };
+  };
+  const pol = portSpot(saved.pol);
+  const pod = portSpot(saved.pod);
+
   const same = (a: string, b: string) => squash(a) === squash(b);
   const improves =
     (mbl && !same(saved.mbl, read.mbl)) ||
     (hbl && !saved.hblNumbers.some((n) => read.hblNumbers.some((r) => same(n, r)))) ||
-    (vesselName && !same(saved.vesselName, read.vesselName));
+    (vesselName && !same(saved.vesselName, read.vesselName)) ||
+    (pol && !same(portCity(saved.pol ?? ""), portCity(read.pol))) ||
+    (pod && !same(portCity(saved.pod ?? ""), portCity(read.pod)));
   if (!improves || (!mbl && !hbl)) return null;
   return {
     name: "Learned",
-    spots: { ...(mbl && { mbl }), ...(hbl && { hbl }), ...(vesselName && { vesselName }) },
+    spots: {
+      ...(mbl && { mbl }),
+      ...(hbl && { hbl }),
+      ...(vesselName && { vesselName }),
+      ...(pol && { pol }),
+      ...(pod && { pod }),
+    },
     labels: findFormLabels(page),
   };
 }

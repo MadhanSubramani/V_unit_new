@@ -55,7 +55,6 @@ import {
 import { exportFreightForwardToExcel } from "@/lib/freightForward/exportFreightForwardExcel";
 import {
   emptyContainer,
-  formatContainersDisplay,
   getContainersFromRecord,
   getOceanFreightPerContainer,
   getTotalOceanFreight,
@@ -83,6 +82,8 @@ import { Sez } from "@/types/sez";
 import WorkflowTimeline from "@/components/WorkflowTimeline";
 import { canEditAppModule, type ImportSessionUser } from "@/lib/import/permissions";
 import ProformaDialog from "@/components/freightForward/ProformaDialog";
+import { useFreightBlScan } from "@/components/freightForward/useFreightBlScan";
+import { ImportContainersCell } from "@/components/import/ImportJobTableCells";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { Kyc } from "@/types/kyc";
 import { BusyLabel, CountSkeleton, ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
@@ -433,6 +434,24 @@ export default function FreightForwardPage() {
   const [existingCreditNoteDoc, setExistingCreditNoteDoc] = useState<FreightForwardDocument | undefined>();
   const [existingPaymentDateDoc, setExistingPaymentDateDoc] = useState<FreightForwardDocument | undefined>();
   const [existingDebitDocs, setExistingDebitDocs] = useState<FreightForwardDocument[]>([]);
+
+  // ── BL scan (new jobs only) ───────────────────────────────────────────────
+  const {
+    scanning,
+    scanStatus,
+    isWaitingForScan,
+    startScan,
+    undoScan,
+    resetScans,
+    learnScans,
+  } = useFreightBlScan({
+    form,
+    setForm,
+    onFilled: () => {
+      setErrors({});
+      setSubmitError("");
+    },
+  });
 
   // ── Delete ────────────────────────────────────────────────────────────────
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -788,6 +807,7 @@ const handleStatusUpdate = async (
   };
 
   const resetDocumentFiles = () => {
+    resetScans();
     setMblFiles([]);
     setHblFiles([]);
     setBilledAmountFile(null);
@@ -860,7 +880,7 @@ const handleStatusUpdate = async (
 
   // ── Form helpers ──────────────────────────────────────────────────────────
   const fieldClass = (key: string) =>
-    `w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${errors[key]
+    `w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${isWaitingForScan(key) ? "bl-scan-field " : ""}${errors[key]
       ? "border-red-400 focus:ring-red-100"
       : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
     }`;
@@ -946,7 +966,7 @@ const handleStatusUpdate = async (
   };
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving || scanning) return;
     setSubmitError("");
     if (!canEdit) {
       setSubmitError("You have view-only access to Freight Forward.");
@@ -1100,6 +1120,7 @@ const handleStatusUpdate = async (
         await updateFreightForward(selected.id, payload as Partial<FreightForwardFormData>, username);
       } else {
         await createFreightForward(payload as FreightForwardFormData, username);
+        learnScans(form, username);
       }
       closeDrawer();
       await reload();
@@ -1293,6 +1314,92 @@ const handleStatusUpdate = async (
       )}
 
       <div className="mt-4 space-y-4">
+        <FormSection title="Bill of Lading" description="MBL, HBL and BL type details.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div data-field="mbl">
+              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                MBL <span className="text-red-500">*</span>
+              </label>
+              <input
+                value={form.mbl}
+                onChange={(e) => {
+                  setForm({ ...form, mbl: e.target.value });
+                  clearError("mbl");
+                }}
+                className={fieldClass("mbl")}
+              />
+              {errors.mbl && <p className="mt-1 text-[11px] text-red-500">{errors.mbl}</p>}
+              <div className="mt-2">
+                <MultiDocumentFileUpload
+                  files={mblFiles}
+                  existingFiles={existingMblDocs}
+                  onFilesAdd={(f) => {
+                    setMblFiles((prev) => [...prev, ...f]);
+                    if (drawerMode === "add") f.forEach((file) => void startScan(file, false));
+                  }}
+                  onFileRemove={(i) => {
+                    undoScan(mblFiles[i]);
+                    setMblFiles((prev) => prev.filter((_, idx) => idx !== i));
+                  }}
+                  onExistingRemove={(i) => setExistingMblDocs((prev) => prev.filter((_, idx) => idx !== i))}
+                />
+              </div>
+            </div>
+            <div data-field="hbl">
+              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                HBL <span className="text-red-500">*</span>
+              </label>
+              <input
+                value={form.hbl}
+                onChange={(e) => {
+                  setForm({ ...form, hbl: e.target.value });
+                  clearError("hbl");
+                }}
+                className={fieldClass("hbl")}
+              />
+              {errors.hbl && <p className="mt-1 text-[11px] text-red-500">{errors.hbl}</p>}
+              <div className="mt-2">
+                <MultiDocumentFileUpload
+                  files={hblFiles}
+                  existingFiles={existingHblDocs}
+                  onFilesAdd={(f) => {
+                    setHblFiles((prev) => [...prev, ...f]);
+                    if (drawerMode === "add") f.forEach((file) => void startScan(file, true));
+                  }}
+                  onFileRemove={(i) => {
+                    undoScan(hblFiles[i]);
+                    setHblFiles((prev) => prev.filter((_, idx) => idx !== i));
+                  }}
+                  onExistingRemove={(i) => setExistingHblDocs((prev) => prev.filter((_, idx) => idx !== i))}
+                />
+              </div>
+            </div>
+          </div>
+
+          {drawerMode === "add" && !mblFiles.length && !hblFiles.length && (
+            <p className="text-[11px] text-zinc-400">
+              Attach the MBL or HBL (PDF or image) and the job details are filled for you.
+            </p>
+          )}
+          {scanStatus}
+
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600">BL Type</label>
+            <select
+              value={form.blType ?? ""}
+              onChange={(e) => setForm({ ...form, blType: e.target.value })}
+              className={fieldClass("blType")}
+            >
+              <option value="">Select BL type</option>
+              {blTypes.map((item) => (
+                <option key={item.id} value={item.value}>
+                  {item.value}
+                </option>
+              ))}
+            </select>
+          </div>
+        </FormSection>
+
         <FormSection title="Job Reference" description="Job identity and external reference numbers.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -1370,73 +1477,6 @@ const handleStatusUpdate = async (
             >
               <option value="">Select trade terms</option>
               {tradeTermsList.map((item) => (
-                <option key={item.id} value={item.value}>
-                  {item.value}
-                </option>
-              ))}
-            </select>
-          </div>
-        </FormSection>
-
-        <FormSection title="Bill of Lading" description="MBL, HBL and BL type details.">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div data-field="mbl">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
-                MBL <span className="text-red-500">*</span>
-              </label>
-              <input
-                value={form.mbl}
-                onChange={(e) => {
-                  setForm({ ...form, mbl: e.target.value });
-                  clearError("mbl");
-                }}
-                className={fieldClass("mbl")}
-              />
-              {errors.mbl && <p className="mt-1 text-[11px] text-red-500">{errors.mbl}</p>}
-              <div className="mt-2">
-                <MultiDocumentFileUpload
-                  files={mblFiles}
-                  existingFiles={existingMblDocs}
-                  onFilesAdd={(f) => setMblFiles((prev) => [...prev, ...f])}
-                  onFileRemove={(i) => setMblFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                  onExistingRemove={(i) => setExistingMblDocs((prev) => prev.filter((_, idx) => idx !== i))}
-                />
-              </div>
-            </div>
-            <div data-field="hbl">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
-                HBL <span className="text-red-500">*</span>
-              </label>
-              <input
-                value={form.hbl}
-                onChange={(e) => {
-                  setForm({ ...form, hbl: e.target.value });
-                  clearError("hbl");
-                }}
-                className={fieldClass("hbl")}
-              />
-              {errors.hbl && <p className="mt-1 text-[11px] text-red-500">{errors.hbl}</p>}
-              <div className="mt-2">
-                <MultiDocumentFileUpload
-                  files={hblFiles}
-                  existingFiles={existingHblDocs}
-                  onFilesAdd={(f) => setHblFiles((prev) => [...prev, ...f])}
-                  onFileRemove={(i) => setHblFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                  onExistingRemove={(i) => setExistingHblDocs((prev) => prev.filter((_, idx) => idx !== i))}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">BL Type</label>
-            <select
-              value={form.blType ?? ""}
-              onChange={(e) => setForm({ ...form, blType: e.target.value })}
-              className={fieldClass("blType")}
-            >
-              <option value="">Select BL type</option>
-              {blTypes.map((item) => (
                 <option key={item.id} value={item.value}>
                   {item.value}
                 </option>
@@ -1966,8 +2006,8 @@ const handleStatusUpdate = async (
 
       <div className="mt-5 flex gap-2">
         <button onClick={closeDrawer} className="flex-1 rounded-xl border border-zinc-200 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50">Cancel</button>
-        <button onClick={handleSave} disabled={saving} className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50">
-          {saving ? <BusyLabel>Saving...</BusyLabel> : "Save"}
+        <button onClick={handleSave} disabled={saving || scanning} className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50">
+          {saving ? <BusyLabel>Saving...</BusyLabel> : scanning ? "Reading BL…" : "Save"}
         </button>
       </div>
     </div>
@@ -2565,7 +2605,7 @@ const handleStatusUpdate = async (
                       <td className="px-4 py-3 text-zinc-600">{item.clientName || "—"}</td>
                       <td className="px-4 py-3 text-zinc-600">{item.mbl}</td>
                       <td className="px-4 py-3 text-zinc-600">{item.hbl}</td>
-                      <td className="px-4 py-3 text-zinc-600">{formatContainersDisplay(item)}</td>
+                      <ImportContainersCell item={item} className="px-4! py-3! text-zinc-600" />
                       <td className="px-4 py-3">
                         <span className="rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-700">
                           {getFreightListStatusLabel(item.statusTimeline)}
