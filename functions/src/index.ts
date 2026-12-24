@@ -39,6 +39,7 @@ type ProfileInput = {
   moduleAccess?: Record<string, unknown>;
   importCfsNames?: string[];
   importSezNames?: string[];
+  allowDuplicateMbl?: boolean;
 };
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -108,6 +109,9 @@ function cleanProfile(input: ProfileInput, partial: boolean) {
   }
   if (!partial || input.moduleAccess !== undefined) {
     profile.moduleAccess = cleanModuleAccess(input.moduleAccess);
+  }
+  if (!partial || input.allowDuplicateMbl !== undefined) {
+    profile.allowDuplicateMbl = input.allowDuplicateMbl === true;
   }
   return profile;
 }

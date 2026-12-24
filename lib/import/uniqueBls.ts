@@ -24,8 +24,10 @@ export async function findDuplicateBlConflict(input: {
   hbl?: string;
   hblEntries?: { number?: string }[];
   excludeId?: string;
+  /** Skip the MBL match (users allowed to repeat an MBL). HBL is still checked. */
+  allowDuplicateMbl?: boolean;
 }): Promise<string | null> {
-  const mbl = norm(input.mbl);
+  const mbl = input.allowDuplicateMbl ? "" : norm(input.mbl);
   const hbls = new Set(collectHblNumbers(input));
   if (!mbl && !hbls.size) return null;
 

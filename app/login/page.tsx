@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { loginWithCredentials, storeSessionProfile, waitForAuthUser } from "@/lib/auth";
 import { IS_DEV_DB } from "@/lib/firebaseEnv";
 import ForgotPasswordPanel from "@/components/auth/ForgotPasswordPanel";
+import SantaCap from "@/components/shared/SantaCap";
 import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Ship, User, Workflow, Zap } from "lucide-react";
 
 export default function LoginPage() {
@@ -74,7 +75,8 @@ export default function LoginPage() {
         <div aria-hidden className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-violet-500/20 blur-3xl" />
 
         <div className="relative flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white p-2 shadow-lg">
+          <div className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white p-2 shadow-lg">
+            <SantaCap className="-left-2.5 -top-3 h-7 w-7" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/v-unit-logo.svg" alt="" width={28} height={28} className="h-7 w-7" />
           </div>
@@ -122,7 +124,8 @@ export default function LoginPage() {
 
         <div className="relative w-full max-w-sm animate-pop-in">
           <div className="mb-7">
-            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-2.5 shadow-sm ring-1 ring-zinc-200/80 lg:hidden">
+            <div className="relative mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-2.5 shadow-sm ring-1 ring-zinc-200/80 lg:hidden">
+              <SantaCap className="-left-3 -top-3.5 h-9 w-9" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/v-unit-logo.svg" alt="V Unit Logistics" width={36} height={36} className="h-9 w-9" />
             </div>

@@ -5,7 +5,9 @@ import { Plus, X } from "lucide-react";
 import FileInputWithClip from "@/components/import/FileInputWithClip";
 import {
   HblDraft,
+  ImportHblField,
   ImportJobShipmentBlock,
+  ImportMblField,
 } from "@/components/import/ImportJobShipmentBlock";
 import {
   appendImportOtherDocuments,
@@ -13,6 +15,7 @@ import {
   updateFreightForward,
 } from "@/lib/freightForward/freightForward";
 import { findDuplicateBlConflict } from "@/lib/import/uniqueBls";
+import { readSessionProfile } from "@/lib/auth";
 import {
   emptyContainer,
   getContainersFromRecord,
@@ -23,6 +26,7 @@ import { getCfsList } from "@/lib/cfs/cfs";
 import { getSezList } from "@/lib/sez/sez";
 import { getConfigByCategory } from "@/lib/configurations/configurations";
 import ConfigTypeahead from "@/components/import/ConfigTypeahead";
+import { LINER_NAMES } from "@/lib/freightForward/liners";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
 import { uploadDocument } from "@/lib/kyc/uploadDocument";
@@ -266,7 +270,12 @@ export default function ImportJobEditDrawer({
     if (readOnly || !item.id || !validate()) return;
     setSaving(true);
     try {
+      // An MBL that is not being changed never blocks the save.
+      const mblUnchanged =
+        form.mbl?.trim().toLowerCase() === (item.mbl ?? "").trim().toLowerCase();
       const duplicate = await findDuplicateBlConflict({
+        allowDuplicateMbl:
+          mblUnchanged || readSessionProfile()?.allowDuplicateMbl === true,
         mbl: form.mbl,
         hblEntries: hblDrafts.map((draft) => ({ number: draft.number })),
         excludeId: item.id,
@@ -508,9 +517,11 @@ export default function ImportJobEditDrawer({
             </label>
             <label className="block space-y-1.5 text-xs">
               <span className="font-medium text-zinc-700">Liner</span>
-              <input
+              <ConfigTypeahead
                 value={form.liner ?? ""}
-                onChange={(e) => setForm({ ...form, liner: e.target.value })}
+                options={LINER_NAMES}
+                onChange={(value) => setForm({ ...form, liner: value })}
+                disabled={readOnly}
                 className={fieldClass("liner")}
               />
             </label>
@@ -632,10 +643,6 @@ export default function ImportJobEditDrawer({
           <ImportJobShipmentBlock
             mode={getShipmentMode(form)}
             loadType={getLoadType(form)}
-            mbl={form.mbl ?? ""}
-            mblFiles={mblFiles}
-            mblDocs={mblDocs}
-            hblDrafts={hblDrafts}
             containers={containers}
             containerSizes={containerSizes}
             containerTypes={containerTypes}
@@ -644,37 +651,6 @@ export default function ImportJobEditDrawer({
             readOnly={readOnly}
             onModeChange={(shipmentMode) => setForm({ ...form, shipmentMode })}
             onLoadTypeChange={(loadType) => setForm({ ...form, loadType })}
-            onMblChange={(value) => {
-              setForm({ ...form, mbl: value });
-              clearError("mbl");
-            }}
-            onMblFileChange={(file) => {
-              if (file) setMblFiles((current) => [...current, file]);
-            }}
-            onRemoveMblFile={(index) =>
-              setMblFiles((current) => current.filter((_, i) => i !== index))
-            }
-            onClearMblDoc={(url) => {
-              void deleteStorageFileByUrl(url);
-              setMblDocs((current) => current.filter((doc) => doc.url !== url));
-            }}
-            onHblChange={(index, next) => {
-              const items = [...hblDrafts];
-              items[index] = next;
-              setHblDrafts(items);
-            }}
-            onAddHbl={() =>
-              setHblDrafts((current) => [...current, { number: "", file: null }])
-            }
-            onRemoveHbl={(index) =>
-              setHblDrafts((current) => current.filter((_, i) => i !== index))
-            }
-            onClearHblFile={(index) => {
-              const items = [...hblDrafts];
-              void deleteStorageFileByUrl(items[index]?.existing?.url);
-              items[index] = { ...items[index], existing: undefined, file: null };
-              setHblDrafts(items);
-            }}
             onContainerChange={updateContainer}
             onAddContainer={() =>
               setForm({
@@ -691,7 +667,54 @@ export default function ImportJobEditDrawer({
               });
             }}
             onContainerBlur={(index, value) => setContainerError(index, value)}
-          />
+          >
+            <ImportMblField
+              mode={getShipmentMode(form)}
+              mbl={form.mbl ?? ""}
+              mblFiles={mblFiles}
+              mblDocs={mblDocs}
+              errors={errors}
+              fieldClass={fieldClass}
+              readOnly={readOnly}
+              onMblChange={(value) => {
+                setForm({ ...form, mbl: value });
+                clearError("mbl");
+              }}
+              onMblFileChange={(file) => {
+                if (file) setMblFiles((current) => [...current, file]);
+              }}
+              onRemoveMblFile={(index) =>
+                setMblFiles((current) => current.filter((_, i) => i !== index))
+              }
+              onClearMblDoc={(url) => {
+                void deleteStorageFileByUrl(url);
+                setMblDocs((current) => current.filter((doc) => doc.url !== url));
+              }}
+            />
+            <ImportHblField
+              mode={getShipmentMode(form)}
+              hblDrafts={hblDrafts}
+              fieldClass={fieldClass}
+              readOnly={readOnly}
+              onHblChange={(index, next) => {
+                const items = [...hblDrafts];
+                items[index] = next;
+                setHblDrafts(items);
+              }}
+              onAddHbl={() =>
+                setHblDrafts((current) => [...current, { number: "", file: null }])
+              }
+              onRemoveHbl={(index) =>
+                setHblDrafts((current) => current.filter((_, i) => i !== index))
+              }
+              onClearHblFile={(index) => {
+                const items = [...hblDrafts];
+                void deleteStorageFileByUrl(items[index]?.existing?.url);
+                items[index] = { ...items[index], existing: undefined, file: null };
+                setHblDrafts(items);
+              }}
+            />
+          </ImportJobShipmentBlock>
 
           {existingOtherDocs.length > 0 && (
             <div className="space-y-2 rounded-xl border border-zinc-200 p-3">

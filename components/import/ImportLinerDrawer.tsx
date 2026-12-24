@@ -1,14 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import FileInputWithClip from "@/components/import/FileInputWithClip";
 import {
   HblDraft,
+  ImportHblField,
   ImportJobShipmentBlock,
+  ImportMblField,
 } from "@/components/import/ImportJobShipmentBlock";
+import { BlScanDone, BlScanning } from "@/components/import/BlScanStatus";
+import {
+  applyBlScan,
+  applyHblScan,
+  applyHouseBlNumber,
+  type BlScan,
+  canScanBl,
+  consigneeOnly,
+  describeBlScan,
+  describeHblScan,
+  houseBlOnly,
+  learnFromJob,
+  removeBlScan,
+  removeHblScan,
+  scanBl,
+} from "@/lib/import/blScan";
 import { createImportLinerJob } from "@/lib/freightForward/freightForward";
 import { findDuplicateBlConflict } from "@/lib/import/uniqueBls";
+import { readSessionProfile } from "@/lib/auth";
 import {
   emptyContainer,
   getContainersFromRecord,
@@ -43,11 +62,30 @@ type OtherDocDraft = {
   file: File | null;
 };
 
+type FileScan = {
+  file: File;
+  /** A house BL: only its number and consignee are used. */
+  hbl: boolean;
+  /** Missing while the file is still being read. */
+  scan?: BlScan;
+  error?: string;
+};
+
 type Props = {
   onClose: () => void;
   onSaved: () => void;
   username: string;
 };
+
+const SCANNED_FIELDS = new Set([
+  "mbl",
+  "blType",
+  "tradeTerms",
+  "vesselName",
+  "eta",
+  "consignmentName",
+  "descriptionOfGoods",
+]);
 
 const emptyForm = (): Partial<FreightForwardFormData> => ({
   ezRefNumber: "",
@@ -83,6 +121,12 @@ export default function ImportLinerDrawer({
   const [saving, setSaving] = useState(false);
   const [mblFiles, setMblFiles] = useState<File[]>([]);
   const [hblDrafts, setHblDrafts] = useState<HblDraft[]>([]);
+  const [scans, setScans] = useState<FileScan[]>([]);
+  /** Files being read; one taken out (skipped or removed) has its result ignored. */
+  const activeScans = useRef(new Set<File>());
+  const pendingScans = scans.filter((entry) => !entry.scan && !entry.error);
+  const scanning = pendingScans.length > 0;
+  const scanningMbl = pendingScans.some((entry) => !entry.hbl);
   const [otherDocs, setOtherDocs] = useState<OtherDocDraft[]>([
     { name: "", file: null },
   ]);
@@ -125,8 +169,24 @@ export default function ImportLinerDrawer({
     };
   }, []);
 
+  /** Blank fields the scan may fill; they shimmer while it runs. */
+  const isWaitingForScan = (key: string) => {
+    if (key.startsWith("hbl.")) {
+      const draft = hblDrafts[Number(key.slice(4))];
+      return !draft?.number && pendingScans.some((entry) => entry.file === draft?.file);
+    }
+    if (!scanningMbl && key !== "consignmentName") return false;
+    if (key === "location") return !form.cfs && !form.sez;
+    if (key.startsWith("container")) {
+      return !form.containers?.some((item) => item.containerNumber);
+    }
+    return SCANNED_FIELDS.has(key) && !form[key as keyof FreightForwardFormData];
+  };
+
   const fieldClass = (key: string) =>
     `w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${
+      scanning && isWaitingForScan(key) ? "bl-scan-field " : ""
+    }${
       errors[key]
         ? "border-red-400 focus:ring-red-100"
         : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
@@ -192,6 +252,89 @@ export default function ImportLinerDrawer({
     if (field === "containerNumber") setContainerError(index, value);
   };
 
+  const startScan = async (file: File, hbl = false) => {
+    if (!canScanBl(file)) return;
+    activeScans.current.add(file);
+    setScans((current) => [...current, { file, hbl }]);
+    let outcome: Omit<FileScan, "file" | "hbl">;
+    try {
+      const scan = await scanBl(file);
+      outcome = { scan: hbl ? { ...scan, result: houseBlOnly(scan.result) } : scan };
+    } catch (error) {
+      console.error("scanBl", error);
+      outcome = {
+        error: error instanceof Error && error.message ? error.message : "Unable to read this file.",
+      };
+    }
+    // Skipped or removed while it was being read.
+    if (!activeScans.current.delete(file)) return;
+    const result = outcome.scan?.result;
+    if (result) {
+      setForm((current) => applyBlScan(current, result));
+      setHblDrafts((current) =>
+        hbl ? applyHouseBlNumber(current, file, result) : applyHblScan(current, result)
+      );
+      setErrors((current) => {
+        if (!hbl) return {};
+        const next = { ...current };
+        if (result.consignmentName) delete next.consignmentName;
+        return next;
+      });
+    }
+    setScans((current) =>
+      current.map((entry) => (entry.file === file ? { ...entry, ...outcome } : entry))
+    );
+  };
+
+  const dropScan = (file: File) => {
+    activeScans.current.delete(file);
+    setScans((current) => current.filter((entry) => entry.file !== file));
+  };
+
+  /** Take a file's scan away, with what it filled in. */
+  const undoScan = (file: File) => {
+    const undone = scans.find((entry) => entry.file === file);
+    const result = undone?.scan?.result;
+    if (result) {
+      const others = scans.flatMap((entry) =>
+        entry.file !== file && entry.scan ? [consigneeOnly(entry.scan.result)] : []
+      );
+      // Another attached BL may name the same consignee.
+      setForm((current) => others.reduce(applyBlScan, removeBlScan(current, result)));
+      if (!undone?.hbl) setHblDrafts((current) => removeHblScan(current, result));
+    }
+    dropScan(file);
+  };
+
+  const removeMblFile = (index: number) => {
+    undoScan(mblFiles[index]);
+    setMblFiles((current) => current.filter((_, i) => i !== index));
+  };
+
+  const renderScans = (hbl: boolean) =>
+    scans
+      .filter((entry) => entry.hbl === hbl)
+      .map(({ file, scan, error }, index) => {
+        if (scan) {
+          const summary = hbl
+            ? describeHblScan(
+                form,
+                hblDrafts.find((draft) => draft.file === file)?.number ?? "",
+                scan.result
+              )
+            : describeBlScan(form, hblDrafts, scan.result);
+          return <BlScanDone key={index} {...summary} />;
+        }
+        if (error) {
+          return (
+            <p key={index} className="text-[11px] text-amber-700">
+              {file.name}: {error} Please fill in the details yourself.
+            </p>
+          );
+        }
+        return <BlScanning key={index} fileName={file.name} onSkip={() => dropScan(file)} />;
+      });
+
   const validate = () => {
     const next: Record<string, string> = {};
     if (!form.consignmentName?.trim()) {
@@ -225,7 +368,9 @@ export default function ImportLinerDrawer({
     if (!validate()) return;
     setSaving(true);
     try {
+      const allowDuplicateMbl = readSessionProfile()?.allowDuplicateMbl === true;
       const duplicate = await findDuplicateBlConflict({
+        allowDuplicateMbl,
         mbl: form.mbl,
         hblEntries: hblDrafts.map((draft) => ({ number: draft.number })),
       });
@@ -296,7 +441,25 @@ export default function ImportLinerDrawer({
         importCompleted: false,
       };
 
-      await createImportLinerJob(payload, username || "Unknown");
+      await createImportLinerJob(payload, username || "Unknown", {
+        allowDuplicateMbl,
+      });
+      // Runs on after the form closes; a failure here must not affect the job.
+      const learnedBy = username || "Unknown";
+      for (const { file, scan, hbl } of scans) {
+        if (!scan) continue;
+        const draft = hblDrafts.find((item) => item.file === file);
+        const saved = hbl
+          ? { mbl: "", hblNumbers: draft ? [draft.number] : [], vesselName: "" }
+          : {
+              mbl: payload.mbl,
+              hblNumbers: hblDrafts.map((item) => item.number),
+              vesselName: payload.vesselName ?? "",
+            };
+        void learnFromJob(scan, saved, learnedBy).catch((error) =>
+          console.error("learnFromJob", error)
+        );
+      }
       onSaved();
       onClose();
     } catch (error) {
@@ -343,6 +506,63 @@ export default function ImportLinerDrawer({
               {errors.form}
             </p>
           )}
+
+          <div className="space-y-2">
+            <ImportMblField
+              mode={getShipmentMode(form)}
+              mbl={form.mbl ?? ""}
+              mblFiles={mblFiles}
+              errors={errors}
+              fieldClass={fieldClass}
+              requireMblFile
+              onMblChange={(value) => {
+                setForm({ ...form, mbl: value });
+                clearError("mbl");
+              }}
+              onRemoveMblFile={removeMblFile}
+              onMblFileChange={(file) => {
+                if (file) {
+                  setMblFiles((current) => [...current, file]);
+                  void startScan(file);
+                }
+                clearError("mblFile");
+              }}
+            />
+            {!mblFiles.length && (
+              <p className="text-[11px] text-zinc-400">
+                Attach the BL (PDF or image) and the details below are filled for you.
+              </p>
+            )}
+            {renderScans(false)}
+          </div>
+
+          <ImportHblField
+            mode={getShipmentMode(form)}
+            hblDrafts={hblDrafts}
+            fieldClass={fieldClass}
+            onHblChange={(index, next) => {
+              const items = [...hblDrafts];
+              const previous = items[index].file;
+              items[index] = next;
+              if (next.file !== previous && previous) {
+                // A number read from the replaced file goes with it.
+                const read = scans.find((entry) => entry.file === previous)?.scan?.result;
+                if (read?.hblNumbers[0] === next.number) items[index] = { ...next, number: "" };
+                undoScan(previous);
+              }
+              setHblDrafts(items);
+              if (next.file && next.file !== previous) void startScan(next.file, true);
+            }}
+            onAddHbl={() =>
+              setHblDrafts((current) => [...current, { number: "", file: null }])
+            }
+            onRemoveHbl={(index) => {
+              const { file } = hblDrafts[index];
+              setHblDrafts((current) => current.filter((_, i) => i !== index));
+              if (file) undoScan(file);
+            }}
+          />
+          {renderScans(true)}
 
           <label className="block space-y-1.5 text-xs">
             <span className="font-medium text-zinc-700">Job No</span>
@@ -543,39 +763,13 @@ export default function ImportLinerDrawer({
           <ImportJobShipmentBlock
             mode={getShipmentMode(form)}
             loadType={getLoadType(form)}
-            mbl={form.mbl ?? ""}
-            mblFiles={mblFiles}
-            hblDrafts={hblDrafts}
             containers={containers}
             containerSizes={containerSizes}
             containerTypes={containerTypes}
             errors={errors}
             fieldClass={fieldClass}
-            requireMblFile
             onModeChange={(shipmentMode) => setForm({ ...form, shipmentMode })}
             onLoadTypeChange={(loadType) => setForm({ ...form, loadType })}
-            onMblChange={(value) => {
-              setForm({ ...form, mbl: value });
-              clearError("mbl");
-            }}
-            onRemoveMblFile={(index) =>
-              setMblFiles((current) => current.filter((_, i) => i !== index))
-            }
-            onMblFileChange={(file) => {
-              if (file) setMblFiles((current) => [...current, file]);
-              clearError("mblFile");
-            }}
-            onHblChange={(index, next) => {
-              const items = [...hblDrafts];
-              items[index] = next;
-              setHblDrafts(items);
-            }}
-            onAddHbl={() =>
-              setHblDrafts((current) => [...current, { number: "", file: null }])
-            }
-            onRemoveHbl={(index) =>
-              setHblDrafts((current) => current.filter((_, i) => i !== index))
-            }
             onContainerChange={updateContainer}
             onAddContainer={() =>
               setForm({
@@ -665,11 +859,11 @@ export default function ImportLinerDrawer({
           </button>
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || scanning}
             onClick={() => void handleSave()}
             className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
           >
-            {saving ? <BusyLabel>Saving...</BusyLabel> : "Create Import Job"}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : scanning ? "Reading BL…" : "Create Import Job"}
           </button>
         </div>
       </div>

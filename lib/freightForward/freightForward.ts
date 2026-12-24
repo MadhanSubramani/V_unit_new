@@ -374,9 +374,11 @@ export async function createFreightForward(
  */
 export async function createImportLinerJob(
   data: FreightForwardFormData,
-  createdBy: string
+  createdBy: string,
+  options?: { allowDuplicateMbl?: boolean }
 ) {
   const duplicate = await findDuplicateBlConflict({
+    allowDuplicateMbl: options?.allowDuplicateMbl,
     mbl: data.mbl,
     hbl: data.hbl,
     hblEntries: data.hblEntries,

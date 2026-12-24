@@ -65,4 +65,6 @@ export interface ImportSessionUser {
   importCfsNames?: string[];
   /** SEZ names this user may act on in Import. Empty = all SEZ (legacy). */
   importSezNames?: string[];
+  /** May create Import jobs with an MBL that another job already has. */
+  allowDuplicateMbl?: boolean;
 }

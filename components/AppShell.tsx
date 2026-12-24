@@ -41,6 +41,7 @@ import {
   watchSessionProfile,
 } from "@/lib/auth";
 import AppUpdateBanner from "@/components/AppUpdateBanner";
+import SantaCap from "@/components/shared/SantaCap";
 import { LinkIcon, PageLoader } from "@/components/shared/Loader";
 
 const OPERATIONS_SUB = [
@@ -234,12 +235,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="shrink-0 border-b border-zinc-200/80 p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/v-unit-logo.svg"
-              alt="V Unit Logistics"
-              className={`shrink-0 ${collapsed ? "h-8 w-8" : "h-9 w-9"}`}
-            />
+            <span className="relative shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/v-unit-logo.svg"
+                alt="V Unit Logistics"
+                className={`block ${collapsed ? "h-8 w-8" : "h-9 w-9"}`}
+              />
+              <SantaCap
+                className={`-left-2 -top-2.5 ${collapsed ? "h-6 w-6" : "h-7 w-7"}`}
+              />
+            </span>
             {!collapsed && (
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-400">

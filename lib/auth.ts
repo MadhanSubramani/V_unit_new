@@ -45,6 +45,8 @@ export interface User {
   moduleAccess?: ModuleAccessMap;
   importCfsNames?: string[];
   importSezNames?: string[];
+  /** May create Import jobs with an MBL that another job already has. */
+  allowDuplicateMbl?: boolean;
 }
 
 const SESSION_KEY = "user";

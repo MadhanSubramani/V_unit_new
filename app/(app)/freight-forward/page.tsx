@@ -24,6 +24,7 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { getCfsList } from "@/lib/cfs/cfs";
 import { getConfigByCategory } from "@/lib/configurations/configurations";
 import ConfigTypeahead from "@/components/import/ConfigTypeahead";
+import { LINER_NAMES } from "@/lib/freightForward/liners";
 import {
   createFreightForward,
   softDeleteFreightForward,
@@ -988,7 +989,11 @@ const handleStatusUpdate = async (
       return result.items;
     };
 
-    if (normalizedMbl) {
+    // Jobs saved with a duplicate MBL (allowed per user) stay editable.
+    const mblUnchanged =
+      !!selected && (selected.mbl ?? "").trim().toLowerCase() === normalizedMbl;
+
+    if (normalizedMbl && !mblUnchanged) {
       const candidates = await findCandidates("mbl", form.mbl.trim());
       const conflict = candidates.find(
         (r) =>
@@ -1662,7 +1667,7 @@ const handleStatusUpdate = async (
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[11px] font-medium text-zinc-600">Liner</label>
-              <input value={form.liner ?? ""} onChange={(e) => setForm({ ...form, liner: e.target.value })} className={fieldClass("liner")} />
+              <ConfigTypeahead value={form.liner ?? ""} options={LINER_NAMES} onChange={(value) => setForm({ ...form, liner: value })} className={fieldClass("liner")} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-medium text-zinc-600">Agent</label>

@@ -39,6 +39,7 @@ const emptyUserForm = (): User => ({
     moduleAccess: {},
     importCfsNames: [],
     importSezNames: [],
+    allowDuplicateMbl: false,
 });
 
 /** Drops levels for modules that are no longer checked. */
@@ -287,6 +288,7 @@ export default function UsersPage() {
             moduleAccess: user.moduleAccess ?? {},
             importCfsNames: user.importCfsNames ?? [],
             importSezNames: user.importSezNames ?? [],
+            allowDuplicateMbl: user.allowDuplicateMbl === true,
         });
         setErrors({});
         setSubmitError("");
@@ -732,6 +734,14 @@ export default function UsersPage() {
                                     );
                                 })}
                             </div>
+                            <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-2 text-[11px] text-zinc-700">
+                                <input
+                                    type="checkbox"
+                                    checked={!!form.allowDuplicateMbl}
+                                    onChange={(e) => setForm({ ...form, allowDuplicateMbl: e.target.checked })}
+                                />
+                                Allow duplicate MBL entry
+                            </label>
                         </div>
 
                         {(form.importRoles ?? []).length > 0 && (

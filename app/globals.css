@@ -90,6 +90,59 @@ body {
   }
 }
 
+/* ---------- BL scan (Add Import Job) ---------- */
+@property --bl-scan-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes bl-scan-spin {
+  to {
+    --bl-scan-angle: 360deg;
+  }
+}
+@keyframes bl-scan-slide {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes bl-scan-sparkle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(0.72);
+  }
+}
+.bl-scan-frame {
+  background: conic-gradient(
+    from var(--bl-scan-angle),
+    #4285f4,
+    #9b72cb,
+    #d96570,
+    #f2a60c,
+    #9b72cb,
+    #4285f4
+  );
+  box-shadow: 0 6px 24px -8px rgb(155 114 203 / 0.55);
+  animation: bl-scan-spin 2.6s linear infinite;
+}
+.bl-scan-sparkle {
+  animation: bl-scan-sparkle 1.8s ease-in-out infinite;
+}
+.bl-scan-text {
+  background: linear-gradient(90deg, #4285f4, #9b72cb, #d96570, #9b72cb, #4285f4) 0 0 / 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: bl-scan-slide 2.4s linear infinite;
+}
+.bl-scan-line,
+.bl-scan-field {
+  background: linear-gradient(90deg, #e8f0fe, #d9c8f0, #fbdfe3, #e8f0fe) 0 0 / 200% 100%;
+  animation: bl-scan-slide 1.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
