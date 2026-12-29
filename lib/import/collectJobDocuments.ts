@@ -39,7 +39,8 @@ function withFallbackName(doc: FreightForwardDocument, fallback: string) {
 /**
  * Download-all order:
  * IGM, PRE ALLOT (invoice + packing list), MBL, HBL, OTHER SUPPORTING DOCS,
- * DO INVOICE, Z-CHECKLIST, Ewaybill, Z BE, T BE, DISPATCH ADVICE, TAX INVOICE
+ * DO INVOICE, Z-CHECKLIST, Ewaybill, Z BE, ETRANSHIPMENT, EGATEPASS, T BE,
+ * DISPATCH ADVICE, TAX INVOICE
  * (+ remaining section files after).
  */
 export function collectJobDocuments(item: FreightForward): FreightForwardDocument[] {
@@ -90,8 +91,17 @@ export function collectJobDocuments(item: FreightForward): FreightForwardDocumen
   normalizeAttachments(item.importInwardBoeAttachment).forEach((doc, index) =>
     push(docs, withFallbackName(doc, `Z BE${index ? `-${index + 1}` : ""}`))
   );
+  normalizeAttachments(item.importEtranshipmentAttachment).forEach((doc, index) =>
+    push(docs, withFallbackName(doc, `ETRANSHIPMENT${index ? `-${index + 1}` : ""}`))
+  );
+  normalizeAttachments(item.importEgatepassAttachment).forEach((doc, index) =>
+    push(docs, withFallbackName(doc, `EGATEPASS${index ? `-${index + 1}` : ""}`))
+  );
   normalizeAttachments(item.importTTypeBoeAttachment).forEach((doc, index) =>
     push(docs, withFallbackName(doc, `T BE${index ? `-${index + 1}` : ""}`))
+  );
+  normalizeAttachments(item.importTTypeEgatepassAttachment).forEach((doc, index) =>
+    push(docs, withFallbackName(doc, `T EGATEPASS${index ? `-${index + 1}` : ""}`))
   );
   normalizeAttachments(item.importDispatchAdviceAttachment).forEach((doc, index) =>
     push(

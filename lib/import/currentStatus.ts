@@ -1,7 +1,6 @@
 import { FreightForward } from "@/types/freightForward";
 import {
   getImportDoStatus,
-  getImportIgmStatus,
   getImportMovementStatus,
   isImportDoCompleted,
   isImportLinerCompleted,
@@ -32,8 +31,6 @@ import type { ImportModuleKey } from "@/lib/import/permissions";
 export function getImportLinerCurrentStatus(item: FreightForward) {
   if (isImportLinerCompleted(item)) return "Liner Complete";
   if (isImportDoCompleted(item)) return "DO Received";
-  if (getImportIgmStatus(item) === "inward") return "IGM Inward";
-  if (getImportIgmStatus(item) === "posted") return "IGM Posted";
   if (getImportMovementStatus(item) === "completed") return "Movement Accepted";
   if (getImportMovementStatus(item) === "accepted") return "Movement Requested";
   return "Movement Pending";

@@ -18,10 +18,10 @@ export default function ImportSectionProgress({
   return (
     <div className="border-t border-zinc-200 bg-zinc-50 px-4 py-3">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
           Module status
         </p>
-        <p className="text-[10px] font-medium text-zinc-500">
+        <p className="text-[11px] font-medium text-zinc-500">
           {done} / {steps.length} modules complete
         </p>
       </div>
@@ -89,28 +89,28 @@ function StatusTile({ step }: { step: ImportProgressStep }) {
           <span
             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
               step.complete
-                ? "bg-zinc-900 text-white"
+                ? "bg-primary text-white"
                 : "border border-zinc-300 bg-white"
             }`}
           >
             {step.complete ? <Check size={10} strokeWidth={3} /> : null}
           </span>
-          <p className="text-[11px] font-semibold text-zinc-800">{step.label}</p>
+          <p className="text-[12px] font-semibold text-zinc-800">{step.label}</p>
         </div>
         <p
-          className={`mt-1 text-[10px] font-medium ${
+          className={`mt-1 text-[11px] font-medium ${
             step.complete ? "text-zinc-800" : "text-zinc-500"
           }`}
         >
           {step.complete ? "Completed" : "Pending"}
         </p>
-        <p className="mt-0.5 truncate text-[10px] text-zinc-600">
+        <p className="mt-0.5 truncate text-[11px] text-zinc-600">
           Last updated by{" "}
           <span className="font-medium text-zinc-800">
             {step.updatedBy || "—"}
           </span>
         </p>
-        <p className="truncate text-[10px] text-zinc-400">{step.updatedAtLabel}</p>
+        <p className="truncate text-[11px] text-zinc-400">{step.updatedAtLabel}</p>
       </div>
       {open ? (
         <StatusHoverCard
@@ -163,12 +163,12 @@ function StatusHoverCard({
       className="overflow-y-auto rounded-xl border border-zinc-200 bg-white p-3 shadow-xl"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold text-zinc-900">{step.label}</p>
+        <p className="text-[12px] font-semibold text-zinc-900">{step.label}</p>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
             step.complete
-              ? "bg-zinc-900 text-white"
-              : "bg-zinc-100 text-zinc-600"
+              ? "bg-done-light text-[#166534]"
+              : "bg-[#fdefcf] text-[#92400e]"
           }`}
         >
           {step.complete ? "Completed" : "Pending"}
@@ -187,14 +187,14 @@ function StatusHoverCard({
 function DetailRow({ row }: { row: ImportProgressDetail }) {
   return (
     <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
         {row.label}
       </p>
-      <p className="mt-0.5 break-words text-[11px] font-medium text-zinc-800">
+      <p className="mt-0.5 break-words text-[12px] font-medium text-zinc-800">
         {row.value}
       </p>
       {(row.updatedBy || row.updatedAtLabel) && (
-        <p className="mt-0.5 text-[10px] text-zinc-500">
+        <p className="mt-0.5 text-[11px] text-zinc-500">
           {row.updatedBy ? (
             <>
               Updated by{" "}

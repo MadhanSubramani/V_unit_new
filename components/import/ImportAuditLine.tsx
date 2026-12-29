@@ -13,11 +13,11 @@ export default function ImportAuditLine({
   byLabel?: string;
 }) {
   if (!audit?.updatedBy) {
-    return <p className="mt-3 text-[11px] text-zinc-400">{emptyLabel}</p>;
+    return <p className="mt-3 text-[12px] text-zinc-400">{emptyLabel}</p>;
   }
 
   return (
-    <div className="mt-3 border-t border-zinc-200/70 pt-3 text-[11px] text-zinc-500">
+    <div className="mt-3 border-t border-zinc-200/70 pt-3 text-[12px] text-zinc-500">
       <p>
         {byLabel}{" "}
         <span className="font-medium text-zinc-800">{audit.updatedBy}</span>

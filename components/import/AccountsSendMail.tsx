@@ -42,21 +42,21 @@ export default function AccountsSendMail({
           type="button"
           disabled={!enabled}
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
         >
           <Mail size={13} />
           {item.importAccountsMailSentAt ? "Resend mail" : "Send mail"}
         </button>
         {!billingDone && (
-          <span className="text-[10px] text-zinc-500">Available after billing is completed.</span>
+          <span className="text-[11px] text-zinc-500">Available after billing is completed.</span>
         )}
       </div>
       {item.importAccountsMailSentAt ? (
         <div className="mt-1.5 space-y-1">
-          <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+          <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
             Mail sent
           </span>
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-[11px] text-zinc-500">
             Mailed to {sentTo.join(", ") || "consignee"} by {item.importAccountsMailSentBy || "—"} ·{" "}
             {formatImportAuditDate(item.importAccountsMailSentAt)}
           </p>
@@ -159,7 +159,7 @@ function SendMailDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-navy/40 p-4 backdrop-blur-sm"
       onClick={() => !sending && onClose()}
     >
       <div
@@ -171,8 +171,8 @@ function SendMailDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-100 px-5 py-4">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">Send documents to consignee</h3>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <h3 className="text-base font-bold text-zinc-900">Send documents to consignee</h3>
+            <p className="mt-0.5 text-[12px] text-zinc-500">
               Sent from the company Zoho mailbox with a zip of the documents below.
             </p>
           </div>
@@ -189,18 +189,18 @@ function SendMailDialog({
 
         {done ? (
           <div className="space-y-3 px-5 py-8 text-center">
-            <CheckCircle2 size={28} className="mx-auto text-zinc-900" />
+            <CheckCircle2 size={28} className="mx-auto text-done" />
             <p className="text-sm font-semibold text-zinc-900">
               {done.redirected ? "Test mail sent to the company mailbox" : IS_DEV_DB ? "Test mail sent" : "Mail sent"}
             </p>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[12px] text-zinc-500">
               {done.redirected ? "Would have gone to: " : "To: "}
               {done.to.join(", ")}
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="mt-2 rounded-lg border border-zinc-200 px-4 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
+              className="mt-2 rounded-lg border border-zinc-200 px-4 py-1.5 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50"
             >
               Close
             </button>
@@ -209,19 +209,19 @@ function SendMailDialog({
           <>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
               {IS_DEV_DB && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
                   Dev site: mail only reaches approved test addresses; anything else is redirected to the company mailbox, never to the customer.
                 </p>
               )}
 
               <section>
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">To</p>
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">To</p>
                 {emails === null ? (
-                  <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                  <p className="flex items-center gap-1.5 text-[12px] text-zinc-500">
                     <LoaderCircle size={13} className="animate-spin" /> Loading consignee emails…
                   </p>
                 ) : emails.length === 0 ? (
-                  <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                  <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
                     <AlertTriangle size={13} className="mt-px shrink-0" />
                     {kycFound
                       ? `No email saved on ${item.consignmentName || "the consignee"}'s KYC. Add one in KYC first.`
@@ -230,10 +230,10 @@ function SendMailDialog({
                 ) : (
                   <div className="space-y-1.5 rounded-lg border border-zinc-200 p-2.5">
                     {emails.map((email) => (
-                      <label key={email} className="flex items-center gap-2 text-[11px] text-zinc-800">
+                      <label key={email} className="flex items-center gap-2 text-[12px] text-zinc-800">
                         <input
                           type="checkbox"
-                          className="h-3.5 w-3.5 accent-zinc-900"
+                          className="h-3.5 w-3.5 accent-primary"
                           checked={selected.has(email)}
                           disabled={sending}
                           onChange={() => toggle(email)}
@@ -246,32 +246,32 @@ function SendMailDialog({
               </section>
 
               <section>
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Subject</p>
-                <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] font-medium text-zinc-800">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Subject</p>
+                <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[12px] font-medium text-zinc-800">
                   {subject || "—"}
                 </p>
               </section>
 
               <section>
-                <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                   <FileArchive size={12} /> Zip attachment · {fileCount} file{fileCount === 1 ? "" : "s"}
                 </p>
                 <ol className="divide-y divide-zinc-100 rounded-lg border border-zinc-200">
                   {groups.map((group, index) => (
                     <li key={group.label} className="flex items-start gap-2.5 px-3 py-2">
-                      <span className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded bg-zinc-900 text-[9px] font-bold text-white">
+                      <span className="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded bg-primary text-[10px] font-bold text-white">
                         {index + 1}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[11px] font-medium text-zinc-800">{group.label}</span>
+                        <span className="block text-[12px] font-medium text-zinc-800">{group.label}</span>
                         {group.docs.length ? (
                           group.docs.map((doc, docIndex) => (
-                            <span key={`${doc.url}-${docIndex}`} className="block truncate text-[10px] text-zinc-500">
+                            <span key={`${doc.url}-${docIndex}`} className="block truncate text-[11px] text-zinc-500">
                               {doc.name || "file"}
                             </span>
                           ))
                         ) : (
-                          <span className="block text-[10px] text-amber-700">Not uploaded — will be skipped</span>
+                          <span className="block text-[11px] text-amber-700">Not uploaded — will be skipped</span>
                         )}
                       </span>
                     </li>
@@ -280,7 +280,7 @@ function SendMailDialog({
               </section>
 
               {error && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-600">
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-600">
                   {error}
                 </p>
               )}
@@ -291,7 +291,7 @@ function SendMailDialog({
                 type="button"
                 onClick={onClose}
                 disabled={sending}
-                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[12px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
               >
                 Cancel
               </button>
@@ -299,7 +299,7 @@ function SendMailDialog({
                 type="button"
                 onClick={() => void send()}
                 disabled={sending || !selected.size || !fileCount}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
               >
                 {sending ? <LoaderCircle size={13} className="animate-spin" /> : <Mail size={13} />}
                 {sending ? "Sending…" : `Send to ${selected.size || 0}`}

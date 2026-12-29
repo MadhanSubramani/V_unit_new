@@ -21,6 +21,7 @@ export type BlScanResult = {
   blType: string;
   tradeTerms: string;
   vesselName: string;
+  voyageNo: string;
   /** YYYY-MM-DD, only when the document prints an arrival date. */
   eta: string;
   descriptionOfGoods: string;
@@ -310,8 +311,72 @@ export function cleanVessel(text: string) {
   return value;
 }
 
+/** A voyage number standing alone: W048, 0523W, "VOY. 2548 W". Never a date, BL or container number. */
+export function cleanVoyage(text: string) {
+  const value = upper(text)
+    .replace(/^[^A-Z0-9]+/, "")
+    .replace(/^VOY(AGE)?\b[ .:]*((NO|NUMBER)\b[ .:]*)?/, "")
+    .replace(/^V[. ] ?(?=\S*\d)/, "")
+    // Both directions printed: "0523W/0524E" is the first one.
+    .replace(/\s*\/.*$/, "")
+    .replace(/[^A-Z0-9]+$/, "")
+    .replace(/^(\S*\d) ([NSEW])$/, "$1$2");
+  if (!/^[A-Z0-9][A-Z0-9-]{1,9}$/.test(value)) return "";
+  const digits = value.match(/\d/g)?.length ?? 0;
+  if (!digits || digits > 6 || (value.length < 3 && digits < 2)) return "";
+  if (/^\d{1,4}-?([A-Z]{3}|\d{1,2})-\d{1,4}$|^\d{1,2}[A-Z]{3}\d{2,4}$/.test(value)) return "";
+  return value;
+}
+
+/** The voyage printed behind a vessel name: exactly what cleanVessel() cuts off. */
+export function voyageAfterVessel(text: string) {
+  const value = upper(text);
+  const behind =
+    value.match(/\bV(?:OY)?\.? ?(?=\S*\d)(.+)$/)?.[1] ??
+    value.match(/\/(.+)$/)?.[1] ??
+    value.match(/\s-\s+(\S+)$/)?.[1] ??
+    value.match(/\s((?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{3,})$/)?.[1] ??
+    "";
+  return cleanVoyage(behind);
+}
+
+const VESSEL_LABEL =
+  /^(OCEAN ?)?VESSEL( ?\/ ?VOY(AGE)?| AND VOYAGE)?( ?(NAME|NO|NUMBER))*\.?( \(see[^)]*\))?/i;
+const VOYAGE_LABEL = /^VOY(AGE)?\b\.?( ?(NO|NUMBER)\b)?\.?/i;
+
+function findVoyage(pages: Page[], vessel: string) {
+  const isVessel = (text: string) => !!vessel && cleanVessel(text) === vessel;
+  // Same box as the vessel: "WAN HAI 353 / W048".
+  const printed = [
+    ...pages.flatMap((page) => page.segments.map((s) => s.text)),
+    ...[...labelled(pages, VESSEL_LABEL)].flat(),
+  ].filter(isVessel);
+  for (const text of printed) {
+    const voyage = voyageAfterVessel(text);
+    if (voyage) return voyage;
+  }
+  // Its own box.
+  for (const values of labelled(pages, VOYAGE_LABEL)) {
+    for (const value of values) {
+      const voyage = isVessel(value) ? voyageAfterVessel(value) : cleanVoyage(value);
+      if (voyage) return voyage;
+    }
+  }
+  // No label: the next text right of the vessel, only when it can't be a plain number.
+  for (const page of pages) {
+    for (const ship of page.segments.filter((s) => isVessel(s.text))) {
+      const [next] = page.segments
+        .filter((s) => Math.abs(s.y - ship.y) < 0.006 && s.x > ship.x + 0.01)
+        .sort((a, b) => a.x - b.x);
+      const voyage = next && next.x - (ship.x + ship.w) < 0.2 ? cleanVoyage(next.text) : "";
+      if (/[A-Z]/.test(voyage)) return voyage;
+    }
+  }
+  return "";
+}
+
 function findVessel(pages: Page[], vessels: string[]) {
-  for (const values of labelled(pages, /^(OCEAN ?)?VESSEL( ?\/ ?VOY(AGE)?| AND VOYAGE)?( ?(NAME|NO|NUMBER))*\.?( \(see[^)]*\))?/i)) {
+  for (const values of labelled(pages, VESSEL_LABEL)) {
     for (const value of values) {
       const vessel = cleanVessel(value);
       if (vessel) return vessel;
@@ -710,6 +775,14 @@ export function parseBl(
     }
     return "";
   };
+  const voyageAt = () => {
+    for (const { spots } of formats) {
+      const text = at(spots.voyageNo);
+      const voyage = voyageAfterVessel(text) || cleanVoyage(text);
+      if (voyage) return voyage;
+    }
+    return "";
+  };
   let mbl = blNumberIn(at(format?.spots.mbl)) || labelledNumber(pages, MBL_LABEL);
   let hbl = blNumberIn(at(format?.spots.hbl)) || labelledNumber(pages, HBL_LABEL);
   if (!mbl && !hbl) {
@@ -764,6 +837,7 @@ export function parseBl(
     blType: findBlType(pages, fileName, masters.blTypes),
     tradeTerms: findTradeTerms(pages, masters.tradeTerms),
     vesselName,
+    voyageNo: voyageAt() || findVoyage(pages, vesselName),
     eta: findEta(pages),
     descriptionOfGoods: findGoods(pages),
     containers: air ? [] : containers,
@@ -810,6 +884,11 @@ export function mergeReadings(a: BlScanResult, b: BlScanResult, vessels: string[
       notes.add(`The vessel is not clear (${a.vesselName} or ${b.vesselName}). Please select it.`);
     }
   }
+  let voyageNo = a.voyageNo || b.voyageNo;
+  if (a.voyageNo && b.voyageNo && squash(a.voyageNo) !== squash(b.voyageNo)) {
+    voyageNo = "";
+    notes.add(`The voyage number is not clear (${a.voyageNo} or ${b.voyageNo}). Please type it.`);
+  }
   // The check digit already proves these, so either reading will do.
   const containers = a.containers.map((item) => {
     const other = b.containers.find((entry) => entry.containerNumber === item.containerNumber);
@@ -832,6 +911,7 @@ export function mergeReadings(a: BlScanResult, b: BlScanResult, vessels: string[
     blType: a.blType || b.blType,
     tradeTerms: a.tradeTerms || b.tradeTerms,
     vesselName,
+    voyageNo,
     eta: a.eta || b.eta,
     descriptionOfGoods: a.descriptionOfGoods || b.descriptionOfGoods,
     containers,
@@ -858,14 +938,21 @@ export function mergeReadings(a: BlScanResult, b: BlScanResult, vessels: string[
  */
 export function learnFormat(
   pages: Page[],
-  saved: { mbl: string; hblNumbers: string[]; vesselName: string; pol?: string; pod?: string },
-  read: Pick<BlScanResult, "mbl" | "hblNumbers" | "vesselName" | "pol" | "pod">
+  saved: {
+    mbl: string;
+    hblNumbers: string[];
+    vesselName: string;
+    voyageNo?: string;
+    pol?: string;
+    pod?: string;
+  },
+  read: Pick<BlScanResult, "mbl" | "hblNumbers" | "vesselName" | "voyageNo" | "pol" | "pod">
 ): BlFormat | null {
   const page = pages[0];
   if (!page) return null;
-  const spotOf = (value: string, valueIn: (text: string) => string) => {
+  const spotOf = (value: string, valueIn: (text: string) => string, minLength = 4) => {
     const wanted = squash(value);
-    if (wanted.length < 4) return undefined;
+    if (wanted.length < minLength) return undefined;
     const hits = page.segments.filter((s) => squash(valueIn(s.text)) === wanted);
     // Printed twice (e.g. again as booking number): the first one from the top.
     const hit = hits.sort((a, b) => a.y - b.y)[0];
@@ -874,6 +961,11 @@ export function learnFormat(
   const mbl = spotOf(saved.mbl, blNumberIn);
   const hbl = saved.hblNumbers.map((number) => spotOf(number, blNumberIn)).find(Boolean);
   const vesselName = spotOf(saved.vesselName, cleanVessel);
+  const voyageNo = spotOf(
+    saved.voyageNo ?? "",
+    (text) => voyageAfterVessel(text) || cleanVoyage(text),
+    3
+  );
 
   const portSpot = (value = "") => {
     const city = squash(portCity(value));
@@ -892,6 +984,7 @@ export function learnFormat(
     (mbl && !same(saved.mbl, read.mbl)) ||
     (hbl && !saved.hblNumbers.some((n) => read.hblNumbers.some((r) => same(n, r)))) ||
     (vesselName && !same(saved.vesselName, read.vesselName)) ||
+    (voyageNo && !same(saved.voyageNo ?? "", read.voyageNo)) ||
     (pol && !same(portCity(saved.pol ?? ""), portCity(read.pol))) ||
     (pod && !same(portCity(saved.pod ?? ""), portCity(read.pod)));
   if (!improves || (!mbl && !hbl)) return null;
@@ -901,6 +994,7 @@ export function learnFormat(
       ...(mbl && { mbl }),
       ...(hbl && { hbl }),
       ...(vesselName && { vesselName }),
+      ...(voyageNo && { voyageNo }),
       ...(pol && { pol }),
       ...(pod && { pod }),
     },

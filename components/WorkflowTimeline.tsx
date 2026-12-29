@@ -21,6 +21,7 @@ import {
 import { getImportMovementStatus } from "@/lib/import/linerWorkflow";
 import { Check } from "lucide-react";
 import { BusyLabel } from "@/components/shared/Loader";
+import StatusChip from "@/components/shared/StatusChip";
 
 const WORKFLOW = WORKFLOW_STEPS.map((step) => ({
   ...step,
@@ -190,14 +191,14 @@ export default function WorkflowTimeline({
       className={
         compact
           ? "p-1"
-          : "mb-6 rounded-xl border bg-white p-5 shadow-xl"
+          : "rounded-2xl border border-zinc-200 bg-white p-5"
       }
     >
-      {!compact && <h3 className="mb-5 text-base font-semibold">Workflow Timeline</h3>}
+      {!compact && <h3 className="mb-4 text-base font-bold text-zinc-900">Workflow Timeline</h3>}
 
       {canJumpStatus && dropdownOptions.length > 0 && (
         <div
-          className={`rounded-xl border border-zinc-200 bg-zinc-50 ${
+          className={`rounded-xl border border-[#c9dafb] bg-primary-light ${
             compact ? "mb-3 p-3" : "mb-5 p-4"
           }`}
         >
@@ -215,7 +216,7 @@ export default function WorkflowTimeline({
                 setJumpError("");
                 setJumpStatus(e.target.value as FreightForwardStatus);
               }}
-              className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
             >
               {dropdownOptions.map((option) => (
                 <option key={option.value} value={option.value} disabled={option.disabled}>
@@ -232,7 +233,7 @@ export default function WorkflowTimeline({
                     event.target.value as ImportMovementStatus
                   )
                 }
-                className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+                className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
               >
                 <option value="pending">Pending</option>
                 <option value="accepted">Requested</option>
@@ -243,7 +244,7 @@ export default function WorkflowTimeline({
               type="button"
               onClick={handleJump}
               disabled={updating || !canSubmitJump}
-              className={`rounded-xl bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-40 ${
+              className={`rounded-xl bg-primary px-4 py-2 text-xs font-medium text-white transition hover:bg-primary-hover disabled:opacity-40 ${
                 isImportMovementUpdate ? "w-full sm:col-span-2" : ""
               }`}
             >
@@ -255,13 +256,13 @@ export default function WorkflowTimeline({
             </button>
           </div>
           {jumpError && (
-            <p className="mt-2 text-[11px] text-red-500">{jumpError}</p>
+            <p className="mt-2 text-[12px] text-red-500">{jumpError}</p>
           )}
           {selectedOption?.disabled &&
             effectiveJumpStatus === "completed" &&
             missingForJump.length > 0 &&
             !jumpError && (
-              <p className="mt-2 text-[11px] text-amber-600">
+              <p className="mt-2 text-[12px] text-amber-600">
                 Complete all stages first: {missingForJump.map(statusLabel).join(", ")}
               </p>
             )}
@@ -270,7 +271,7 @@ export default function WorkflowTimeline({
 
       {canCompleteNext && nextStatus && (
         <div
-          className={`rounded-xl border border-zinc-200 bg-zinc-50 ${
+          className={`rounded-xl border border-[#c9dafb] bg-primary-light ${
             compact ? "mb-3 p-3" : "mb-5 p-4"
           }`}
         >
@@ -287,7 +288,7 @@ export default function WorkflowTimeline({
                     event.target.value as ImportMovementStatus
                   )
                 }
-                className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+                className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
               >
                 <option value="pending">Pending</option>
                 <option value="accepted">Requested</option>
@@ -302,7 +303,7 @@ export default function WorkflowTimeline({
                 (isNextImportMovement &&
                   movementStatus === getImportMovementStatus(selected))
               }
-              className="rounded-lg bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-40"
+              className="rounded-lg bg-primary px-4 py-2 text-xs font-medium text-white transition hover:bg-primary-hover disabled:opacity-40"
             >
               {updating
                 ? <BusyLabel>Updating...</BusyLabel>
@@ -327,9 +328,11 @@ export default function WorkflowTimeline({
               <div
                 className={`relative flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                   completed
-                    ? "bg-black text-white"
+                    ? "bg-done text-white"
                     : current
-                      ? "bg-black text-white ring-4 ring-zinc-200"
+                      ? step.key === "completed"
+                        ? "bg-done text-white ring-4 ring-done-light"
+                        : "bg-[#f59e0b] text-white ring-4 ring-[#fdefcf]"
                       : "border-2 border-zinc-300 bg-white"
                 }`}
               >
@@ -342,7 +345,7 @@ export default function WorkflowTimeline({
 
               {index !== WORKFLOW.length - 1 && (
                 <div
-                  className={`mt-1 w-0.5 flex-1 ${completed ? "bg-black" : "bg-zinc-300"}`}
+                  className={`mt-1 w-0.5 flex-1 ${completed ? "bg-done" : "bg-zinc-200"}`}
                   style={{ minHeight: compact ? 36 : 52 }}
                 />
               )}
@@ -350,30 +353,29 @@ export default function WorkflowTimeline({
 
             <div className={`flex-1 ${compact ? "pb-4" : "pb-8"}`}>
               <div className="flex items-center justify-between">
-                <h4 className="font-semibold text-zinc-900">{timelineStepLabel(step.key)}</h4>
+                <h4 className="text-sm font-semibold text-zinc-900">{timelineStepLabel(step.key)}</h4>
 
                 {completed && (
-                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-700">
-                    Completed
-                  </span>
+                  <StatusChip label="Completed" tone="done" />
                 )}
 
                 {current && (
-                  <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-medium text-white">
-                    Last updated
-                  </span>
+                  <StatusChip
+                    label="Last updated"
+                    tone={step.key === "completed" ? "done" : "pending"}
+                  />
                 )}
               </div>
 
               {step.key === "in_process" && (completed || current) && (
                 <>
-                  <p className="mt-2 text-xs text-zinc-500">
+                  <p className="mt-1 text-[12px] text-zinc-500">
                     Created by{" "}
                     <span className="font-medium">
                       {history?.updatedBy ?? selected.createdBy ?? "—"}
                     </span>
                   </p>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-[12px] text-zinc-500">
                     {formatTimelineDate(history?.updatedAt ?? selected.createdAt)}
                   </p>
                 </>
@@ -381,18 +383,18 @@ export default function WorkflowTimeline({
 
               {step.key !== "in_process" && history && (
                 <>
-                  <p className="mt-2 text-xs text-zinc-500">
+                  <p className="mt-1 text-[12px] text-zinc-500">
                     Updated by{" "}
                     <span className="font-medium">{history.updatedBy}</span>
                   </p>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-[12px] text-zinc-500">
                     {formatTimelineDate(history.updatedAt)}
                   </p>
                 </>
               )}
 
               {!completed && !current && (
-                <p className="mt-2 text-xs text-zinc-400">Waiting...</p>
+                <p className="mt-1 text-[12px] text-zinc-500">Waiting...</p>
               )}
             </div>
           </div>

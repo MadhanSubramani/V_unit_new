@@ -3,6 +3,7 @@ import { getBoeFilingStatus, isImportBoeInCompleted } from "@/lib/import/boeInWo
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 import { getContainersFromRecord } from "@/lib/freightForward/containers";
 import { getShipmentMode } from "@/lib/import/hbl";
+import { hasNamedAttachment } from "@/lib/import/attachments";
 
 export type ImportTransportCard =
   | "incomplete"
@@ -121,6 +122,23 @@ export function getImportTruckDetails(item: FreightForward): ImportTruckDetail[]
     if (index === 0 && !stored.length) return { ...legacy, containerNumber };
     return emptyTruckDetail(containerNumber);
   });
+}
+
+/**
+ * WhatsApp gave the truck details and every container has its truck. The driver
+ * name is not needed. KEEP IN SYNC with trucksReady in functions/src/truckMessage.ts.
+ */
+export function isTransportReadyFromWhatsapp(item: FreightForward) {
+  return (
+    item.importTransportByWhatsapp === true &&
+    getImportTruckDetails(item).every(
+      (truck) =>
+        Boolean(truck.importTransporter?.trim()) &&
+        Boolean(truck.importVehicleNo?.trim()) &&
+        Boolean(truck.importDriverPhone?.trim()) &&
+        (truck.importTruckStash !== true || hasNamedAttachment(truck.importTruckStashAttachment))
+    )
+  );
 }
 
 export function getImportVehicleChanges(item: FreightForward): ImportVehicleChange[] {

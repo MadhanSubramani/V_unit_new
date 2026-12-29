@@ -10,7 +10,7 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     void waitForAuthUser().then((user) => {
-      if (active) router.replace(user ? "/freight-forward" : "/login");
+      if (active) router.replace(user ? "/home" : "/login");
     });
     return () => {
       active = false;

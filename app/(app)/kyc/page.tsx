@@ -3,20 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
-  MoreHorizontal,
-  Eye,
-  Pencil,
-  Trash2,
   FileSpreadsheet,
 } from "lucide-react";
-
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 
 import ModuleHeader from "@/components/ModuleHeader";
 
 import KycDrawer from "@/components/kyc/DrawerKyc";
 import KycViewDrawer from "@/components/kyc/drawviewKyc";
-import KycPagination from "@/components/kyc/pageKyc";
 import KycSearch from "@/components/kyc/searchKyc";
 
 import { Kyc } from "@/types/kyc";
@@ -24,12 +17,25 @@ import { Kyc } from "@/types/kyc";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { searchKyc } from "@/lib/kyc/searchKyc";
 import { deleteKyc } from "@/lib/kyc/deleteKyc";
+import { isGstActive } from "@/lib/gst/parseGstStatus";
+import ActionMenu from "@/components/shared/ActionMenu";
+import { TOOLBAR_BUTTON_CLASS } from "@/components/shared/ColumnsMenu";
+import { PRIMARY_BUTTON_CLASS } from "@/components/shared/DrawerParts";
+import StatusChip from "@/components/shared/StatusChip";
+import TablePager from "@/components/shared/TablePager";
+import { usePageSize } from "@/components/shared/usePageSize";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
 import { exportKycToExcel } from "@/lib/kyc/exportKycExcel";
 import { ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
-const PAGE_SIZE = 10;
+function KycGstChip({ status }: { status?: string }) {
+  if (!status) return <span className="text-zinc-500">—</span>;
+  const active = isGstActive(status);
+  if (active === true) return <StatusChip label="GST Active" tone="done" />;
+  if (active === false) return <StatusChip label="GST Inactive" tone="bad" />;
+  return <StatusChip label={status} tone="off" />;
+}
 
 export default function KycPage() {
   const canEdit = useCanEditAppModule("kyc");
@@ -41,6 +47,7 @@ export default function KycPage() {
   const [search, setSearch] = useState("");
 
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize("kyc.pageSize.v1");
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -78,15 +85,15 @@ export default function KycPage() {
     loadData();
   }, [search]);
 
-  const totalPages = Math.ceil(
-    kycList.length / PAGE_SIZE
-  );
+  const totalPages = Math.max(1, Math.ceil(kycList.length / pageSize));
+  // Deleting the last row of the last page must not leave an empty page.
+  const currentPage = Math.min(page, totalPages);
 
   const currentData = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
+    const start = (currentPage - 1) * pageSize;
 
-    return kycList.slice(start, start + PAGE_SIZE);
-  }, [kycList, page]);
+    return kycList.slice(start, start + pageSize);
+  }, [kycList, currentPage, pageSize]);
 
   const handleDelete = async () => {
     if (!deleteId || !canEdit) return;
@@ -124,74 +131,57 @@ export default function KycPage() {
   };
 
   return (<>
-  <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+  <div>
     <ModuleHeader
       title="KYC"
       description="Manage customer KYC information and documents."
-    />
-
-    <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <KycSearch value={search} onSearch={handleSearch} />
-
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          onClick={handleGenerateFile}
-          disabled={!kycList.length || exporting}
-          className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
-        >
-          {exporting ? <Spinner size={16} /> : <FileSpreadsheet size={16} />}
-          {exporting ? "Generating…" : "Generate File"}
-        </button>
-        {canEdit && (
-          <button
-            onClick={openAddDrawer}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
-          >
+      art="id"
+      action={
+        canEdit ? (
+          <button type="button" onClick={openAddDrawer} className={PRIMARY_BUTTON_CLASS}>
             <Plus size={16} />
             Add KYC
           </button>
-        )}
-      </div>
+        ) : null
+      }
+    />
+
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <KycSearch value={search} onSearch={handleSearch} />
+      <button
+        type="button"
+        onClick={handleGenerateFile}
+        disabled={!kycList.length || exporting}
+        className={TOOLBAR_BUTTON_CLASS}
+      >
+        {exporting ? <Spinner size={16} /> : <FileSpreadsheet size={16} />}
+        {exporting ? "Generating…" : "Generate File"}
+      </button>
     </div>
 
-    <div className="relative mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+    <div className="relative mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white">
       <ProgressBar active={loading && kycList.length > 0} />
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-zinc-200 bg-zinc-50">
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                File No
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                LOI No
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                Company Name
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                GSTIN
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                Email
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                Phone
-              </th>
-              <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                Actions
-              </th>
+        <table className="w-full min-w-[820px] text-left text-xs">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-[12px] text-zinc-500">
+            <tr>
+              {["File No", "LOI No", "Company", "GST status", "Contact"].map((label) => (
+                <th key={label} className="px-4 py-3 font-semibold">
+                  {label}
+                </th>
+              ))}
+              <th className="px-4 py-3 text-right font-semibold">Actions</th>
             </tr>
           </thead>
 
           <tbody>
             {loading && kycList.length === 0 ? (
-              <TableSkeleton columns={7} />
+              <TableSkeleton columns={6} />
             ) : currentData.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
-                  className="py-10 text-center text-zinc-400"
+                  colSpan={6}
+                  className="py-10 text-center text-zinc-500"
                 >
                   No KYC records found.
                 </td>
@@ -203,77 +193,32 @@ export default function KycPage() {
                   onClick={() => openViewDrawer(item)}
                   className="cursor-pointer border-b border-zinc-100 hover:bg-zinc-50"
                 >
-                  <td className="px-4 py-3 font-medium text-zinc-800">
-                    {item.fileNo || "-"}
+                  <td className="px-4 py-3 font-bold text-zinc-900">{item.fileNo || "—"}</td>
+                  <td className="px-4 py-3 text-zinc-700">{item.loiNo || "—"}</td>
+                  <td className="px-4 py-3">
+                    <span className="block font-semibold text-zinc-900">{item.companyName}</span>
+                    <span className="mt-0.5 block text-[12px] text-zinc-500">
+                      {item.gstin ? `GSTIN ${item.gstin}` : "No GSTIN"}
+                    </span>
                   </td>
-
-                  <td className="px-4 py-3 text-zinc-600">
-                    {item.loiNo || "-"}
+                  <td className="px-4 py-3">
+                    <KycGstChip status={item.gstStatus} />
                   </td>
-
-                  <td className="px-4 py-3 font-medium text-zinc-800">
-                    {item.companyName}
+                  <td className="px-4 py-3 text-zinc-700">
+                    <span className="block">{item.email || "—"}</span>
+                    <span className="mt-0.5 block text-[12px] text-zinc-500">{item.phone}</span>
                   </td>
-
-                  <td className="px-4 py-3 text-zinc-600">
-                    {item.gstin}
-                  </td>
-
-                  <td className="px-4 py-3 text-zinc-600">
-                    {item.email}
-                  </td>
-
-                  <td className="px-4 py-3 text-zinc-600">
-                    {item.phone}
-                  </td>
-
                   <td
-                    className="px-4 py-3 text-center"
+                    className="px-4 py-3 text-right"
                     onClick={(event) => event.stopPropagation()}
                   >
-                   <DropdownMenu.Root>
-  <DropdownMenu.Trigger asChild>
-    <button className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900">
-      <MoreHorizontal size={16} />
-    </button>
-  </DropdownMenu.Trigger>
-
-  <DropdownMenu.Portal>
-    <DropdownMenu.Content
-      align="end"
-      sideOffset={5}
-      className="z-50 w-40 rounded-xl border border-zinc-200 bg-white p-1 shadow-xl"
-    >
-      <DropdownMenu.Item
-        onClick={() => openViewDrawer(item)}
-        className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-zinc-100"
-      >
-        <Eye size={14} />
-        View
-      </DropdownMenu.Item>
-
-      {canEdit && (
-        <DropdownMenu.Item
-          onClick={() => openEditDrawer(item)}
-          className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-zinc-100"
-        >
-          <Pencil size={14} />
-          Edit
-        </DropdownMenu.Item>
-      )}
-
-      {canEdit && (
-        <DropdownMenu.Item
-          onClick={() => setDeleteId(item.id!)}
-          className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 outline-none hover:bg-red-50"
-        >
-          <Trash2 size={14} />
-          Delete
-        </DropdownMenu.Item>
-      )}
-    </DropdownMenu.Content>
-  </DropdownMenu.Portal>
-</DropdownMenu.Root>
+                    <ActionMenu
+                      onView={() => openViewDrawer(item)}
+                      onEdit={() => openEditDrawer(item)}
+                      onDelete={() => setDeleteId(item.id!)}
+                      showEdit={canEdit}
+                      showDelete={canEdit}
+                    />
                   </td>
                 </tr>
               ))
@@ -282,13 +227,17 @@ export default function KycPage() {
         </table>
       </div>
     </div>
-        <div className="mt-5">
-      <KycPagination
-        currentPage={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-      />
-    </div>
+    <TablePager
+      page={currentPage - 1}
+      pageSize={pageSize}
+      total={kycList.length}
+      totalPages={totalPages}
+      onPageChange={(next) => setPage(next + 1)}
+      onPageSizeChange={(size) => {
+        setPageSize(size);
+        setPage(1);
+      }}
+    />
   </div>
 
   <KycDrawer

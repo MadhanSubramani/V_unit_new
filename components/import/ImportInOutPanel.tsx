@@ -38,6 +38,7 @@ import {
   ImportYesNo,
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
+import StepBadge from "@/components/shared/StepBadge";
 
 const LORRY_TYPES = ["40", "20", "Closed Truck", "Open Truck"];
 const DOC_TYPES: ImportInOutDocType[] = ["DTA", "ZONE TO ZONE", "EXPORT"];
@@ -211,7 +212,7 @@ export default function ImportInOutPanel({
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
       <ImportJobSummary item={item} />
-      <div className="space-y-4 p-4">
+      <div className="space-y-4 p-4 text-xs">
       <h3 className="text-sm font-semibold text-zinc-900">
         {getImportJobNo(item)} — In & Out
       </h3>
@@ -231,7 +232,7 @@ export default function ImportInOutPanel({
                   inTime: event.target.value,
                 }));
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <label className="block">
@@ -240,9 +241,9 @@ export default function ImportInOutPanel({
               type="datetime-local"
               value={outTimeValue}
               disabled
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500 disabled:bg-zinc-100"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary disabled:bg-zinc-100"
             />
-            <span className="mt-1 block text-[10px] text-zinc-500">
+            <span className="mt-1 block text-[11px] text-zinc-500">
               {dispatched
                 ? "Set at dispatch; cannot be changed."
                 : "Filled automatically when the job is dispatched."}
@@ -274,9 +275,9 @@ export default function ImportInOutPanel({
                       })),
                     }));
                   }}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize ${
+                  className={`rounded-full border px-3 py-1 text-[12px] font-semibold capitalize ${
                     unloadingDraft.happened === value
-                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      ? "border-primary bg-primary text-white"
                       : "border-zinc-300 bg-white text-zinc-600"
                   } disabled:opacity-40`}
                 >
@@ -301,7 +302,7 @@ export default function ImportInOutPanel({
                   }));
                 }}
                 placeholder="Enter team name"
-                className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
               />
             </label>
           )}
@@ -313,7 +314,7 @@ export default function ImportInOutPanel({
                 key={container.containerNumber}
                 className="space-y-3 rounded-lg border border-zinc-200 p-3"
               >
-                <h5 className="text-[11px] font-semibold text-zinc-800">
+                <h5 className="text-[12px] font-semibold text-zinc-800">
                   {container.containerNumber}
                 </h5>
                 <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
@@ -340,7 +341,7 @@ export default function ImportInOutPanel({
                             ),
                           }));
                         }}
-                        className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                        className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                       />
                     </label>
                   )}
@@ -365,7 +366,7 @@ export default function ImportInOutPanel({
                           ),
                         }));
                       }}
-                      className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                      className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                     />
                   </label>
                 </div>
@@ -373,25 +374,25 @@ export default function ImportInOutPanel({
             ))}
           </div>
         ) : (
-          <p className="text-[11px] text-amber-700">
+          <p className="text-[12px] text-amber-700">
             Add a container to the job to record unloading and advance details.
           </p>
         )}
         {unloadingError ? (
-          <p className="text-[11px] text-red-600">{unloadingError}</p>
+          <p className="text-[12px] text-red-600">{unloadingError}</p>
         ) : null}
         <button
           type="button"
           disabled={busy || !canEditUnloading}
           onClick={saveUnloading}
-          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[11px] font-semibold text-zinc-700 disabled:opacity-40"
         >
           Save In / Out details
         </button>
       </section>
       <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       <InOutHeading title="Delivery details" />
-      <dl className="mt-3 grid gap-x-6 gap-y-3 text-[11px] sm:grid-cols-3">
+      <dl className="mt-3 grid gap-x-6 gap-y-3 text-[12px] sm:grid-cols-3">
         <div>
           <dt className="text-zinc-500">Client name</dt>
           <dd className="font-medium">{item.importDoName || "—"}</dd>
@@ -447,7 +448,7 @@ export default function ImportInOutPanel({
           />
         )}
         {ewayYes && !hasNamedAttachment(item.importEwayBillAttachment) && (
-          <p className="text-[11px] text-amber-700">
+          <p className="text-[12px] text-amber-700">
             Upload the e-waybill attachment before filling further fields.
           </p>
         )}
@@ -473,7 +474,7 @@ export default function ImportInOutPanel({
                 )
               )
             }
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
           >
             <option value="">Select</option>
             {DOC_TYPES.map((type) => (
@@ -500,7 +501,7 @@ export default function ImportInOutPanel({
                 )
               )
             }
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
           >
             <option value="">Select</option>
             {LORRY_TYPES.map((type) => (
@@ -515,7 +516,7 @@ export default function ImportInOutPanel({
           type="button"
           disabled={busy || furtherLocked}
           onClick={tryChallan}
-          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
         >
           Generate delivery challan
         </button>
@@ -537,7 +538,7 @@ export default function ImportInOutPanel({
           <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
             <InOutHeading step={3} title="Transport / vehicle" />
             {!dutyFinal ? (
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[12px] text-zinc-500">
                 Mark duty as Final before vehicle change or dispatch.
               </p>
             ) : (
@@ -545,11 +546,11 @@ export default function ImportInOutPanel({
                 <div className="space-y-2">
                   {trucks.map((truck, index) => (
                     <div key={index}>
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                         Transport {index + 1}
                         {truck.containerNumber ? ` — ${truck.containerNumber}` : ""}
                       </p>
-                      <dl className="mt-1 grid gap-1 text-[11px] text-zinc-700 sm:grid-cols-2">
+                      <dl className="mt-1 grid gap-1 text-[12px] text-zinc-700 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                           <dt className="text-zinc-500">Route</dt>
                           <dd className="font-medium">
@@ -592,7 +593,7 @@ export default function ImportInOutPanel({
                     onClick={() =>
                       void run(() => changeImportBoeOutVehicle(item.id!, username))
                     }
-                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700"
+                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[11px] font-semibold text-zinc-700"
                   >
                     Change of vehicle
                   </button>
@@ -606,13 +607,13 @@ export default function ImportInOutPanel({
                         key={index}
                         className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3"
                       >
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                           Vehicle {index + 1}
                           {change.containerNumber
                             ? ` — ${change.containerNumber}`
                             : ""}
                         </p>
-                        <dl className="grid gap-1 text-[11px] text-zinc-700 sm:grid-cols-2">
+                        <dl className="grid gap-1 text-[12px] text-zinc-700 sm:grid-cols-2">
                           <div>
                             <dt className="text-zinc-500">Old transporter</dt>
                             <dd className="font-medium">
@@ -646,7 +647,7 @@ export default function ImportInOutPanel({
                                   )
                                 )
                               }
-                              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                             />
                           </label>
                           <label className="block text-xs">
@@ -669,7 +670,7 @@ export default function ImportInOutPanel({
                                   )
                                 )
                               }
-                              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                             />
                           </label>
                           <label className="block text-xs">
@@ -691,7 +692,7 @@ export default function ImportInOutPanel({
                                   )
                                 )
                               }
-                              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                             />
                           </label>
                           <label className="block text-xs sm:col-span-2">
@@ -714,7 +715,7 @@ export default function ImportInOutPanel({
                                 )
                               }
                               placeholder="10 digits"
-                              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                             />
                           </label>
                         </div>
@@ -735,7 +736,7 @@ export default function ImportInOutPanel({
                             )
                           )
                         }
-                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[11px] font-semibold text-zinc-700 disabled:opacity-40"
                       >
                         Save new vehicles
                       </button>
@@ -746,7 +747,7 @@ export default function ImportInOutPanel({
                 <div className="border-t border-zinc-200 pt-3">
                   <p className="font-medium text-zinc-700">Dispatch</p>
                   {dispatched ? (
-                    <p className="mt-2 text-[11px] font-medium text-zinc-700">
+                    <p className="mt-2 text-[12px] font-medium text-zinc-700">
                       Dispatched
                     </p>
                   ) : canAct ? (
@@ -756,12 +757,12 @@ export default function ImportInOutPanel({
                       onClick={() =>
                         void run(() => dispatchImportBoeOut(item.id!, username))
                       }
-                      className="mt-2 rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+                      className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
                     >
                       Dispatch
                     </button>
                   ) : (
-                    <p className="mt-2 text-[11px] text-zinc-500">
+                    <p className="mt-2 text-[12px] text-zinc-500">
                       Dispatch is pending.
                     </p>
                   )}
@@ -815,15 +816,13 @@ function InOutHeading({ step, title }: { step?: number; title: string }) {
   return (
     <div className="flex items-center gap-2">
       {step ? (
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
-          {step}
-        </span>
+        <StepBadge step={step} />
       ) : null}
       <h4
         className={
           step
             ? "text-sm font-semibold text-zinc-900"
-            : "text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500"
+            : "text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500"
         }
       >
         {title}

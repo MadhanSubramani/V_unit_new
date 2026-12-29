@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
-import { ChevronDown, ChevronRight, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
-import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
+import StatCard from "@/components/shared/StatCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ImportSideDrawer, { buildImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportInOutPanel from "@/components/import/ImportInOutPanel";
@@ -14,6 +14,10 @@ import {
   useImportTableRows,
 } from "@/components/import/ImportTableState";
 import {
+  ImportActionCell,
+  ImportActionHeader,
+  importRowClass,
+  type ImportExtraColumn,
   ImportCoreTableCells,
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
@@ -38,13 +42,21 @@ import {
 } from "@/lib/import/sortImportRecords";
 import { FreightForward } from "@/types/freightForward";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
-import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
+import { useImportPageSize } from "@/components/import/ImportPageSize";
+import TablePager from "@/components/shared/TablePager";
+import { isImportBoeOutDispatched } from "@/lib/import/boeOutWorkflow";
 import {
   exportImportLabourReport,
   exportImportSecurityReport,
 } from "@/lib/import/exportInOutReports";
-import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
+import { TableSkeleton } from "@/components/shared/Loader";
 
+
+/** Page-specific columns, added to the shared Import columns. */
+const TABLE_COLUMNS: ImportExtraColumn[] = [
+  { key: "eway", label: "E way", sortKey: "eway", short: true },
+  { key: "currentStatus", label: "Current Status", sortKey: "currentStatus", short: true },
+];
 
 export default function ImportInOutPage() {
   const { records, setRecords, loading, loadError } = useLiveImportRecords(getImportInOutRecords);
@@ -68,9 +80,9 @@ export default function ImportInOutPage() {
 
 
   const userScoped = useCfsScopedImportRecords(records);
-  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
+  const { scoped, zoneSelect, zoneActive, clearZone } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(() => computeImportInOutCounts(scoped), [scoped]);
-  const { filtered, totalPages, visibleRows } = useImportTableRows({
+  const { filtered, totalPages, visibleRows, groupRow } = useImportTableRows({
     records: scoped,
     module: "inout",
     search,
@@ -92,8 +104,9 @@ export default function ImportInOutPage() {
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <div>
       <ModuleHeader
+        art="house"
         title="Import — In & Out"
         description="E waybill, delivery challan, vehicle change, and dispatch after duty is final."
       />
@@ -110,21 +123,17 @@ export default function ImportInOutPage() {
             { key: "dispatched", label: "Dispatched", value: counts.dispatched },
           ] as { key: ImportInOutCard; label: string; value: number }[]
         ).map((card) => (
-          <button
+          <StatCard
             key={card.key}
-            type="button"
+            label={card.label}
+            value={card.value}
+            loading={loading}
+            selected={activeCard === card.key}
             onClick={() => {
               setPage(0);
               setActiveCard((current) => (current === card.key ? null : card.key));
             }}
-            className={countCardClass(activeCard === card.key)}
-          >
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-              <span className={countCardDotClass(card.label)} />
-              {card.label}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-zinc-900">{loading ? <CountSkeleton /> : card.value}</p>
-          </button>
+          />
         ))}
       </div>
       <ImportSearchDownloadBar
@@ -146,6 +155,10 @@ export default function ImportInOutPage() {
         }}
         onDateFieldChange={setDateField}
         beforeFilters={zoneSelect}
+        zoneActive={zoneActive}
+        onClearZone={clearZone}
+        tableScope="inout"
+        tableColumns={TABLE_COLUMNS}
         records={filtered}
         filePrefix="import-in-out"
         hideDefaultDownload
@@ -192,12 +205,11 @@ export default function ImportInOutPage() {
       )}
       <HorizontalDragScroll
         scrollRef={tableScrollRef}
-        className="mt-4 overflow-x-auto rounded-xl border border-zinc-200"
+        className="mt-3 rounded-xl border border-zinc-200 bg-white"
       >
-        <table className="min-w-[1280px] w-full text-left text-xs">
+        <table className="w-full min-w-[980px] text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -206,9 +218,10 @@ export default function ImportInOutPage() {
                   setSortKey(next.sortKey);
                   setSortDir(next.sortDir);
                 }}
-                extraColumns={[{ key: "eway", label: "E way" }, { key: "currentStatus", label: "Current Status" }]}
+                extraColumns={TABLE_COLUMNS}
                 scope="inout"
               />
+              <ImportActionHeader />
             </tr>
           </thead>
           <tbody>
@@ -219,27 +232,25 @@ export default function ImportInOutPage() {
                 <td colSpan={27} className="px-4 py-10 text-center text-zinc-400">No T type jobs yet.</td>
               </tr>
             ) : (
-              visibleRows.map((item) => {
+              visibleRows.map((item, index) => {
                 const expanded = expandedId === item.id;
                 const busy = updatingId === item.id;
                 return (
-                  <>
+                  <Fragment key={item.id}>
+                    {groupRow(index)}
                     <tr
-                      key={item.id}
                       onClick={
                         canExpand
                           ? () => setExpandedId(expanded ? null : item.id ?? null)
                           : undefined
                       }
-                      className={`border-t border-zinc-100 transition-colors ${canExpand ? "cursor-pointer hover:bg-zinc-50" : ""} ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
+                      className={importRowClass({ clickable: canExpand, expanded })}
                     >
-                      <td className="px-2 py-2.5 text-zinc-400">
-                        {canExpand ? expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} /> : null}
-                      </td>
                       <ImportCoreTableCells
                         item={item}
                         scope="inout"
-                        extraCells={{
+                        shortCells={["eway", "currentStatus"]}
+                      extraCells={{
                           eway: (
                             <td className="px-3 py-2.5 uppercase">{item.importEwayBill || "—"}</td>
                           ),
@@ -247,6 +258,17 @@ export default function ImportInOutPage() {
                             <ImportCurrentStatusCell item={item} module="inout" />
                           ),
                         }}
+                      />
+                      <ImportActionCell
+                        busy={busy}
+                        primary={canAct && !isImportBoeOutDispatched(item)}
+                        label={
+                          canExpand
+                            ? canAct && !isImportBoeOutDispatched(item)
+                              ? "Update"
+                              : "View"
+                            : undefined
+                        }
                       />
                     </tr>
                     {canExpand && expanded && (
@@ -269,27 +291,24 @@ export default function ImportInOutPage() {
                             />
                       </ImportSideDrawer>
                     )}
-                  </>
+                  </Fragment>
                 );
               })
             )}
           </tbody>
         </table>
       </HorizontalDragScroll>
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-        <ImportPageSizeSelect
-          pageSize={pageSize}
-          page={page}
-          total={filtered.length}
-          onChange={(size) => {
-            setPage(0);
-            setPageSize(size);
-          }}
-        />
-        <button type="button" disabled={page === 0} onClick={() => setPage((c) => Math.max(0, c - 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Prev</button>
-        <span>{page + 1} / {totalPages}</span>
-        <button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage((c) => c + 1)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Next</button>
-      </div>
+      <TablePager
+        page={page}
+        pageSize={pageSize}
+        total={filtered.length}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(0);
+          setPageSize(size);
+        }}
+      />
     </div>
   );
 }

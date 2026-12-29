@@ -2,7 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  Anchor,
+  ArrowLeftRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FileInput,
+  FileOutput,
+  PackageOpen,
+  Receipt,
+  Truck,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { getImportStageProgress } from "@/lib/import/stages";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import type { FreightForward } from "@/types/freightForward";
 import { BusyLabel, ProgressBar } from "@/components/shared/Loader";
@@ -29,6 +43,42 @@ export function buildImportDrawerNav(
     onPrev: prev ? () => open(prev.id ?? null) : undefined,
     onNext: next ? () => open(next.id ?? null) : undefined,
   };
+}
+
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  Liner: Anchor,
+  "Z type BE": FileInput,
+  Transport: Truck,
+  "T type BE": FileOutput,
+  "In & Out": ArrowLeftRight,
+  Accounts: Receipt,
+};
+
+/** The six stages of the job; the one opened here is outlined. */
+function StageStrip({ item, section }: { item: FreightForward; section: string }) {
+  return (
+    <ol className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-zinc-200 bg-white px-4 py-2.5 sm:px-5">
+      {getImportStageProgress(item).map((stage) => (
+        <li
+          key={stage.key}
+          aria-current={stage.label === section ? "step" : undefined}
+          className={`flex min-w-max flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[12px] font-semibold ${
+            stage.done ? "bg-done-light text-[#166534]" : "bg-zinc-50 text-zinc-500"
+          } ${
+            stage.label === section
+              ? stage.done
+                ? "border-done"
+                : "border-primary !bg-primary-light !text-primary"
+              : "border-transparent"
+          }`}
+        >
+          {stage.done ? <Check size={13} strokeWidth={3} /> : null}
+          {stage.label}
+          <span className="sr-only">{stage.done ? " (done)" : " (open)"}</span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 // Prev/next swaps one row's drawer for another's in the same commit. While a
@@ -101,6 +151,7 @@ export default function ImportSideDrawer({
 
   if (typeof document === "undefined") return null;
   const jobNo = getImportJobNo(item) || "—";
+  const Icon = SECTION_ICONS[section] ?? PackageOpen;
   const subtitle = [item.consignmentName, item.clientName].filter(Boolean).join(" · ");
 
   return createPortal(
@@ -109,7 +160,7 @@ export default function ImportSideDrawer({
         ref={backdropRef}
         aria-hidden
         onClick={onClose}
-        className={`fixed inset-0 z-[60] bg-zinc-950/25 backdrop-blur-[1px] ${
+        className={`fixed inset-0 z-[60] bg-navy/40 backdrop-blur-[1px] ${
           animate ? "animate-fade-in" : ""
         }`}
       />
@@ -119,43 +170,46 @@ export default function ImportSideDrawer({
         aria-modal="true"
         aria-label={`${section} — ${jobNo}`}
         tabIndex={-1}
-        className={`fixed inset-y-0 right-0 z-[61] flex w-full max-w-[920px] flex-col bg-zinc-50 shadow-2xl outline-none ${
+        className={`fixed inset-y-0 right-0 z-[61] flex w-full max-w-[920px] flex-col bg-background shadow-2xl outline-none ${
           animate ? "animate-slide-in-right" : ""
         }`}
       >
-        <header className="relative flex shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-5 py-3">
+        <header className="relative flex shrink-0 items-center gap-3 bg-navy px-4 py-3.5 text-white sm:px-5">
           <ProgressBar active={busy} label="Saving" />
+          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 sm:flex">
+            <Icon size={21} />
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <p className="text-[12px] font-medium text-[#9fb3ca]">
               {section}
             </p>
             <p className="mt-0.5 flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-base font-semibold text-zinc-900">{jobNo}</span>
+              <span className="shrink-0 text-lg font-bold">{jobNo}</span>
               {subtitle ? (
-                <span className="truncate text-xs text-zinc-500" title={subtitle}>
+                <span className="truncate text-xs text-[#c3d1e2]" title={subtitle}>
                   {subtitle}
                 </span>
               ) : null}
             </p>
           </div>
           {busy ? (
-            <span className="shrink-0 text-[11px] font-medium text-zinc-500">
+            <span className="shrink-0 text-[12px] font-medium text-white">
               <BusyLabel>Saving…</BusyLabel>
             </span>
           ) : null}
           {nav && nav.total > 1 ? (
-            <div className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5">
+            <div className="flex shrink-0 items-center gap-1 rounded-lg border border-navy-line p-0.5">
               <button
                 type="button"
                 onClick={nav.onPrev}
                 disabled={!nav.onPrev}
                 title="Previous job (Alt+↑)"
                 aria-label="Previous job"
-                className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                className="rounded-md p-1.5 text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="min-w-[52px] text-center text-[11px] font-medium tabular-nums text-zinc-500">
+              <span className="min-w-[52px] text-center text-[12px] font-medium tabular-nums text-[#c3d1e2]">
                 {nav.position} / {nav.total}
               </span>
               <button
@@ -164,7 +218,7 @@ export default function ImportSideDrawer({
                 disabled={!nav.onNext}
                 title="Next job (Alt+↓)"
                 aria-label="Next job"
-                className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                className="rounded-md p-1.5 text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
               >
                 <ChevronRight size={16} />
               </button>
@@ -175,11 +229,12 @@ export default function ImportSideDrawer({
             onClick={onClose}
             title="Close (Esc)"
             aria-label="Close"
-            className="shrink-0 rounded-lg border border-zinc-200 p-1.5 text-zinc-600 hover:bg-zinc-100"
+            className="shrink-0 rounded-lg border border-navy-line p-1.5 text-white hover:bg-white/10"
           >
             <X size={16} />
           </button>
         </header>
+        <StageStrip item={item} section={section} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
       </div>
     </>,

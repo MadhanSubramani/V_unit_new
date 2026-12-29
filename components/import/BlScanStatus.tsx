@@ -54,12 +54,12 @@ export function BlScanning({ fileName, onSkip }: { fileName: string; onSkip: () 
             <p role="status" className="bl-scan-text text-xs font-semibold">
               {STEPS[step]}
             </p>
-            <p className="truncate text-[11px] text-zinc-500">{fileName}</p>
+            <p className="truncate text-[12px] text-zinc-500">{fileName}</p>
           </div>
           <button
             type="button"
             onClick={onSkip}
-            className="rounded-lg px-2 py-1 text-[11px] text-zinc-500 hover:bg-zinc-100"
+            className="rounded-lg px-2 py-1 text-[12px] text-zinc-500 hover:bg-zinc-100"
           >
             Skip
           </button>
@@ -76,7 +76,7 @@ export function BlScanning({ fileName, onSkip }: { fileName: string; onSkip: () 
 
 export function BlScanDone({ filled, notes }: { filled: string[]; notes: string[] }) {
   return (
-    <div className="animate-pop-in space-y-1.5 rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-[11px]">
+    <div className="animate-pop-in space-y-1.5 rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-[12px]">
       <p className="flex items-start gap-2 text-zinc-700">
         <ScanSparkle size={14} />
         <span>

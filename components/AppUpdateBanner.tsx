@@ -43,17 +43,17 @@ export default function AppUpdateBanner() {
 
   if (!updateReady) return null;
   return (
-    <div className="flex shrink-0 items-center justify-center gap-3 bg-zinc-900 px-4 py-1.5 text-[11px] font-medium text-white">
+    <div className="flex shrink-0 items-center justify-center gap-3 bg-primary px-4 py-1.5 text-[12px] font-medium text-white">
       A new version of the app is available.
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-900 hover:bg-zinc-100"
+        className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-primary hover:bg-primary-light"
       >
         <RefreshCw size={11} />
         Reload
       </button>
-      <span className="text-zinc-400">Save any open form first.</span>
+      <span className="text-blue-100">Save any open form first.</span>
     </div>
   );
 }

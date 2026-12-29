@@ -46,10 +46,12 @@ function getFieldSearchText(
       return [
         item.jobNumber,
         item.ezRefNumber,
+        item.tEzRefNumber,
         item.blType,
         item.agent,
         item.tradeTerms,
         item.vesselName,
+        item.voyageNo,
         item.eta,
         getLocationSearchValue(item),
         item.consignmentName,
@@ -66,6 +68,8 @@ function getFieldSearchText(
         .join(" ");
     case "location":
       return getLocationSearchValue(item);
+    case "ezRefNumber":
+      return [item.ezRefNumber, item.tEzRefNumber].filter(Boolean).join(" ");
     case "containerNumber":
       return getContainerSearchValue(item);
     default: {

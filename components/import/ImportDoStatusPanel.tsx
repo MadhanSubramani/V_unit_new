@@ -19,15 +19,15 @@ export default function ImportDoStatusPanel({ item }: { item: FreightForward }) 
 
   return (
     <section className="border-t border-zinc-200 bg-zinc-50/50 px-4 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
         DO status
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
         <span
-          className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+          className={`rounded-full px-2 py-1 text-[11px] font-semibold ${
             received
-              ? "bg-zinc-900 text-white"
-              : "bg-zinc-100 text-zinc-600"
+              ? "bg-done-light text-[#166534]"
+              : "bg-[#fdefcf] text-[#92400e]"
           }`}
         >
           {doStatus === "received" ? "Received" : "Pending"}
@@ -68,7 +68,7 @@ export default function ImportDoStatusPanel({ item }: { item: FreightForward }) 
         </div>
       )}
       <div className="mt-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
           Place of delivery
         </p>
         <p className="mt-1 text-xs font-medium text-zinc-800">{place || "—"}</p>

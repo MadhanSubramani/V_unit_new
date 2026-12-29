@@ -10,7 +10,7 @@ import {
   isImportTTypeBoeSaved,
   isImportTTypeSectionCompleted,
 } from "@/lib/import/boeOutWorkflow";
-import { formatEzDate } from "@/lib/import/hbl";
+import { getDeliveryEz } from "@/lib/import/hbl";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 import { getImportTruckDetails } from "@/lib/import/transportWorkflow";
 import { getImportJobNo } from "@/lib/import/jobNumber";
@@ -132,8 +132,9 @@ export function missingDeliveryChallanFields(item: FreightForward) {
   if (!item.importDoName?.trim()) missing.push("Client name");
   if (!item.importDoNumber?.trim()) missing.push("Client number");
   if (!item.importDoPlaceOfDelivery?.trim()) missing.push("Place of delivery");
-  if (!item.ezRefNumber?.trim()) missing.push("EZ Ref");
-  if (!item.ezDate?.trim() && !formatEzDate(item)) missing.push("EZ Date");
+  const ez = getDeliveryEz(item);
+  if (!ez.number) missing.push("EZ Ref");
+  if (!ez.date) missing.push("EZ Date");
   if (!item.importEwayBill) missing.push("E waybill (Yes / No)");
   if (
     item.importEwayBill === "yes" &&

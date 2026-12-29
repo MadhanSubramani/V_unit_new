@@ -79,23 +79,23 @@ export default function ProformaDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex animate-fade-in items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[70] flex animate-fade-in items-center justify-center bg-navy/40 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md animate-pop-in rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
-        <h3 className="text-sm font-semibold text-zinc-900">Freight Certificate Generation</h3>
+        <h3 className="text-base font-bold text-zinc-900">Freight Certificate Generation</h3>
         <p className="mt-1 text-xs text-zinc-500">
           Enter GST rates and conversion for {record.consignmentName}
         </p>
 
         <div className="mt-4 space-y-3">
           <div>
-            <label className="mb-1.5 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1.5 block text-[12px] font-medium text-zinc-600">
               Tax Type
             </label>
             <div className="flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
               <button
                 type="button"
                 onClick={() => setGstMode("cgst_sgst")}
-                className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold transition ${
+                className={`flex-1 rounded-lg px-3 py-2 text-[12px] font-semibold transition ${
                   gstMode === "cgst_sgst"
                     ? "bg-white text-zinc-900 shadow-sm"
                     : "text-zinc-500 hover:text-zinc-700"
@@ -106,7 +106,7 @@ export default function ProformaDialog({
               <button
                 type="button"
                 onClick={() => setGstMode("igst")}
-                className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold transition ${
+                className={`flex-1 rounded-lg px-3 py-2 text-[12px] font-semibold transition ${
                   gstMode === "igst"
                     ? "bg-white text-zinc-900 shadow-sm"
                     : "text-zinc-500 hover:text-zinc-700"
@@ -115,7 +115,7 @@ export default function ProformaDialog({
                 IGST
               </button>
             </div>
-            <p className="mt-1.5 text-[10px] text-zinc-400">
+            <p className="mt-1.5 text-[11px] text-zinc-400">
               {gstMode === "igst"
                 ? "PDF will show a single IGST column using the full GST % entered below."
                 : "PDF will split each GST % equally into CGST and SGST columns."}
@@ -123,7 +123,7 @@ export default function ProformaDialog({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               GST % on Total Ex Works
             </label>
             <input
@@ -132,12 +132,12 @@ export default function ProformaDialog({
               step="0.01"
               value={exWorksGstPercent}
               onChange={(e) => setExWorksGstPercent(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               GST % on Ocean Freight
             </label>
             <input
@@ -146,15 +146,15 @@ export default function ProformaDialog({
               step="0.01"
               value={oceanFreightGstPercent}
               onChange={(e) => setOceanFreightGstPercent(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
             />
-            <p className="mt-1 text-[10px] text-zinc-400">
+            <p className="mt-1 text-[11px] text-zinc-400">
               Ocean freight total is taken from the record (${getTotalOceanFreight(record)})
             </p>
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               GST % on BL Fee
             </label>
             <input
@@ -163,12 +163,12 @@ export default function ProformaDialog({
               step="0.01"
               value={blFeeGstPercent}
               onChange={(e) => setBlFeeGstPercent(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               BL Fee (INR)
             </label>
             <input
@@ -178,12 +178,12 @@ export default function ProformaDialog({
               value={blFee}
               onChange={(e) => setBlFee(e.target.value)}
               placeholder="4500"
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               Rupee Value per Dollar
             </label>
             <input
@@ -193,13 +193,13 @@ export default function ProformaDialog({
               value={rupeePerDollar}
               onChange={(e) => setRupeePerDollar(e.target.value)}
               placeholder="96.50"
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
             />
           </div>
         </div>
 
         {error && (
-          <p className="mt-3 text-[11px] text-red-500">{error}</p>
+          <p className="mt-3 text-[12px] text-red-500">{error}</p>
         )}
 
         <div className="mt-5 flex justify-end gap-2">
@@ -214,7 +214,7 @@ export default function ProformaDialog({
             type="button"
             onClick={handleGenerate}
             disabled={generating}
-            className="rounded-xl bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-60"
+            className="rounded-xl bg-primary px-4 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-60"
           >
             {generating ? <BusyLabel>Generating...</BusyLabel> : "Generate"}
           </button>

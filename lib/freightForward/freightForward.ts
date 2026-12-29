@@ -38,7 +38,6 @@ import {
   ImportDoRemarkCategory,
   ImportDoStatus,
   ImportFreeRemark,
-  ImportIgmStatus,
   ImportMovementStatus,
   ImportPortDirection,
   ImportRemarkSection,
@@ -84,15 +83,11 @@ import { fetchAllImportLinerRecords, fetchAllFreightForwardRecords } from "./chu
 import { buildFreightSearchIndex } from "./searchIndex";
 import {
   canUpdateImportDo,
-  canUpdateImportIgm,
   getImportDoStatus,
-  getImportIgmStatus,
   getImportMovementStatus,
   isImportDoCompleted,
   isImportLinerCompleted,
   isImportWorklistJob,
-  isIgmAdvanced,
-  isIgmInward,
 } from "@/lib/import/linerWorkflow";
 import { getHblEntries, serializeHblEntries } from "@/lib/import/hbl";
 import { getBoeCardDocs } from "@/lib/import/boeCards";
@@ -108,6 +103,7 @@ import {
   getImportTruckDetails,
   getImportVehicleChanges,
   isImportTransportCompleted,
+  isTransportReadyFromWhatsapp,
   isVehicleChangeComplete,
 } from "@/lib/import/transportWorkflow";
 import {
@@ -280,7 +276,6 @@ export async function createFreightForward(
         createdFrom: data.createdFrom ?? ("freight_forward" as const),
         importMovementStatus:
           data.importMovementStatus ?? ("pending" as const),
-        importIgmStatus: data.importIgmStatus ?? ("pending" as const),
         importDoStatus: data.importDoStatus ?? ("pending" as const),
         importCompleted: false,
       }
@@ -401,10 +396,8 @@ export async function createImportLinerJob(
     createdFrom: "import" as const,
     importMovementStatus:
       data.importMovementStatus ?? ("pending" as const),
-    importIgmStatus: data.importIgmStatus ?? ("pending" as const),
     importDoStatus: data.importDoStatus ?? ("pending" as const),
     importCompleted: false,
-    ezDate: data.ezDate || new Date().toISOString().slice(0, 10),
   };
 
   const newDocRef = doc(collection(db, col("freightForward")));
@@ -512,9 +505,6 @@ export async function updateFreightForward(
   if (data.useForImport === true && !beforeRecord?.useForImport) {
     patch.importMovementStatus = beforeRecord
       ? getImportMovementStatus(beforeRecord)
-      : "pending";
-    patch.importIgmStatus = beforeRecord
-      ? getImportIgmStatus(beforeRecord)
       : "pending";
     patch.importDoStatus = beforeRecord
       ? getImportDoStatus(beforeRecord)
@@ -646,9 +636,7 @@ export async function updateWorkflowStatus(
   const importPatch = shouldSyncImportMovement
     ? {
         importMovementStatus: "completed" as const,
-        importCompleted:
-          getImportIgmStatus(beforeRecord) === "posted" &&
-          isImportDoCompleted(beforeRecord),
+        importCompleted: isImportDoCompleted(beforeRecord),
         ...(importEntry
           ? { importWorkflowTimeline: arrayUnion(importEntry) }
           : {}),
@@ -674,9 +662,7 @@ export async function updateWorkflowStatus(
     ...(shouldSyncImportMovement
       ? {
           importMovementStatus: "completed" as const,
-          importCompleted:
-            getImportIgmStatus(beforeRecord) === "posted" &&
-            isImportDoCompleted(beforeRecord),
+          importCompleted: isImportDoCompleted(beforeRecord),
           importWorkflowTimeline: importEntry
             ? [...(beforeRecord.importWorkflowTimeline ?? []), importEntry]
             : beforeRecord.importWorkflowTimeline,
@@ -722,7 +708,6 @@ export async function getImportLinerRecords() {
 
 type ImportLinerStatus =
   | ImportMovementStatus
-  | ImportIgmStatus
   | ImportDoStatus;
 
 function isValidImportStatus(
@@ -731,9 +716,6 @@ function isValidImportStatus(
 ) {
   if (section === "movement") {
     return ["pending", "accepted", "completed"].includes(status);
-  }
-  if (section === "igm") {
-    return ["pending", "posted", "inward"].includes(status);
   }
   return ["pending", "received", "eod", "completed"].includes(status);
 }
@@ -771,31 +753,15 @@ export async function updateImportLinerStage(
     }
 
     const movementBefore = getImportMovementStatus(before);
-    const igmBefore = getImportIgmStatus(before);
     const doBefore = getImportDoStatus(before);
-    const currentStatus =
-      section === "movement"
-        ? movementBefore
-        : section === "igm"
-          ? igmBefore
-          : doBefore;
+    const currentStatus = section === "movement" ? movementBefore : doBefore;
 
     if (currentStatus === status) {
       return { before, after: before };
     }
 
-    if (section === "igm" && !canUpdateImportIgm(before)) {
-      throw new Error("Complete Movement before updating IGM.");
-    }
-    if (
-      section === "igm" &&
-      status === "inward" &&
-      !hasNamedAttachment(before.importIgmAttachment)
-    ) {
-      throw new Error("Upload the IGM attachment before setting Inward.");
-    }
     if (section === "do" && !canUpdateImportDo(before)) {
-      throw new Error("Post or mark IGM Inward before updating DO.");
+      throw new Error("Complete Movement before updating DO.");
     }
 
     if (section === "do" && status === "received") {
@@ -837,46 +803,22 @@ export async function updateImportLinerStage(
             updatedBy,
             updatedAt: now,
           }
-        : section === "igm"
-          ? {
-              section: "igm" as const,
-              status: status as ImportIgmStatus,
-              updatedBy,
-              updatedAt: now,
-            }
-          : {
-              section: "do" as const,
-              status: status as ImportDoStatus,
-              updatedBy,
-              updatedAt: now,
-            };
+        : {
+            section: "do" as const,
+            status: status as ImportDoStatus,
+            updatedBy,
+            updatedAt: now,
+          };
     const nextMovement =
       section === "movement" ? (status as ImportMovementStatus) : movementBefore;
-    let nextIgm =
-      section === "igm" ? (status as ImportIgmStatus) : igmBefore;
     let nextDo = section === "do" ? (status as ImportDoStatus) : doBefore;
     const importEntries: ImportWorkflowTimelineEntry[] = [importEntry];
 
-    if (section === "movement" && nextMovement !== "completed") {
-      if (nextIgm !== "pending") {
-        nextIgm = "pending";
-        importEntries.push({
-          section: "igm",
-          status: "pending",
-          updatedBy,
-          updatedAt: now,
-        });
-      }
-      if (nextDo !== "pending") {
-        nextDo = "pending";
-        importEntries.push({
-          section: "do",
-          status: "pending",
-          updatedBy,
-          updatedAt: now,
-        });
-      }
-    } else if (section === "igm" && !isIgmAdvanced(nextIgm) && nextDo !== "pending") {
+    if (
+      section === "movement" &&
+      nextMovement !== "completed" &&
+      nextDo !== "pending"
+    ) {
       nextDo = "pending";
       importEntries.push({
         section: "do",
@@ -888,12 +830,10 @@ export async function updateImportLinerStage(
 
     const importCompleted =
       nextMovement === "completed" &&
-      nextIgm === "inward" &&
       (nextDo === "received" || nextDo === "eod" || nextDo === "completed");
 
     const patch: Record<string, unknown> = {
       importMovementStatus: nextMovement,
-      importIgmStatus: nextIgm,
       importDoStatus: nextDo,
       importCompleted,
       importWorkflowTimeline: [
@@ -917,10 +857,7 @@ export async function updateImportLinerStage(
       patch.importDoEmptyValidity = deleteField();
       patch.importDoPostValidity = deleteField();
       patch.importDoPlaceOfDelivery = deleteField();
-    } else if (
-      (section === "movement" && nextMovement !== "completed") ||
-      (section === "igm" && !isIgmAdvanced(nextIgm))
-    ) {
+    } else if (section === "movement" && nextMovement !== "completed") {
       if (nextDo === "pending") {
         patch.importDoEmptyValidity = deleteField();
         patch.importDoPostValidity = deleteField();
@@ -965,7 +902,6 @@ export async function updateImportLinerStage(
     const after: FreightForward = {
       ...before,
       importMovementStatus: nextMovement,
-      importIgmStatus: nextIgm,
       importDoStatus: nextDo,
       importCompleted,
       importWorkflowTimeline: [
@@ -1019,15 +955,11 @@ export async function updateImportLinerRemark(
   const field =
     section === "movement"
       ? "importMovementRemark"
-      : section === "igm"
-        ? "importIgmRemark"
-        : "importDoRemark";
+      : "importDoRemark";
   const auditField =
     section === "movement"
       ? "importMovementRemarkAudit"
-      : section === "igm"
-        ? "importIgmRemarkAudit"
-        : null;
+      : null;
 
   const trimmed = remark.trim();
   const patch: Record<string, unknown> = {
@@ -1292,7 +1224,8 @@ export async function saveImportBoeInInward(
   const entered = cards.filter((card) => card.boeNo);
   const complete = cards.every((card) => card.completed);
   const allOoc = complete && cards.every((card) => card.clearance === "ooc");
-  const inwardBoeNo = entered.map((card) => card.boeNo).join(", ");
+  const inwardBoeNos = entered.map((card) => card.boeNo);
+  const inwardBoeNo = inwardBoeNos.join(", ");
   const inwardBoeDate = entered.map((card) => card.boeDate).sort().at(-1) ?? "";
   const summaryClearance: ImportBoeClearanceStatus = entered.some(
     (card) => card.clearance === "open"
@@ -1306,6 +1239,7 @@ export async function saveImportBoeInInward(
   const patch: Record<string, unknown> = {
     importInwardBoeEntries: entries,
     inwardBoeNo,
+    inwardBoeNos,
     inwardBoeDate,
     importBoeClearanceStatus: summaryClearance,
     importBoeInCompleted: complete,
@@ -1320,6 +1254,12 @@ export async function saveImportBoeInInward(
     patch.importBoeInInwardSaveAudit = saveAudit;
     patch.importBoeInCompleteAudit = deleteField();
   }
+  // The truck details already came by WhatsApp and only waited for Z type BE.
+  const transportDone =
+    complete && !isImportTransportCompleted(before) && isTransportReadyFromWhatsapp(before)
+      ? { importTransportCompleted: true, importTransportCompleteAudit: stamp("WhatsApp") }
+      : {};
+  Object.assign(patch, transportDone);
   patch.importBoeInOocCompleted = allOoc ? true : deleteField();
   patch.importBoeInOocCompleteAudit = allOoc ? saveAudit : deleteField();
 
@@ -1330,12 +1270,14 @@ export async function saveImportBoeInInward(
     ...before,
     importInwardBoeEntries: entries,
     inwardBoeNo,
+    inwardBoeNos,
     inwardBoeDate,
     importBoeClearanceStatus: summaryClearance,
     importBoeInCompleted: complete,
     importBoeInCompleteAudit: complete ? saveAudit : undefined,
     importBoeInInwardSaveAudit: complete ? undefined : saveAudit,
     importBoeInOocCompleted: allOoc ? true : undefined,
+    ...transportDone,
     importBoeInOocCompleteAudit: allOoc ? saveAudit : undefined,
     updatedBy,
   } as FreightForward;
@@ -1393,6 +1335,7 @@ export async function revertImportBoeInAdmin(
     patch.importBoeFilingAudit = deleteField();
     patch.importInwardBoeEntries = deleteField();
     patch.inwardBoeNo = deleteField();
+    patch.inwardBoeNos = deleteField();
     patch.inwardBoeDate = deleteField();
     patch.importBoeClearanceStatus = deleteField();
     patch.importBoeInCompleted = false;
@@ -1403,6 +1346,7 @@ export async function revertImportBoeInAdmin(
     patch.importBoeFilingAudit = deleteField();
     patch.importInwardBoeEntries = deleteField();
     patch.inwardBoeNo = deleteField();
+    patch.inwardBoeNos = deleteField();
     patch.inwardBoeDate = deleteField();
     patch.importBoeClearanceStatus = deleteField();
     patch.importBoeInCompleted = false;
@@ -1411,6 +1355,7 @@ export async function revertImportBoeInAdmin(
   } else {
     patch.importInwardBoeEntries = deleteField();
     patch.inwardBoeNo = deleteField();
+    patch.inwardBoeNos = deleteField();
     patch.inwardBoeDate = deleteField();
     patch.importBoeClearanceStatus = deleteField();
     patch.importBoeInCompleted = false;
@@ -1507,9 +1452,6 @@ function normalizeOneTruck(
     if (!importVehicleNo) throw new Error(`${label}: Vehicle No is required.`);
     if (!importDriverName) throw new Error(`${label}: Driver name is required.`);
     if (!importDriverPhone) throw new Error(`${label}: Phone number is required.`);
-    if (importScanningEnabled && !importScanningResult) {
-      throw new Error(`${label}: Select Clean or Mismatch for scanning.`);
-    }
   }
 
   const truck: ImportTruckDetail = {
@@ -1726,8 +1668,10 @@ export async function saveImportTTypeBoe(
     importTTypeEntries: cleaned,
   });
   const audit = stamp(updatedBy);
+  const tTypeBoeNos = cleaned.map((entry) => entry.boeNo);
   const payload = stripUndefinedDeep({
     importTTypeEntries: cleaned,
+    tTypeBoeNos,
     importTTypeBoeNo: first.boeNo,
     importTTypeBoeDate: first.boeDate,
     importTTypeBoeSaved: true,
@@ -1766,6 +1710,7 @@ export async function saveImportTTypeBoe(
   return {
     ...before,
     importTTypeEntries: cleaned,
+    tTypeBoeNos,
     importTTypeBoeNo: first.boeNo,
     importTTypeBoeDate: first.boeDate,
     importTTypeBoeClearanceStatus: lastStatus,
@@ -1800,32 +1745,33 @@ export async function updateImportJobRemarks(
   } as FreightForward;
 }
 
-/** Update the job's EZ Ref number from the T type BE section. */
-export async function updateImportEzRefNumber(
+/** Save the Z or T EZ No and date from its own section. The other one is not touched. */
+export async function updateImportEzRef(
   id: string,
-  ezRefNumber: string,
+  type: "z" | "t",
+  ezNumber: string,
+  ezDate: string,
   updatedBy: string
 ) {
   const { docRef, before } = await loadActiveImportJob(id);
-  const value = ezRefNumber.trim();
-  if (!value) throw new Error("EZ Ref number is required.");
+  const label = type === "z" ? "Z EZ" : "T EZ";
+  const number = ezNumber.trim();
+  const date = ezDate.trim().slice(0, 10);
+  if (!number) throw new Error(`${label} No is required.`);
+  if (!date) throw new Error(`${label} Date is required.`);
   const audit = stamp(updatedBy);
-  const search = buildFreightSearchIndex({ ...before, ezRefNumber: value });
-  await updateDoc(docRef, {
-    ezRefNumber: value,
-    importEzRefAudit: audit,
-    ...search,
+  const fields =
+    type === "z"
+      ? { ezRefNumber: number, ezDate: date, importZEzRefAudit: audit }
+      : { tEzRefNumber: number, tEzDate: date, importEzRefAudit: audit };
+  const patch = {
+    ...fields,
+    ...buildFreightSearchIndex({ ...before, ...fields }),
     updatedBy,
-    updatedAt: serverTimestamp(),
-  });
+  };
+  await updateDoc(docRef, { ...patch, updatedAt: serverTimestamp() });
   invalidateFreightForwardListCache();
-  return {
-    ...before,
-    ezRefNumber: value,
-    importEzRefAudit: audit,
-    ...search,
-    updatedBy,
-  } as FreightForward;
+  return { ...before, ...patch } as FreightForward;
 }
 
 export async function updateImportDoParty(
@@ -2026,7 +1972,6 @@ const IMPORT_REMARK_FIELDS: Record<
   keyof FreightForward
 > = {
   movement: "importMovementRemarks",
-  igm: "importIgmRemarks",
   ztype: "importBoeInRemarks",
   transport: "importTransportRemarks",
   ttype: "importBoeOutRemarks",
@@ -2473,8 +2418,11 @@ export async function removeImportJobDocument(
     "importCommercialInvoiceAttachment",
     "importPackingListAttachment",
     "importInwardBoeAttachment",
+    "importEtranshipmentAttachment",
+    "importEgatepassAttachment",
     "importOccAttachment",
     "importTTypeBoeAttachment",
+    "importTTypeEgatepassAttachment",
     "importEwayBillAttachment",
     "importDispatchAdviceAttachment",
     "importAccountsTaxInvoiceAttachment",
@@ -2557,8 +2505,11 @@ export type ImportNamedAttachmentField =
   | "importCommercialInvoiceAttachment"
   | "importPackingListAttachment"
   | "importInwardBoeAttachment"
+  | "importEtranshipmentAttachment"
+  | "importEgatepassAttachment"
   | "importOccAttachment"
   | "importTTypeBoeAttachment"
+  | "importTTypeEgatepassAttachment"
   | "importEwayBillAttachment"
   | "importDispatchAdviceAttachment"
   | "importAccountsTaxInvoiceAttachment";

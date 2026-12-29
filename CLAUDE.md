@@ -59,12 +59,12 @@ If a script changes documents without touching `updatedAt`, bump `SCHEMA` in `fr
 
 ### Import workflow
 
-Each Import stage is a page with a matching rules file in `lib/import/*Workflow.ts`, which defines the stage's record list, filter cards, counts, and completion/unlock conditions. Change stage logic there rather than in the page. Route names differ from UI labels and permission keys:
+Each Import stage is a page with a matching rules file in `lib/import/*Workflow.ts`, which defines the stage's record list, filter cards, counts, and completion/unlock conditions. Change stage logic there rather than in the page. IGM inward (and its attachment) belongs to Z type BE, not Liner. Route names differ from UI labels and permission keys:
 
 | Route | UI label | Module key | Rules |
 |---|---|---|---|
 | `import/worklist` | Job List | `worklist` | `currentStatus.ts` |
-| `import/liner` | Liner (IGM, DO) | `liner` | `linerWorkflow.ts` |
+| `import/liner` | Liner (Movement, DO) | `liner` | `linerWorkflow.ts` |
 | `import/boe-in` | Z type BE | `ztype` | `boeInWorkflow.ts` |
 | `import/transport` | Transport | `transport` | `transportWorkflow.ts` |
 | `import/boe-out` | T type BE | `ttype` | `boeOutWorkflow.ts` |
@@ -73,10 +73,18 @@ Each Import stage is a page with a matching rules file in `lib/import/*Workflow.
 
 In Freight Forward code, the "movement" status is stored as `momentum`.
 
+### Shared UI
+
+Login lands on `/home`. Colours are tokens in `app/globals.css` (navy, primary, done, banner, a blue-tinted `zinc` scale). They have fixed meanings: blue = action or in progress, amber = pending, green = completed, red = errors, delete or late.
+
+Build pages from the shared parts instead of new markup: `ModuleHeader` (banner; pictures in `public/art`), and in `components/shared`: `StatCard`, `StatusChip`, `TablePager` + `usePageSize`, `ColumnsMenu`, `ViewSwitch`, and `DrawerParts` (side panel header/footer, numbered form sections, button classes). Import lists use the toolbar in `ImportTableExtras.tsx`. The six stages and their done conditions are listed in `lib/import/stages.ts`.
+
 ### Code duplicated between app and functions
 
 `functions/` cannot import from `lib/`, so these pairs must be edited together: `loginEmail.ts`, `mobile.ts`, `accountsMail.ts` (`lib/import/` ↔ `functions/src/`), and the zip writer (`lib/import/zipBytes.ts` ↔ `functions/src/zip.ts`).
 
-`whatsappWebhook` (`functions/src/whatsappWebhook.ts`) fills in Transport truck details from WhatsApp messages. It writes jobs directly, so `functions/src/truckMessage.ts` mirrors the truck slot logic in `lib/import/transportWorkflow.ts` and `trucksToLegacyPatch()`; edit them together. `WHATSAPP_ENV` in `functions/.env` chooses dev or live data, and results are logged in `whatsappMessages`.
+`whatsappWebhook` (`functions/src/whatsappWebhook.ts`) fills in Transport truck details from WhatsApp messages. It writes jobs directly, so `functions/src/truckMessage.ts` mirrors the truck slot logic in `lib/import/transportWorkflow.ts` and `trucksToLegacyPatch()`; edit them together. When every container has its truck it also completes Transport; if Z type BE is still open, `saveImportBoeInInward()` does that later (`isTransportReadyFromWhatsapp()` mirrors `trucksReady()`). Allowed senders (3 at most) are managed on the Users page through `adminWhatsappSenders`. `WHATSAPP_ENV` in `functions/.env` chooses dev or live data, and results are logged in `whatsappMessages`.
+
+`icegateInbox` (`functions/src/icegateInbox.ts`, every 5 minutes) reads ICEGATE mails from two company Gmail mailboxes (`MAILBOXES`: `main` for INCJJ6 and INNPK6, `hvs` for INTAS6, each with its own secrets and `_state` document) and fills in Z type BE and T type BE: BE number and date from the `.ack` file (job and section found by EZ No and port, since ports share EZ numbers), and the first copy, Final OOC, eTranshipment and eGatepass PDFs (job and section found by the BE number). A job has two EZ refs: Z (`ezRefNumber`, `ezDate`) and T (`tEzRefNumber`, `tEzDate`), entered at the top of the Z type and T type BE panels (`EzRefSection`, `updateImportEzRef()`) and not in the Add job forms; the Delivery Challan prints the T one, or Z when there is none. T type has no eTranshipment field. The first copy only fills an empty Z type BE (or T BE OOC) attachment, and the Final OOC replaces it (recognised by the stored name `icegate-first-…`). Raise `MAIL_KINDS_VERSION` when adding a kind of mail, so the look-back days are read again. It writes jobs directly, so `functions/src/icegateMail.ts` mirrors `getImportInwardBoeCards()`, `getImportTTypeCards()`, `alignBoeEntries()` and the summary fields of `saveImportBoeInInward()` and `saveImportTTypeBoe()`; edit them together. When there is no empty card, an `.ack` replaces the one different number in an open section (`replaceBoe()`), but never a completed card, a newer BE, or one of several numbers. It never changes a card's status or completion. A mail without a job waits until a job with its EZ No or BE number is saved (`mailsOfChangedJobs()`, by `updatedAt`); the timed retry is only a daily safety net, because retrying every waiting mail each run used over 100,000 reads a day. `ICEGATE_ENV` in `functions/.env` chooses dev or live data, and results are logged in `icegateMails`.
 
 `sendAccountsMail` emails real customers from live. Dev sends are redirected to the sender mailbox unless every recipient is in the `DEV_TEST_RECIPIENTS` secret.

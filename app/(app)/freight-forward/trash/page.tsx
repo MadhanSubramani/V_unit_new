@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCcw, Trash2 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { TOOLBAR_BUTTON_CLASS } from "@/components/shared/ColumnsMenu";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import {
   getTrashedFreightForwardJobs,
@@ -128,13 +129,14 @@ export default function FreightForwardTrashPage() {
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <div>
         <ModuleHeader
           title="Freight Forward Trash"
           description="Recover jobs back to the list, or permanently delete selected items and their files."
+          art="house"
         />
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-zinc-500">
             {selectedIds.size > 0
               ? `${selectedIds.size} selected`
@@ -145,7 +147,7 @@ export default function FreightForwardTrashPage() {
               type="button"
               disabled={!selectedIds.size || busy}
               onClick={() => handleRecover([...selectedIds])}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className={TOOLBAR_BUTTON_CLASS}
             >
               {recovering.length > 0 ? <Spinner size={14} /> : <RotateCcw size={14} />}
               Recover
@@ -154,7 +156,7 @@ export default function FreightForwardTrashPage() {
               type="button"
               disabled={!selectedIds.size || busy}
               onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-2 h-10 rounded-[10px] bg-red-600 px-4 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Trash2 size={14} />
               Delete permanently
@@ -162,12 +164,12 @@ export default function FreightForwardTrashPage() {
           </div>
         </div>
 
-        <div className="relative mt-4 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="relative mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white">
           <ProgressBar active={busy || (loading && rows.length > 0)} />
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-slate-50">
+                <tr className="border-b border-zinc-200 bg-zinc-50">
                   <th className="px-4 py-3 text-left">
                     <input
                       type="checkbox"
@@ -180,7 +182,7 @@ export default function FreightForwardTrashPage() {
                   </th>
                   {[
                     "FF No",
-                    "EZ No",
+                    "Z EZ No",
                     "Consignee",
                     "Cont No",
                     "ETA",
@@ -190,7 +192,7 @@ export default function FreightForwardTrashPage() {
                   ].map((h) => (
                     <th
                       key={h}
-                      className={`whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 ${
+                      className={`whitespace-nowrap px-4 py-3 text-[12px] font-semibold text-zinc-500 ${
                         h === "Actions" ? "text-center" : "text-left"
                       }`}
                     >
@@ -204,7 +206,7 @@ export default function FreightForwardTrashPage() {
                   <TableSkeleton columns={9} label="Loading trash…" />
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-10 text-center text-zinc-400">
+                    <td colSpan={9} className="py-10 text-center text-zinc-500">
                       Trash is empty.
                     </td>
                   </tr>
@@ -226,7 +228,7 @@ export default function FreightForwardTrashPage() {
                             aria-label={`Select ${item.jobNumber || id}`}
                           />
                         </td>
-                        <td className="px-4 py-3 font-medium text-zinc-800">
+                        <td className="px-4 py-3 font-bold text-zinc-900">
                           {item.jobNumber || "—"}
                         </td>
                         <td className="px-4 py-3 text-zinc-600">
@@ -252,7 +254,7 @@ export default function FreightForwardTrashPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => handleRecover([id])}
-                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#9db8f5] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-primary hover:bg-primary-light disabled:opacity-40"
                           >
                             {recovering.includes(id) ? (
                               <Spinner size={12} />

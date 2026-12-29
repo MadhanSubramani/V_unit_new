@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, UploadCloud, Paperclip, Plus, Download } from "lucide-react";
+import { X, UploadCloud, Paperclip, Plus, Download, IdCard } from "lucide-react";
 import { Kyc, KycDocument, KycRemark } from "@/types/kyc";
 import { addKyc } from "@/lib/kyc/createKyc";
 import { updateKyc } from "@/lib/kyc/updateKyc";
@@ -14,6 +14,13 @@ import { normalizeDocArray } from "@/lib/kyc/normalizeKyc";
 import { buildKycFirestoreData } from "@/lib/kyc/buildKycPayload";
 import { downloadKycDocument } from "@/lib/kyc/kycDocuments";
 import { BusyLabel } from "@/components/shared/Loader";
+import {
+  DrawerFooter,
+  DrawerHeader,
+  FormSection,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/components/shared/DrawerParts";
 
 interface Props {
   open: boolean;
@@ -156,7 +163,7 @@ export default function KycDrawer({ open, onClose, selected, onSaved }: Props) {
     `w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${
       hasError
         ? "border-red-400 focus:ring-red-100"
-        : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+        : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
     }`;
 
   const clearError = (key: string) => {
@@ -320,394 +327,399 @@ export default function KycDrawer({ open, onClose, selected, onSaved }: Props) {
 
   return (
     <>
-      <div className="fixed inset-0 z-40 animate-fade-in bg-black/30 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 z-40 animate-fade-in bg-navy/40 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="fixed right-0 top-0 z-50 h-screen w-full max-w-xl animate-slide-in-right overflow-y-auto bg-white shadow-2xl">
-        <div className="sticky top-0 flex items-center justify-between border-b bg-white px-6 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900">
-              {selected ? "Edit KYC" : "Add KYC"}
-            </h2>
-            <p className="text-xs text-zinc-500">Company KYC Information</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 hover:bg-zinc-100">
-            <X size={18} />
-          </button>
-        </div>
+      <div className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-2xl animate-slide-in-right flex-col bg-background shadow-2xl">
+        <DrawerHeader
+          icon={IdCard}
+          eyebrow="Company KYC information"
+          title={selected ? "Edit KYC" : "Add KYC"}
+          subtitle={selected?.companyName}
+          onClose={onClose}
+        />
 
-        <div className="space-y-4 p-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {errors.form && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
               {errors.form}
             </div>
           )}
 
-          <FieldWithFile
-            label="GSTIN"
-            valueRequired
-            value={gstin}
-            onChange={(v) => {
-              setGstin(v.toUpperCase());
-              clearError("gstin");
-              if (v.length === 15) fetchGSTDetails(v.toUpperCase());
-            }}
-            maxLength={15}
-            loading={loadingGST}
-            file={gstinFile}
-            existingFile={existingGstinDoc}
-            onFileChange={(f) => {
-              setGstinFile(f);
-              if (f) setExistingGstinDoc(undefined);
-            }}
-            onRemoveExisting={() => setExistingGstinDoc(undefined)}
-            error={errors.gstin}
-          />
-
-          {gstStatus && (
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-zinc-500">GST Status</span>
-              <GstStatusChip status={gstStatus} />
-            </div>
-          )}
-
-          <Field label="Company Name" required error={errors.companyName}>
-            <input
-              value={companyName}
-              onChange={(e) => {
-                setCompanyName(e.target.value);
-                clearError("companyName");
-              }}
-              className={fieldClass(!!errors.companyName)}
-            />
-          </Field>
-
-          <Field label="Billing Address" required error={errors.billingAddress}>
-            <textarea
-              rows={3}
-              value={billingAddress}
-              onChange={(e) => {
-                setBillingAddress(e.target.value);
-                clearError("billingAddress");
-              }}
-              className={fieldClass(!!errors.billingAddress)}
-            />
-          </Field>
-
-          <Field label="Branch Address" error={errors.branchAddresses}>
-            <p className="mb-2 text-[10px] text-zinc-400">Optional</p>
-            <div className="space-y-2">
-              {branchAddresses.map((addr, index) => (
-                <div key={index} className="flex gap-2">
-                  <textarea
-                    rows={2}
-                    value={addr}
-                    onChange={(e) => {
-                      const next = [...branchAddresses];
-                      next[index] = e.target.value;
-                      setBranchAddresses(next);
-                      clearError("branchAddresses");
-                    }}
-                    placeholder={`Branch address ${index + 1}`}
-                    className={fieldClass(!!errors.branchAddresses)}
-                  />
-                  {branchAddresses.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBranchAddresses(branchAddresses.filter((_, i) => i !== index))
-                      }
-                      className="shrink-0 rounded-lg border border-zinc-200 px-2 text-zinc-500 hover:bg-zinc-100"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => setBranchAddresses([...branchAddresses, ""])}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
-              >
-                <Plus size={14} />
-                Add Branch
-              </button>
-            </div>
-          </Field>
-
-          <div className="grid grid-cols-2 gap-4">
+          <FormSection step={1} title="Company" description="GSTIN fills the name and address for you.">
             <FieldWithFile
-              label="PAN"
-              value={pan}
+              label="GSTIN"
+              valueRequired
+              value={gstin}
               onChange={(v) => {
-                setPan(v.toUpperCase());
-                clearError("pan");
+                setGstin(v.toUpperCase());
+                clearError("gstin");
+                if (v.length === 15) fetchGSTDetails(v.toUpperCase());
               }}
-              file={panFile}
-              existingFile={existingPanDoc}
+              maxLength={15}
+              loading={loadingGST}
+              file={gstinFile}
+              existingFile={existingGstinDoc}
               onFileChange={(f) => {
-                setPanFile(f);
-                if (f) setExistingPanDoc(undefined);
+                setGstinFile(f);
+                if (f) setExistingGstinDoc(undefined);
               }}
-              onRemoveExisting={() => setExistingPanDoc(undefined)}
-              error={errors.pan}
+              onRemoveExisting={() => setExistingGstinDoc(undefined)}
+              error={errors.gstin}
             />
 
-            <FieldWithFile
-              label="IEC"
-              value={iec}
-              onChange={(v) => {
-                setIec(v);
-                clearError("iec");
-              }}
-              file={iecFile}
-              existingFile={existingIecDoc}
-              onFileChange={(f) => {
-                setIecFile(f);
-                if (f) setExistingIecDoc(undefined);
-              }}
-              onRemoveExisting={() => setExistingIecDoc(undefined)}
-              error={errors.iec}
-            />
-          </div>
-
-          <FieldWithFile
-            label="AD Code"
-            value={adCode}
-            onChange={(v) => {
-              setAdCode(v);
-              clearError("adCode");
-            }}
-            file={adCodeFile}
-            existingFile={existingAdCodeDoc}
-            onFileChange={(f) => {
-              setAdCodeFile(f);
-              if (f) setExistingAdCodeDoc(undefined);
-            }}
-            onRemoveExisting={() => setExistingAdCodeDoc(undefined)}
-            error={errors.adCode}
-          />
-
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="LOI No" error={errors.loiNo}>
-              <input
-                value={loiNo}
-                onChange={(e) => {
-                  setLoiNo(e.target.value);
-                  clearError("loiNo");
-                }}
-                className={fieldClass(!!errors.loiNo)}
-              />
-            </Field>
-            <Field label="LOI Date" error={errors.loiDate}>
-              <input
-                type="date"
-                value={loiDate}
-                onChange={(e) => {
-                  setLoiDate(e.target.value);
-                  clearError("loiDate");
-                }}
-                className={fieldClass(!!errors.loiDate)}
-              />
-            </Field>
-          </div>
-
-          <SingleFileField
-            label="LOI Document"
-            file={loiFile}
-            existingFile={existingLoiDoc}
-            onFileChange={(f) => {
-              setLoiFile(f);
-              if (f) setExistingLoiDoc(undefined);
-              clearError("loiDocument");
-            }}
-            onRemoveExisting={() => setExistingLoiDoc(undefined)}
-            error={errors.loiDocument}
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Email" required error={errors.email}>
-              <div className="space-y-2">
-                {emails.map((value, index) => (
-                  <div key={`email-${index}`} className="flex gap-2">
-                    <input
-                      type="email"
-                      value={value}
-                      onChange={(e) => {
-                        const next = [...emails];
-                        next[index] = e.target.value;
-                        setEmails(next);
-                        clearError("email");
-                      }}
-                      placeholder={`Email ${index + 1}`}
-                      className={fieldClass(!!errors.email)}
-                    />
-                    {emails.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEmails(emails.filter((_, i) => i !== index))
-                        }
-                        className="shrink-0 rounded-lg border border-zinc-200 px-2 text-zinc-500 hover:bg-zinc-100"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setEmails([...emails, ""])}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
-                >
-                  <Plus size={14} />
-                  Add Email
-                </button>
+            {gstStatus && (
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] text-zinc-500">GST Status</span>
+                <GstStatusChip status={gstStatus} />
               </div>
-            </Field>
-            <Field label="Phone" required error={errors.phone}>
-              <div className="space-y-2">
-                {phones.map((value, index) => (
-                  <div key={`phone-${index}`} className="flex gap-2">
-                    <input
-                      value={value}
-                      onChange={(e) => {
-                        const next = [...phones];
-                        next[index] = e.target.value;
-                        setPhones(next);
-                        clearError("phone");
-                      }}
-                      placeholder={`Phone ${index + 1}`}
-                      className={fieldClass(!!errors.phone)}
-                    />
-                    {phones.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPhones(phones.filter((_, i) => i !== index))
-                        }
-                        className="shrink-0 rounded-lg border border-zinc-200 px-2 text-zinc-500 hover:bg-zinc-100"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setPhones([...phones, ""])}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
-                >
-                  <Plus size={14} />
-                  Add Phone
-                </button>
-              </div>
-            </Field>
-          </div>
-
-          <MultiFileField
-            label="Director Aadhaar"
-            files={directorAadharFiles}
-            existingFiles={existingAadharDocs}
-            onFilesAdd={(added) => {
-              setDirectorAadharFiles((prev) => [...prev, ...added]);
-              clearError("directorAadhar");
-            }}
-            onFileRemove={(index) =>
-              setDirectorAadharFiles((prev) => prev.filter((_, i) => i !== index))
-            }
-            onExistingRemove={(index) =>
-              setExistingAadharDocs((prev) => prev.filter((_, i) => i !== index))
-            }
-            error={errors.directorAadhar}
-          />
-
-          <MultiFileField
-            label="Director PAN"
-            files={directorPanFiles}
-            existingFiles={existingPanDocs}
-            onFilesAdd={(added) => {
-              setDirectorPanFiles((prev) => [...prev, ...added]);
-              clearError("directorPan");
-            }}
-            onFileRemove={(index) =>
-              setDirectorPanFiles((prev) => prev.filter((_, i) => i !== index))
-            }
-            onExistingRemove={(index) =>
-              setExistingPanDocs((prev) => prev.filter((_, i) => i !== index))
-            }
-            error={errors.directorPan}
-          />
-
-          <MultiFileField
-            label="Other Supporting Documents"
-            files={supportingDocs}
-            existingFiles={existingSupportingDocs}
-            onFilesAdd={(added) => setSupportingDocs((prev) => [...prev, ...added])}
-            onFileRemove={(index) =>
-              setSupportingDocs((prev) => prev.filter((_, i) => i !== index))
-            }
-            onExistingRemove={(index) =>
-              setExistingSupportingDocs((prev) => prev.filter((_, i) => i !== index))
-            }
-          />
-
-          <div className="space-y-2 rounded-xl border border-zinc-200 p-3">
-            <p className="text-xs font-medium text-zinc-700">Remarks</p>
-            <div className="flex gap-2">
-              <textarea
-                value={remarkDraft}
-                rows={2}
-                onChange={(e) => setRemarkDraft(e.target.value)}
-                placeholder="Add remark..."
-                className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2.5 py-2 text-[11px]"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const text = remarkDraft.trim();
-                  if (!text) return;
-                  setRemarks((current) => [
-                    ...current,
-                    { text, updatedBy: "User", updatedAt: new Date() },
-                  ]);
-                  setRemarkDraft("");
-                }}
-                className="self-end rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] font-semibold text-white"
-              >
-                +
-              </button>
-            </div>
-            {remarks.length === 0 ? (
-              <p className="text-[11px] text-zinc-400">No remarks yet.</p>
-            ) : (
-              remarks.map((entry, index) => (
-                <div
-                  key={`${entry.text}-${index}`}
-                  className="rounded-lg border border-zinc-100 bg-zinc-50 px-2.5 py-2 text-[11px]"
-                >
-                  <p className="font-medium text-zinc-800">{entry.text}</p>
-                  <p className="mt-0.5 text-zinc-500">{entry.updatedBy}</p>
-                </div>
-              ))
             )}
-          </div>
 
-          <div className="flex justify-end gap-3 pt-4">
-            <button
-              onClick={onClose}
-              className="rounded-xl border border-zinc-200 px-5 py-2 text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={loading}
-              className="rounded-xl bg-zinc-900 px-5 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-            >
-              {loading ? <BusyLabel>Saving...</BusyLabel> : "Save"}
-            </button>
-          </div>
+            <Field label="Company Name" required error={errors.companyName}>
+              <input
+                value={companyName}
+                onChange={(e) => {
+                  setCompanyName(e.target.value);
+                  clearError("companyName");
+                }}
+                className={fieldClass(!!errors.companyName)}
+              />
+            </Field>
+
+            <Field label="Billing Address" required error={errors.billingAddress}>
+              <textarea
+                rows={3}
+                value={billingAddress}
+                onChange={(e) => {
+                  setBillingAddress(e.target.value);
+                  clearError("billingAddress");
+                }}
+                className={fieldClass(!!errors.billingAddress)}
+              />
+            </Field>
+
+            <Field label="Branch Address" error={errors.branchAddresses}>
+              <p className="mb-2 text-[11px] text-zinc-400">Optional</p>
+              <div className="space-y-2">
+                {branchAddresses.map((addr, index) => (
+                  <div key={index} className="flex gap-2">
+                    <textarea
+                      rows={2}
+                      value={addr}
+                      onChange={(e) => {
+                        const next = [...branchAddresses];
+                        next[index] = e.target.value;
+                        setBranchAddresses(next);
+                        clearError("branchAddresses");
+                      }}
+                      placeholder={`Branch address ${index + 1}`}
+                      className={fieldClass(!!errors.branchAddresses)}
+                    />
+                    {branchAddresses.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBranchAddresses(branchAddresses.filter((_, i) => i !== index))
+                        }
+                        className="shrink-0 rounded-lg border border-zinc-200 px-2 text-zinc-500 hover:bg-zinc-100"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setBranchAddresses([...branchAddresses, ""])}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
+                >
+                  <Plus size={14} />
+                  Add Branch
+                </button>
+              </div>
+            </Field>
+          </FormSection>
+
+          <FormSection step={2} title="Registration" description="PAN, IEC and AD code.">
+            <div className="grid grid-cols-2 gap-4">
+              <FieldWithFile
+                label="PAN"
+                value={pan}
+                onChange={(v) => {
+                  setPan(v.toUpperCase());
+                  clearError("pan");
+                }}
+                file={panFile}
+                existingFile={existingPanDoc}
+                onFileChange={(f) => {
+                  setPanFile(f);
+                  if (f) setExistingPanDoc(undefined);
+                }}
+                onRemoveExisting={() => setExistingPanDoc(undefined)}
+                error={errors.pan}
+              />
+
+              <FieldWithFile
+                label="IEC"
+                value={iec}
+                onChange={(v) => {
+                  setIec(v);
+                  clearError("iec");
+                }}
+                file={iecFile}
+                existingFile={existingIecDoc}
+                onFileChange={(f) => {
+                  setIecFile(f);
+                  if (f) setExistingIecDoc(undefined);
+                }}
+                onRemoveExisting={() => setExistingIecDoc(undefined)}
+                error={errors.iec}
+              />
+            </div>
+
+            <FieldWithFile
+              label="AD Code"
+              value={adCode}
+              onChange={(v) => {
+                setAdCode(v);
+                clearError("adCode");
+              }}
+              file={adCodeFile}
+              existingFile={existingAdCodeDoc}
+              onFileChange={(f) => {
+                setAdCodeFile(f);
+                if (f) setExistingAdCodeDoc(undefined);
+              }}
+              onRemoveExisting={() => setExistingAdCodeDoc(undefined)}
+              error={errors.adCode}
+            />
+          </FormSection>
+
+          <FormSection step={3} title="Letter of intent" description="LOI number, date and document.">
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="LOI No" error={errors.loiNo}>
+                <input
+                  value={loiNo}
+                  onChange={(e) => {
+                    setLoiNo(e.target.value);
+                    clearError("loiNo");
+                  }}
+                  className={fieldClass(!!errors.loiNo)}
+                />
+              </Field>
+              <Field label="LOI Date" error={errors.loiDate}>
+                <input
+                  type="date"
+                  value={loiDate}
+                  onChange={(e) => {
+                    setLoiDate(e.target.value);
+                    clearError("loiDate");
+                  }}
+                  className={fieldClass(!!errors.loiDate)}
+                />
+              </Field>
+            </div>
+
+            <SingleFileField
+              label="LOI Document"
+              file={loiFile}
+              existingFile={existingLoiDoc}
+              onFileChange={(f) => {
+                setLoiFile(f);
+                if (f) setExistingLoiDoc(undefined);
+                clearError("loiDocument");
+              }}
+              onRemoveExisting={() => setExistingLoiDoc(undefined)}
+              error={errors.loiDocument}
+            />
+          </FormSection>
+
+          <FormSection step={4} title="Contact" description="Email and phone numbers.">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Email" required error={errors.email}>
+                <div className="space-y-2">
+                  {emails.map((value, index) => (
+                    <div key={`email-${index}`} className="flex gap-2">
+                      <input
+                        type="email"
+                        value={value}
+                        onChange={(e) => {
+                          const next = [...emails];
+                          next[index] = e.target.value;
+                          setEmails(next);
+                          clearError("email");
+                        }}
+                        placeholder={`Email ${index + 1}`}
+                        className={fieldClass(!!errors.email)}
+                      />
+                      {emails.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEmails(emails.filter((_, i) => i !== index))
+                          }
+                          className="shrink-0 rounded-lg border border-zinc-200 px-2 text-zinc-500 hover:bg-zinc-100"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setEmails([...emails, ""])}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
+                  >
+                    <Plus size={14} />
+                    Add Email
+                  </button>
+                </div>
+              </Field>
+              <Field label="Phone" required error={errors.phone}>
+                <div className="space-y-2">
+                  {phones.map((value, index) => (
+                    <div key={`phone-${index}`} className="flex gap-2">
+                      <input
+                        value={value}
+                        onChange={(e) => {
+                          const next = [...phones];
+                          next[index] = e.target.value;
+                          setPhones(next);
+                          clearError("phone");
+                        }}
+                        placeholder={`Phone ${index + 1}`}
+                        className={fieldClass(!!errors.phone)}
+                      />
+                      {phones.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhones(phones.filter((_, i) => i !== index))
+                          }
+                          className="shrink-0 rounded-lg border border-zinc-200 px-2 text-zinc-500 hover:bg-zinc-100"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setPhones([...phones, ""])}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
+                  >
+                    <Plus size={14} />
+                    Add Phone
+                  </button>
+                </div>
+              </Field>
+            </div>
+          </FormSection>
+
+          <FormSection step={5} title="Documents" description="Director and supporting documents.">
+            <MultiFileField
+              label="Director Aadhaar"
+              files={directorAadharFiles}
+              existingFiles={existingAadharDocs}
+              onFilesAdd={(added) => {
+                setDirectorAadharFiles((prev) => [...prev, ...added]);
+                clearError("directorAadhar");
+              }}
+              onFileRemove={(index) =>
+                setDirectorAadharFiles((prev) => prev.filter((_, i) => i !== index))
+              }
+              onExistingRemove={(index) =>
+                setExistingAadharDocs((prev) => prev.filter((_, i) => i !== index))
+              }
+              error={errors.directorAadhar}
+            />
+
+            <MultiFileField
+              label="Director PAN"
+              files={directorPanFiles}
+              existingFiles={existingPanDocs}
+              onFilesAdd={(added) => {
+                setDirectorPanFiles((prev) => [...prev, ...added]);
+                clearError("directorPan");
+              }}
+              onFileRemove={(index) =>
+                setDirectorPanFiles((prev) => prev.filter((_, i) => i !== index))
+              }
+              onExistingRemove={(index) =>
+                setExistingPanDocs((prev) => prev.filter((_, i) => i !== index))
+              }
+              error={errors.directorPan}
+            />
+
+            <MultiFileField
+              label="Other Supporting Documents"
+              files={supportingDocs}
+              existingFiles={existingSupportingDocs}
+              onFilesAdd={(added) => setSupportingDocs((prev) => [...prev, ...added])}
+              onFileRemove={(index) =>
+                setSupportingDocs((prev) => prev.filter((_, i) => i !== index))
+              }
+              onExistingRemove={(index) =>
+                setExistingSupportingDocs((prev) => prev.filter((_, i) => i !== index))
+              }
+            />
+          </FormSection>
+
+          <FormSection step={6} title="Remarks" description="Notes about this company.">
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <textarea
+                  value={remarkDraft}
+                  rows={2}
+                  onChange={(e) => setRemarkDraft(e.target.value)}
+                  placeholder="Add remark..."
+                  className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2.5 py-2 text-[12px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = remarkDraft.trim();
+                    if (!text) return;
+                    setRemarks((current) => [
+                      ...current,
+                      { text, updatedBy: "User", updatedAt: new Date() },
+                    ]);
+                    setRemarkDraft("");
+                  }}
+                  className="self-end rounded-lg bg-primary px-2.5 py-1.5 text-[12px] font-semibold text-white"
+                >
+                  +
+                </button>
+              </div>
+              {remarks.length === 0 ? (
+                <p className="text-[12px] text-zinc-400">No remarks yet.</p>
+              ) : (
+                remarks.map((entry, index) => (
+                  <div
+                    key={`${entry.text}-${index}`}
+                    className="rounded-lg border border-zinc-100 bg-zinc-50 px-2.5 py-2 text-[12px]"
+                  >
+                    <p className="font-medium text-zinc-800">{entry.text}</p>
+                    <p className="mt-0.5 text-zinc-500">{entry.updatedBy}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </FormSection>
+
         </div>
+        <DrawerFooter>
+          <button type="button" onClick={onClose} className={SECONDARY_BUTTON_CLASS}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={loading}
+            className={PRIMARY_BUTTON_CLASS}
+          >
+            {loading ? <BusyLabel>Saving...</BusyLabel> : "Save"}
+          </button>
+        </DrawerFooter>
       </div>
     </>
   );
@@ -730,7 +742,7 @@ function Field({
         {label} {required && <span className="text-red-500">*</span>}
       </label>
       {children}
-      {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+      {error && <p className="mt-1 text-[12px] text-red-500">{error}</p>}
     </div>
   );
 }
@@ -745,7 +757,7 @@ function FileChip({
   onRemove?: () => void;
 }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] text-zinc-700">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[12px] text-zinc-700">
       <span className="truncate">{name}</span>
       {doc?.url && (
         <button
@@ -805,12 +817,12 @@ function FieldWithFile({
             className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${
               hasError
                 ? "border-red-400 focus:ring-red-100"
-                : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+                : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
             }`}
           />
           {loading && (
             <div className="absolute right-12 top-1/2 -translate-y-1/2">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900" />
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-primary" />
             </div>
           )}
           <button
@@ -829,7 +841,7 @@ function FieldWithFile({
           />
         </div>
       </Field>
-      <p className="mt-1 text-[10px] text-zinc-400">Document upload is optional</p>
+      <p className="mt-1 text-[11px] text-zinc-400">Document upload is optional</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {file && (
           <FileChip name={file.name} onRemove={() => onFileChange(null)} />
@@ -906,7 +918,7 @@ function GstStatusChip({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
         isActive
           ? "bg-emerald-100 text-emerald-800"
           : isInactive
@@ -997,7 +1009,7 @@ function MultiFileField({
           <p className="text-xs font-medium text-zinc-700">
             Drag and drop files here
           </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">or click to browse</p>
+          <p className="mt-0.5 text-[12px] text-zinc-500">or click to browse</p>
         </div>
       </div>
       <input

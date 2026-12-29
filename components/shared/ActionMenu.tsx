@@ -23,7 +23,10 @@ export default function ActionMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900">
+        <button
+          type="button"
+          aria-label="Actions"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900">
           <MoreHorizontal size={16} />
         </button>
       </DropdownMenu.Trigger>

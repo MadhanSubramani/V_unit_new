@@ -3,7 +3,6 @@ import { attachmentLabel } from "@/lib/import/attachments";
 import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 import {
   getImportDoStatus,
-  getImportIgmStatus,
   getImportMovementStatus,
   getImportMovementStatusLabel,
   isImportLinerCompleted,
@@ -82,14 +81,12 @@ function linerSectionAudit(
     .find((entry) => entry.section === section);
   if (row) return { updatedBy: row.updatedBy, updatedAt: row.updatedAt };
   if (section === "movement") return item.importMovementRemarkAudit;
-  if (section === "igm") return item.importIgmRemarkAudit;
   return item.importDoRemarks?.at(-1);
 }
 
 function latestLinerAudit(item: FreightForward): ImportAuditStamp | undefined {
   return (
     linerSectionAudit(item, "do") ??
-    linerSectionAudit(item, "igm") ??
     linerSectionAudit(item, "movement")
   );
 }
@@ -124,33 +121,6 @@ function linerDetails(item: FreightForward): ImportProgressDetail[] {
   }
   (item.importMovementRemarks ?? []).forEach((remark) => {
     rows.push(detail("Movement remark", remark.text, remark));
-  });
-
-  rows.push(
-    detail(
-      "IGM",
-      pretty(getImportIgmStatus(item)),
-      linerSectionAudit(item, "igm")
-    )
-  );
-  (item.importWorkflowTimeline ?? [])
-    .filter((entry) => entry.section === "igm")
-    .forEach((entry) => {
-      rows.push(
-        detail(`IGM · ${pretty(entry.status)}`, pretty(entry.status), {
-          updatedBy: entry.updatedBy,
-          updatedAt: entry.updatedAt,
-        })
-      );
-    });
-  rows.push(
-    detail("IGM attachment", attachmentLabel(item.importIgmAttachment))
-  );
-  if (item.importIgmRemark?.trim()) {
-    rows.push(detail("IGM remark", item.importIgmRemark.trim(), item.importIgmRemarkAudit));
-  }
-  (item.importIgmRemarks ?? []).forEach((remark) => {
-    rows.push(detail("IGM remark", remark.text, remark));
   });
 
   rows.push(
@@ -218,6 +188,26 @@ function ztypeDetails(item: FreightForward): ImportProgressDetail[] {
           ? { updatedAt: item.importBoeChecklistCheckedAt.igmInward }
           : undefined)
     ),
+    detail("IGM attachment", attachmentLabel(item.importIgmAttachment))
+  );
+  // Older jobs: IGM status and remarks saved while IGM was still a Liner step.
+  (item.importWorkflowTimeline ?? [])
+    .filter((entry) => entry.section === "igm")
+    .forEach((entry) => {
+      rows.push(
+        detail(`IGM · ${pretty(entry.status)}`, pretty(entry.status), {
+          updatedBy: entry.updatedBy,
+          updatedAt: entry.updatedAt,
+        })
+      );
+    });
+  if (item.importIgmRemark?.trim()) {
+    rows.push(detail("IGM remark", item.importIgmRemark.trim(), item.importIgmRemarkAudit));
+  }
+  (item.importIgmRemarks ?? []).forEach((remark) => {
+    rows.push(detail("IGM remark", remark.text, remark));
+  });
+  rows.push(
     detail("Filing", pretty(getBoeFilingStatus(item)), item.importBoeFilingAudit),
     detail("Z type BE No", item.inwardBoeNo?.trim() || "—", item.importBoeInInwardSaveAudit),
     detail("Z type BE Date", item.inwardBoeDate?.trim() || "—", item.importBoeInInwardSaveAudit),

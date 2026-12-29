@@ -109,7 +109,7 @@ export default function ImportJobDocumentsPanel({
   return (
     <div className="border-t border-zinc-200 p-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
           Documents
         </p>
         <DocumentsDownloadAll
@@ -121,7 +121,7 @@ export default function ImportJobDocumentsPanel({
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {documents.length === 0 ? (
-          <p className="text-[11px] text-zinc-400">No documents uploaded.</p>
+          <p className="text-[12px] text-zinc-400">No documents uploaded.</p>
         ) : (
           documents.map((doc, index) => (
             <ImportDocumentLink
@@ -144,7 +144,7 @@ export default function ImportJobDocumentsPanel({
           className="mt-3 space-y-2 rounded-xl border border-zinc-200 p-3"
           onClick={(event) => event.stopPropagation()}
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
             Supporting documents
           </p>
           {supporting.map((doc, index) => (
@@ -168,20 +168,20 @@ export default function ImportJobDocumentsPanel({
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Document name"
-              className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
             <button
               type="button"
               onClick={() => void addDoc()}
               disabled={busy || !name.trim() || !file}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
             >
               {adding ? <Spinner size={12} /> : <Plus size={12} />}
               {adding ? "Uploading…" : "Add"}
             </button>
           </div>
           <FileInputWithClip onChange={setFile} disabled={busy} />
-          {error && <p className="text-[10px] text-red-500">{error}</p>}
+          {error && <p className="text-[11px] text-red-500">{error}</p>}
         </div>
       )}
       <ConfirmDialog
@@ -242,13 +242,13 @@ function DocumentsDownloadAll({
           <button
             type="button"
             disabled={busy || disabled}
-            className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[10px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+            className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
           >
             {busy ? <BusyLabel>Preparing...</BusyLabel> : downloadLabel}
           </button>
         }
       />
-      {error && <p className="mt-1 text-[10px] text-red-500">{error}</p>}
+      {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
     </div>
   );
 }

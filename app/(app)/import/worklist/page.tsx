@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import { Plus } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
-import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
+import StatCard from "@/components/shared/StatCard";
 import ImportJobEditDrawer from "@/components/import/ImportJobEditDrawer";
 import ImportLinerDrawer from "@/components/import/ImportLinerDrawer";
 import ActionMenu from "@/components/shared/ActionMenu";
@@ -16,6 +16,10 @@ import {
 import { isImportAccountsCompleted } from "@/lib/import/accountsWorkflow";
 import { getImportCompletionCount } from "@/lib/import/linerWorkflow";
 import {
+  ImportActionCell,
+  ImportActionHeader,
+  importRowClass,
+  type ImportExtraColumn,
   ImportCoreTableCells,
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
@@ -39,8 +43,10 @@ import {
 } from "@/lib/import/sortImportRecords";
 import { FreightForward } from "@/types/freightForward";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
-import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
-import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
+import { useImportPageSize } from "@/components/import/ImportPageSize";
+import TablePager from "@/components/shared/TablePager";
+import StatusChip from "@/components/shared/StatusChip";
+import { TableSkeleton } from "@/components/shared/Loader";
 
 
 type WorklistCard = "inProgress" | "completed";
@@ -50,6 +56,13 @@ function matchesWorklistCard(item: FreightForward, card: WorklistCard) {
   const completed = isImportAccountsCompleted(item);
   return card === "completed" ? completed : !completed;
 }
+
+/** Page-specific columns, added to the shared Import columns. */
+const TABLE_COLUMNS: ImportExtraColumn[] = [
+  { key: "completion", label: "Completion", sortKey: "completion" },
+  { key: "currentStatus", label: "Current Status", sortKey: "currentStatus", short: true },
+  { key: "status", label: "Status", sortKey: "status" },
+];
 
 export default function ImportWorklistPage() {
   const { records, setRecords, loading, loadError } = useLiveImportRecords();
@@ -81,11 +94,11 @@ export default function ImportWorklistPage() {
 
 
   const userScoped = useCfsScopedImportRecords(records);
-  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
+  const { scoped, zoneSelect, zoneActive, clearZone } = useImportZoneFilter(userScoped, () => setPage(0));
   const completedCount = scoped.filter(isImportAccountsCompleted).length;
   const inProgressCount = scoped.length - completedCount;
 
-  const { filtered, totalPages, visibleRows } = useImportTableRows({
+  const { filtered, totalPages, visibleRows, groupRow } = useImportTableRows({
     records: scoped,
     module: "worklist",
     search,
@@ -123,45 +136,39 @@ export default function ImportWorklistPage() {
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <ModuleHeader
-          title="Import — Job List"
-          description="All Import jobs (HVS / JMF / NDR zone sequences) and Freight Forward jobs enabled for Import."
-        />
-        {canAct ? (
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white"
-        >
-          <Plus size={14} />
-          Add
-        </button>
-        ) : null}
-      </div>
+    <div>
+      <ModuleHeader
+      art="ship"
+        title="Import — Job List"
+        description="All Import jobs (HVS / JMF / NDR zone sequences) and Freight Forward jobs enabled for Import."
+        action={
+          canAct ? (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
+            >
+              <Plus size={15} />
+              Add job
+            </button>
+          ) : null
+        }
+      />
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-2">
-        {cards.map((card) => {
-          const selected = activeCard === card.key;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => {
-                setPage(0);
-                setActiveCard((current) => (current === card.key ? null : card.key));
-              }}
-              className={countCardClass(selected)}
-            >
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                <span className={countCardDotClass(card.label)} />
-                {card.label}
-              </p>
-              <p className="mt-1 text-2xl font-bold text-zinc-900">{loading ? <CountSkeleton /> : card.value}</p>
-            </button>
-          );
-        })}
+        {cards.map((card) => (
+          <StatCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            loading={loading}
+            selected={activeCard === card.key}
+            onClick={() => {
+              setPage(0);
+              setActiveCard((current) => (current === card.key ? null : card.key));
+            }}
+          />
+        ))}
       </div>
 
       <ImportSearchDownloadBar
@@ -186,6 +193,10 @@ export default function ImportWorklistPage() {
           setDateField(value);
         }}
         beforeFilters={zoneSelect}
+        zoneActive={zoneActive}
+        onClearZone={clearZone}
+        tableScope="worklist"
+        tableColumns={TABLE_COLUMNS}
         records={filtered}
         filePrefix="import-job-list"
       />
@@ -196,18 +207,18 @@ export default function ImportWorklistPage() {
         </p>
       )}
 
-      <HorizontalDragScroll className="mt-4 overflow-x-auto rounded-xl border border-zinc-200">
-        <table className="min-w-[1100px] w-full text-left text-xs">
+      <HorizontalDragScroll className="mt-3 rounded-xl border border-zinc-200 bg-white">
+        <table className="w-full min-w-[980px] text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="px-3 py-2.5 font-semibold">Actions</th>
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
-                extraColumns={[{ key: "completion", label: "Completion" }, { key: "currentStatus", label: "Current Status" }, { key: "status", label: "Status" }]}
+                extraColumns={TABLE_COLUMNS}
                 scope="worklist"
               />
+              <ImportActionHeader />
             </tr>
           </thead>
           <tbody>
@@ -216,57 +227,55 @@ export default function ImportWorklistPage() {
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={28} className="px-4 py-10 text-center text-zinc-400">
-                  No jobs found. Use Add, or enable “Use this job for Import” in
+                  No jobs found. Use Add job, or enable “Use this job for Import” in
                   Freight Forward.
                 </td>
               </tr>
             ) : (
-              visibleRows.map((item) => {
+              visibleRows.map((item, index) => {
                 const done = getImportCompletionCount(item);
                 const jobCompleted = isImportAccountsCompleted(item);
                 return (
-                  <tr key={item.id} className="border-t border-zinc-100">
-                    <td className="px-3 py-2.5 text-center">
-                      <ActionMenu
-                        showDelete={canDelete}
-                        showEdit={canAct}
-                        onView={() => {
-                          setActiveItem(item);
-                          setDrawerMode("view");
+                  <Fragment key={item.id}>
+                    {groupRow(index)}
+                    <tr className={importRowClass()}>
+                      <ImportCoreTableCells
+                        item={item}
+                        scope="worklist"
+                        shortCells={["currentStatus"]}
+                        extraCells={{
+                          completion: (
+                            <td className="px-3 py-2.5 text-zinc-700">{done} / 2</td>
+                          ),
+                          currentStatus: (
+                            <ImportCurrentStatusCell item={item} module="worklist" />
+                          ),
+                          status: (
+                            <td className="px-3 py-2.5">
+                              <StatusChip label={jobCompleted ? "Completed" : "In Process"} />
+                            </td>
+                          ),
                         }}
-                        onEdit={() => {
-                          setActiveItem(item);
-                          setDrawerMode("edit");
-                        }}
-                        onDelete={() => setDeleteId(item.id ?? null)}
                       />
-                    </td>
-                    <ImportCoreTableCells
-                      item={item}
-                      scope="worklist"
-                      extraCells={{
-                        completion: (
-                          <td className="px-3 py-2.5 text-zinc-700">{done} / 3</td>
-                        ),
-                        currentStatus: (
-                          <ImportCurrentStatusCell item={item} module="worklist" />
-                        ),
-                        status: (
-                          <td className="px-3 py-2.5">
-                            <span
-                              className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                                jobCompleted
-                                  ? "bg-zinc-900 text-white"
-                                  : "bg-zinc-100 text-zinc-600"
-                              }`}
-                            >
-                              {jobCompleted ? "Completed" : "In Process"}
-                            </span>
-                          </td>
-                        ),
-                      }}
-                    />
-                  </tr>
+                      <ImportActionCell
+                        menu={
+                          <ActionMenu
+                            showDelete={canDelete}
+                            showEdit={canAct}
+                            onView={() => {
+                              setActiveItem(item);
+                              setDrawerMode("view");
+                            }}
+                            onEdit={() => {
+                              setActiveItem(item);
+                              setDrawerMode("edit");
+                            }}
+                            onDelete={() => setDeleteId(item.id ?? null)}
+                          />
+                        }
+                      />
+                    </tr>
+                  </Fragment>
                 );
               })
             )}
@@ -274,38 +283,17 @@ export default function ImportWorklistPage() {
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-        <ImportPageSizeSelect
-          pageSize={pageSize}
-          page={page}
-          total={filtered.length}
-          onChange={(size) => {
-            setPage(0);
-            setPageSize(size);
-          }}
-        />
-        <button
-          type="button"
-          disabled={page === 0}
-          onClick={() => setPage((current) => Math.max(0, current - 1))}
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Prev
-        </button>
-        <span className="text-zinc-500">
-          {page + 1} / {totalPages}
-        </span>
-        <button
-          type="button"
-          disabled={page + 1 >= totalPages}
-          onClick={() =>
-            setPage((current) => Math.min(totalPages - 1, current + 1))
-          }
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Next
-        </button>
-      </div>
+      <TablePager
+        page={page}
+        pageSize={pageSize}
+        total={filtered.length}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(0);
+          setPageSize(size);
+        }}
+      />
 
       {drawerOpen ? (
         <ImportLinerDrawer

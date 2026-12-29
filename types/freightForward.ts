@@ -58,12 +58,13 @@ export interface ImportHblEntry {
 }
 
 export type ImportMovementStatus = "pending" | "accepted" | "completed";
+/** Old jobs only: IGM was a Liner step before it moved to Z type. */
 export type ImportIgmStatus = "pending" | "posted" | "inward";
 /** `eod` is legacy received. `completed` is invoice-file completion. */
 export type ImportDoStatus = "pending" | "received" | "eod" | "completed";
 export type ImportCmfcPrintStatus = "not_completed" | "completed";
 export type ImportInOutDocType = "DTA" | "ZONE TO ZONE" | "EXPORT";
-export type ImportWorkflowSection = "movement" | "igm" | "do";
+export type ImportWorkflowSection = "movement" | "do";
 
 export type ImportBoeFilingStatus = "unfiled" | "filed";
 export type ImportBoeClearanceStatus =
@@ -183,7 +184,6 @@ export interface ImportFreeRemark {
 
 export type ImportRemarkSection =
   | "movement"
-  | "igm"
   | "ztype"
   | "cmfc"
   | "transport"
@@ -227,9 +227,13 @@ export interface FreightForward {
    * FF jobs keep their FF jobNumber; Import shows this instead when present.
    */
   importJobNumber?: string;
+  /** Z EZ No: the EZ ref of the Z type BE (the T type BE has its own below). */
   ezRefNumber?: string;
-  /** YYYY-MM-DD captured when the Import job is created. */
+  /** Z EZ Date, YYYY-MM-DD. Set to the creation day when the Import job is created. */
   ezDate?: string;
+  /** T EZ No and date (YYYY-MM-DD): the EZ ref of the T type BE. */
+  tEzRefNumber?: string;
+  tEzDate?: string;
   shipmentMode?: ImportShipmentMode;
   loadType?: ImportLoadType;
   hblEntries?: ImportHblEntry[];
@@ -254,6 +258,8 @@ export interface FreightForward {
   etd?: string;
   eta?: string;
   vesselName?: string;
+  /** Voyage number of the vessel, e.g. W048. */
+  voyageNo?: string;
   pol?: string;
   pod?: string;
   locationType?: "cfs" | "sez";
@@ -295,7 +301,7 @@ export interface FreightForward {
   importMovementStatus?: ImportMovementStatus;
   importIgmStatus?: ImportIgmStatus;
   importDoStatus?: ImportDoStatus;
-  /** True only when Movement=Completed, IGM=Posted, and DO=EOD. */
+  /** True only when Movement=Completed and DO=Received or Completed. */
   importCompleted?: boolean;
   importWorkflowTimeline?: ImportWorkflowTimelineEntry[];
   /** Remarks shown when a liner stage is still pending. */
@@ -331,6 +337,9 @@ export interface FreightForward {
   importCommercialInvoiceAttachment?: ImportAttachmentValue;
   importPackingListAttachment?: ImportAttachmentValue;
   importInwardBoeAttachment?: ImportAttachmentValue;
+  /** Z type, per inward BOE card; also filled from ICEGATE mails. */
+  importEtranshipmentAttachment?: ImportAttachmentValue;
+  importEgatepassAttachment?: ImportAttachmentValue;
   importOccAttachment?: ImportAttachmentValue;
   importTTypeBoeAttachment?: ImportAttachmentValue;
   importEwayBillAttachment?: ImportAttachmentValue;
@@ -371,6 +380,8 @@ export interface FreightForward {
   /** Per-HBL inward BOEs. inwardBoeNo / Date / clearance below are the job-level summary. */
   importInwardBoeEntries?: ImportInwardBoeEntry[];
   inwardBoeNo?: string;
+  /** Same numbers as a list, so ICEGATE mails can find the job by any of them. */
+  inwardBoeNos?: string[];
   inwardBoeDate?: string;
   importBoeClearanceStatus?: ImportBoeClearanceStatus;
   importBoeInCompleted?: boolean;
@@ -390,6 +401,8 @@ export interface FreightForward {
   importCfsReached?: ImportCfsReachedStatus;
   importCfsReachedAudit?: ImportAuditStamp;
   importTransportCompleted?: boolean;
+  /** Truck details came from WhatsApp: completing Z type BE completes Transport too. */
+  importTransportByWhatsapp?: boolean;
   importTransportCompleteAudit?: ImportAuditStamp;
   /** T type BE (BOE Out) — captured after Transport completion. */
   importBoeOutInwardOccStatus?: ImportBoeOutInwardOccStatus;
@@ -399,8 +412,13 @@ export interface FreightForward {
   importTTypeBoeClearanceStatus?: ImportBoeClearanceStatus;
   importTTypeBoeSaved?: boolean;
   importTTypeBoeSaveAudit?: ImportAuditStamp;
-  /** Last EZ Ref number update from the T type BE section. */
+  /** Every T type No of the job, for lookups. */
+  tTypeBoeNos?: string[];
+  importTTypeEgatepassAttachment?: ImportAttachmentValue;
+  /** Last EZ No update from the T type BE section (before the Z / T split it changed ezRefNumber). */
   importEzRefAudit?: ImportAuditStamp;
+  /** Last Z EZ No update from the Z type BE section. */
+  importZEzRefAudit?: ImportAuditStamp;
   importTTypeOocCompleted?: boolean;
   importTTypeOocCompleteAudit?: ImportAuditStamp;
   importTTypeEntries?: ImportTTypeEntry[];

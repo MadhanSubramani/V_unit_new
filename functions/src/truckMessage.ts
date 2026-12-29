@@ -151,6 +151,11 @@ export type TruckJob = Record<string, unknown> & {
   containerNumber?: string;
   importTruckDetails?: Truck[];
   importTransportCompleted?: boolean;
+  importTransportCompleteAudit?: { updatedBy?: string; updatedAt?: { toMillis(): number } };
+  importBoeInCompleted?: boolean;
+  importBoeOutDutyStatus?: string;
+  importBoeOutVehicleChanged?: boolean;
+  importBoeOutCompleted?: boolean;
 };
 
 const normalizeContainer = (value: unknown) =>
@@ -211,6 +216,45 @@ function truckSlots(job: TruckJob): Truck[] {
     }
     return empty;
   });
+}
+
+/** Name written on jobs changed by a message; the app shows it as "updated by". */
+export const WHATSAPP_USER = "WhatsApp";
+/** How long after completing a job a corrected message may still change it. */
+const CORRECTION_MS = 2 * 24 * 60 * 60 * 1000;
+
+/**
+ * Every container has its truck. The driver name is not needed: messages often
+ * leave it out. KEEP IN SYNC with isTransportReadyFromWhatsapp in the app.
+ */
+export function trucksReady(trucks: Truck[]): boolean {
+  const filled = (value: unknown) => String(value ?? "").trim() !== "";
+  return trucks.every((truck) => {
+    const files = truck.importTruckStashAttachment;
+    return (
+      filled(truck.importTransporter) &&
+      filled(truck.importVehicleNo) &&
+      filled(truck.importDriverPhone) &&
+      (truck.importTruckStash !== true || (Array.isArray(files) ? files.length > 0 : Boolean(files)))
+    );
+  });
+}
+
+/**
+ * Open jobs take messages. A job that a message completed can still be corrected
+ * for a short time, until T type BE relies on the vehicle. Jobs completed by
+ * staff are never changed.
+ */
+export function acceptsMessage(job: TruckJob, now: number): boolean {
+  if (job.importTransportCompleted !== true) return true;
+  const audit = job.importTransportCompleteAudit;
+  return (
+    audit?.updatedBy === WHATSAPP_USER &&
+    now - (audit.updatedAt?.toMillis() ?? 0) < CORRECTION_MS &&
+    job.importBoeOutDutyStatus !== "final" &&
+    job.importBoeOutVehicleChanged !== true &&
+    job.importBoeOutCompleted !== true
+  );
 }
 
 /**

@@ -175,7 +175,7 @@ async function main() {
           data.statusTimeline.some((entry: DocumentData) => entry?.status === "momentum"));
       batch.update(doc(db, name, id), {
         importDoStatus: "completed",
-        importCompleted: movementCompleted && data.importIgmStatus === "inward",
+        importCompleted: movementCompleted,
         importWorkflowTimeline: [
           ...(Array.isArray(data.importWorkflowTimeline) ? data.importWorkflowTimeline : []),
           { section: "do", status: "completed", updatedBy, updatedAt: now },

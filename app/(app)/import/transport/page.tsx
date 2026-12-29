@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import {
-  Check,
-  ChevronDown,
-  ChevronRight,
   Download,
   LoaderCircle,
-  ScanLine,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
-import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
+import StatCard from "@/components/shared/StatCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportAuditLine from "@/components/import/ImportAuditLine";
@@ -29,6 +25,10 @@ import ImportSectionRemarks from "@/components/import/ImportSectionRemarks";
 import FileInputWithClip from "@/components/import/FileInputWithClip";
 import ImportDocumentLink from "@/components/import/ImportDocumentLink";
 import {
+  ImportActionCell,
+  ImportActionHeader,
+  importRowClass,
+  type ImportExtraColumn,
   ImportCoreTableCells,
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
@@ -75,11 +75,20 @@ import {
 } from "@/lib/import/sortImportRecords";
 import { uploadDocument } from "@/lib/kyc/uploadDocument";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
-import { FreightForward, ImportCfsReachedStatus, ImportPortDirection, ImportScanningResult, ImportTruckDetail } from "@/types/freightForward";
+import { FreightForward, ImportCfsReachedStatus, ImportPortDirection, ImportTruckDetail } from "@/types/freightForward";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
-import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
-import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
+import { useImportPageSize } from "@/components/import/ImportPageSize";
+import TablePager from "@/components/shared/TablePager";
+import StatusChip from "@/components/shared/StatusChip";
+import { TableSkeleton } from "@/components/shared/Loader";
+import StepBadge from "@/components/shared/StepBadge";
 
+
+/** Page-specific columns, added to the shared Import columns. */
+const TABLE_COLUMNS: ImportExtraColumn[] = [
+  { key: "currentStatus", label: "Current Status", sortKey: "currentStatus", short: true },
+  { key: "status", label: "Status", sortKey: "status" },
+];
 
 export default function ImportTransportPage() {
   const { records, setRecords, loading, loadError } = useLiveImportRecords(getImportTransportRecords);
@@ -112,7 +121,7 @@ export default function ImportTransportPage() {
 
   const { cfsList, sezList } = useImportLocationLookups();
   const userScoped = useCfsScopedImportRecords(records);
-  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
+  const { scoped, zoneSelect, zoneActive, clearZone } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(
     () => computeImportTransportCounts(scoped),
     [scoped]
@@ -128,7 +137,7 @@ export default function ImportTransportPage() {
     { key: "completed", label: "Completed", value: counts.completed },
   ];
 
-  const { filtered, totalPages, visibleRows } = useImportTableRows({
+  const { filtered, totalPages, visibleRows, groupRow } = useImportTableRows({
     records: scoped,
     module: "transport",
     search,
@@ -147,37 +156,27 @@ export default function ImportTransportPage() {
   });
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <div>
       <ModuleHeader
+        art="truck"
         title="Import — Transport"
         description="All Import jobs. Capture truck details after Z type BE is completed."
       />
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {cards.map((card) => {
-          const selected = activeCard === card.key;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => {
-                setPage(0);
-                setActiveCard((current) =>
-                  current === card.key ? null : card.key
-                );
-              }}
-              className={countCardClass(selected)}
-            >
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                <span className={countCardDotClass(card.label)} />
-                {card.label}
-              </p>
-              <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {loading ? <CountSkeleton /> : card.value}
-              </p>
-            </button>
-          );
-        })}
+        {cards.map((card) => (
+          <StatCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            loading={loading}
+            selected={activeCard === card.key}
+            onClick={() => {
+              setPage(0);
+              setActiveCard((current) => (current === card.key ? null : card.key));
+            }}
+          />
+        ))}
       </div>
 
       <ImportSearchDownloadBar
@@ -202,6 +201,10 @@ export default function ImportTransportPage() {
           setDateField(value);
         }}
         beforeFilters={zoneSelect}
+        zoneActive={zoneActive}
+        onClearZone={clearZone}
+        tableScope="transport"
+        tableColumns={TABLE_COLUMNS}
         records={filtered}
         filePrefix="import-transport"
         onDownload={(rows) => exportTransportOverallReport(rows, cfsList, sezList)}
@@ -215,19 +218,19 @@ export default function ImportTransportPage() {
 
       <HorizontalDragScroll
         scrollRef={tableScrollRef}
-        className="mt-4 overflow-x-auto rounded-xl border border-zinc-200"
+        className="mt-3 rounded-xl border border-zinc-200 bg-white"
       >
-        <table className="min-w-[1280px] w-full text-left text-xs">
+        <table className="w-full min-w-[980px] text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
-                extraColumns={[{ key: "currentStatus", label: "Current Status" }, { key: "status", label: "Status" }]}
+                extraColumns={TABLE_COLUMNS}
                 scope="transport"
               />
+              <ImportActionHeader />
             </tr>
           </thead>
           <tbody>
@@ -240,71 +243,52 @@ export default function ImportTransportPage() {
                 </td>
               </tr>
             ) : (
-              visibleRows.map((item) => (
-                <TransportRow
-                  cfsList={cfsList}
-                  sezList={sezList}
-                  key={item.id}
-                  item={item}
-                  expanded={expandedId === item.id}
-                  busy={updatingId === item.id}
-                  username={user?.username ?? "Unknown"}
-                  canExpand={canExpand}
-                  canAct={canAct}
-                  nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
-                  onToggle={() =>
-                    setExpandedId((current) =>
-                      current === item.id ? null : item.id ?? null
-                    )
-                  }
-                  onBusy={(id) => setUpdatingId(id)}
-                  onError={setError}
-                  onUpdated={(updated) =>
-                    setRecords((current) =>
-                      current.map((record) =>
-                        record.id === updated.id ? updated : record
+              visibleRows.map((item, index) => (
+                <Fragment key={item.id}>
+                  {groupRow(index)}
+                  <TransportRow
+                    cfsList={cfsList}
+                    sezList={sezList}
+                    item={item}
+                    expanded={expandedId === item.id}
+                    busy={updatingId === item.id}
+                    username={user?.username ?? "Unknown"}
+                    canExpand={canExpand}
+                    canAct={canAct}
+                    nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
+                    onToggle={() =>
+                      setExpandedId((current) =>
+                        current === item.id ? null : item.id ?? null
                       )
-                    )
-                  }
-                />
+                    }
+                    onBusy={(id) => setUpdatingId(id)}
+                    onError={setError}
+                    onUpdated={(updated) =>
+                      setRecords((current) =>
+                        current.map((record) =>
+                          record.id === updated.id ? updated : record
+                        )
+                      )
+                    }
+                  />
+                </Fragment>
               ))
             )}
           </tbody>
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-        <ImportPageSizeSelect
-          pageSize={pageSize}
-          page={page}
-          total={filtered.length}
-          onChange={(size) => {
-            setPage(0);
-            setPageSize(size);
-          }}
-        />
-        <button
-          type="button"
-          disabled={page === 0}
-          onClick={() => setPage((current) => Math.max(0, current - 1))}
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Prev
-        </button>
-        <span className="text-zinc-500">
-          {page + 1} / {totalPages}
-        </span>
-        <button
-          type="button"
-          disabled={page + 1 >= totalPages}
-          onClick={() =>
-            setPage((current) => Math.min(totalPages - 1, current + 1))
-          }
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Next
-        </button>
-      </div>
+      <TablePager
+        page={page}
+        pageSize={pageSize}
+        total={filtered.length}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(0);
+          setPageSize(size);
+        }}
+      />
     </div>
   );
 }
@@ -345,22 +329,12 @@ function TransportRow({
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 transition-colors ${
-          canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
+        className={importRowClass({ clickable: canExpand, expanded })}
       >
-        <td className="px-2 py-2.5 text-zinc-400">
-          {canExpand ? (
-            expanded ? (
-              <ChevronDown size={15} />
-            ) : (
-              <ChevronRight size={15} />
-            )
-          ) : null}
-        </td>
         <ImportCoreTableCells
           item={item}
           scope="transport"
+          shortCells={["currentStatus"]}
           extraCells={{
             currentStatus: (
               <ImportCurrentStatusCell item={item} module="transport" />
@@ -368,34 +342,18 @@ function TransportRow({
             status: (
               <td className="px-3 py-2.5">
                 {busy ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-                    <LoaderCircle size={12} className="animate-spin" />
-                    Updating...
-                  </span>
+                  <StatusChip label="Updating..." icon={<LoaderCircle size={12} className="animate-spin" />} />
                 ) : (
-                  <span className="inline-flex items-center gap-1.5">
-                    <ScanLine
-                      size={14}
-                      className={
-                        item.importScanningEnabled
-                          ? "text-zinc-900"
-                          : "text-zinc-300"
-                      }
-                    />
-                    <span
-                      className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                        completed
-                          ? "bg-zinc-900 text-white"
-                          : "bg-zinc-100 text-zinc-600"
-                      }`}
-                    >
-                      {completed ? "Completed" : "In Process"}
-                    </span>
-                  </span>
+                  <StatusChip label={completed ? "Completed" : "In Process"} />
                 )}
               </td>
             ),
           }}
+        />
+        <ImportActionCell
+          busy={busy}
+          primary={canAct && actionable && !completed}
+          label={canExpand ? (canAct && actionable && !completed ? (item.importVehicleNo?.trim() ? "Update" : "Add truck") : "View") : undefined}
         />
       </tr>
       {canExpand && expanded && (
@@ -536,7 +494,6 @@ function TruckDetailCard({
       Boolean(truck.importVehicleNo?.trim()) &&
       Boolean(truck.importDriverName?.trim()) &&
       Boolean(truck.importDriverPhone?.trim()) &&
-      (!truck.importScanningEnabled || Boolean(truck.importScanningResult)) &&
       (truck.importTruckStash !== true ||
         hasNamedAttachment(truck.importTruckStashAttachment))
   );
@@ -546,7 +503,7 @@ function TruckDetailCard({
       <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
               Transport workflow
             </p>
             <h3 className="mt-1 text-sm font-semibold text-zinc-900">
@@ -560,7 +517,7 @@ function TruckDetailCard({
               event.stopPropagation();
               exportTransportReport([item], cfsList, sezList);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-hover"
             title="Download container-wise transporter, vehicle and driver report for this job"
           >
             <Download size={12} />
@@ -575,7 +532,7 @@ function TruckDetailCard({
                 if (editing) setTrucks(getImportTruckDetails(item));
                 setEditing((current) => !current);
               }}
-              className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+              className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 disabled:opacity-40"
             >
               {editing ? "Cancel" : "Edit"}
             </button>
@@ -589,15 +546,13 @@ function TruckDetailCard({
         onClick={(event) => event.stopPropagation()}
       >
         {!actionable && !completed && (
-          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
             BOE must be filed and Z type BE completed before transport actions are
             available.
           </p>
         )}
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
-            {completed ? <Check size={14} strokeWidth={3} /> : "1"}
-          </span>
+          <StepBadge step={1} done={completed} />
           <h3 className="text-sm font-semibold text-zinc-900">Truck status</h3>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
@@ -608,7 +563,7 @@ function TruckDetailCard({
           const fieldsLocked = busy || !editable || (stashYes && !stashReady);
           return (
           <div key={index} className="rounded-lg border border-zinc-200 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
               Truck {index + 1}
               {truck.containerNumber ? ` — ${truck.containerNumber}` : ""}
             </p>
@@ -681,7 +636,7 @@ function TruckDetailCard({
                   }}
                 />
                 {!hasNamedAttachment(truck.importTruckStashAttachment) && (
-                  <p className="text-[10px] text-amber-700">
+                  <p className="text-[11px] text-amber-700">
                     Upload stash attachment to unlock further truck fields and
                     Save.
                   </p>
@@ -697,7 +652,7 @@ function TruckDetailCard({
                   onChange={(event) =>
                     updateTruck(index, { importRoute: event.target.value })
                   }
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                 />
               </label>
               <label className="block text-xs sm:col-span-2">
@@ -708,7 +663,7 @@ function TruckDetailCard({
                   onChange={(event) =>
                     updateTruck(index, { importTransporter: event.target.value })
                   }
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                 />
               </label>
               <label className="block text-xs">
@@ -721,7 +676,7 @@ function TruckDetailCard({
                       importVehicleNo: event.target.value.toUpperCase(),
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                 />
               </label>
               <label className="block text-xs">
@@ -732,7 +687,7 @@ function TruckDetailCard({
                   onChange={(event) =>
                     updateTruck(index, { importDriverName: event.target.value })
                   }
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                 />
               </label>
               <label className="block text-xs sm:col-span-2">
@@ -746,58 +701,9 @@ function TruckDetailCard({
                     })
                   }
                   placeholder="10 digits"
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                 />
               </label>
-            </div>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <p className="font-medium text-zinc-700">Scanning</p>
-              <div className="flex gap-4">
-                <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    name={`scan-${item.id}-${index}`}
-                    checked={truck.importScanningEnabled === true}
-                    disabled={fieldsLocked}
-                    onChange={() => updateTruck(index, { importScanningEnabled: true })}
-                  />
-                  Yes
-                </label>
-                <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    name={`scan-${item.id}-${index}`}
-                    checked={truck.importScanningEnabled !== true}
-                    disabled={fieldsLocked}
-                    onChange={() =>
-                      updateTruck(index, {
-                        importScanningEnabled: false,
-                        importScanningResult: undefined,
-                      })
-                    }
-                  />
-                  No
-                </label>
-              </div>
-              {truck.importScanningEnabled && (
-                <label className="mt-2 block text-xs">
-                  <span className="font-medium text-zinc-700">Scanning result</span>
-                  <select
-                    value={truck.importScanningResult ?? ""}
-                    disabled={fieldsLocked}
-                    onChange={(event) =>
-                      updateTruck(index, {
-                        importScanningResult: event.target.value as ImportScanningResult,
-                      })
-                    }
-                    className="mt-1 w-full max-w-xs rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
-                  >
-                    <option value="">Select</option>
-                    <option value="clean">Clean</option>
-                    <option value="mismatch">Mismatch</option>
-                  </select>
-                </label>
-              )}
             </div>
           </div>
           );
@@ -809,7 +715,7 @@ function TruckDetailCard({
               type="button"
               disabled={busy || stashWork.length > 0 || !allTrucksReady}
               onClick={() => void complete()}
-              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+              className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
             >
               Save changes
             </button>
@@ -821,7 +727,7 @@ function TruckDetailCard({
               type="button"
               disabled={busy || stashWork.length > 0 || !actionable || !stashAttachmentsReady}
               onClick={() => void saveDraft()}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[10px] font-semibold text-zinc-700 disabled:opacity-40"
+              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-[11px] font-semibold text-zinc-700 disabled:opacity-40"
             >
               Save
             </button>
@@ -829,7 +735,7 @@ function TruckDetailCard({
               type="button"
               disabled={busy || stashWork.length > 0 || !editable || !allTrucksReady}
               onClick={() => void complete()}
-              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+              className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
             >
               Complete
             </button>
@@ -923,9 +829,7 @@ function TransportTrackingSection({
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
-          2
-        </span>
+        <StepBadge step={2} />
         <h3 className="text-sm font-semibold text-zinc-900">Port & CFS tracking</h3>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -943,7 +847,7 @@ function TransportTrackingSection({
                 )
               )
             }
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
           >
             <option value="">Select</option>
             <option value="port_in">Port in</option>
@@ -965,7 +869,7 @@ function TransportTrackingSection({
                 )
               )
             }
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
           >
             <option value="">Select</option>
             <option value="reached">Reached FTWZ</option>

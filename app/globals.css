@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafafa;
-  --foreground: #09090b;
+  --background: #f1f5fa;
+  --foreground: #10233a;
 
-  --primary: #18181b;
-  --primary-hover: #27272a;
-  --primary-light: #f4f4f5;
+  --primary: #1d4ed8;
+  --primary-hover: #163ba8;
+  --primary-light: #e6eefd;
 
-  --border: #e4e4e7;
-  --muted: #71717a;
+  --border: #dbe4ee;
+  --muted: #51647a;
   --radius: 0.75rem;
 }
 
@@ -17,9 +17,40 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-light: var(--primary-light);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* ---------- Palette ----------
+ * Every neutral in the app uses Tailwind's `zinc` scale; it is re-tinted here to
+ * the blue-grey of the design, so a colour change is made in one place.
+ * Meaning of the accents: blue = action / in progress, amber = pending,
+ * green (done) = completed, red = errors, delete and past ETA.
+ */
+@theme {
+  --color-zinc-50: #f5f8fc;
+  --color-zinc-100: #e9eff6;
+  --color-zinc-200: #dbe4ee;
+  --color-zinc-300: #b9c7d8;
+  --color-zinc-400: #71859c;
+  --color-zinc-500: #51647a;
+  --color-zinc-600: #3d5168;
+  --color-zinc-700: #2b4159;
+  --color-zinc-800: #1c324b;
+  --color-zinc-900: #10233a;
+  --color-zinc-950: #0b1c30;
+
+  --color-navy: #0f2742;
+  --color-navy-line: #27425f;
+  --color-done: #15803d;
+  --color-done-light: #dcf5e4;
+  --color-banner: #dbe9fa;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
 }
 
 * {
@@ -30,6 +61,17 @@ body {
   background: var(--background);
   color: var(--foreground);
   min-height: 100vh;
+}
+
+/* Tailwind v4 leaves buttons with the default arrow cursor. */
+button:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 /* ---------- Motion ---------- */

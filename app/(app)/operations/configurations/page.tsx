@@ -103,21 +103,22 @@ export default function ConfigurationsPage() {
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <div>
         <ModuleHeader
           title="Configurations"
           description="Manage dropdown values for container type, size, and payment type."
+          art="docs"
         />
 
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {CONFIG_CATEGORIES.map(({ key, label }) => (
             <button
               key={key}
               onClick={() => setActiveCategory(key)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+              className={`rounded-[10px] px-3.5 py-2 text-xs font-semibold transition ${
                 activeCategory === key
-                  ? "bg-zinc-900 text-white"
-                  : "border border-zinc-200 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                  ? "bg-primary text-white"
+                  : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
               }`}
             >
               {label}
@@ -125,8 +126,8 @@ export default function ConfigurationsPage() {
           ))}
         </div>
 
-        <div className="mt-5 rounded-2xl border border-zinc-200 p-4">
-          <h3 className="text-xs font-semibold text-zinc-800">{activeLabel}</h3>
+        <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5">
+          <h3 className="text-base font-bold text-zinc-900">{activeLabel}</h3>
 
           <div className={`mt-3 flex gap-2 ${canEdit ? "" : "hidden"}`}>
             <input
@@ -139,29 +140,29 @@ export default function ConfigurationsPage() {
               className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none focus:ring-2 ${
                 newError
                   ? "border-red-400 focus:ring-red-100"
-                  : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+                  : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
               }`}
             />
             <button
               onClick={handleAdd}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50"
             >
               {saving && !editId ? <Spinner size={14} /> : <Plus size={14} />}
               Add
             </button>
           </div>
-          {newError && <p className="mt-1 text-[11px] text-red-500">{newError}</p>}
+          {newError && <p className="mt-1 text-[12px] text-red-500">{newError}</p>}
 
           <div className="relative mt-4 overflow-hidden rounded-xl border border-zinc-200">
             <ProgressBar active={saving || (loading && items.length > 0)} />
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-slate-50">
-                  <th className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                <tr className="border-b border-zinc-200 bg-zinc-50">
+                  <th className="px-4 py-2.5 text-left text-[12px] font-semibold text-zinc-500">
                     Value
                   </th>
-                  <th className="px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-2.5 text-center text-[12px] font-semibold text-zinc-500">
                     Actions
                   </th>
                 </tr>
@@ -190,11 +191,11 @@ export default function ConfigurationsPage() {
                               className={`w-full rounded-lg border px-2 py-1.5 text-xs outline-none focus:ring-2 ${
                                 editError
                                   ? "border-red-400 focus:ring-red-100"
-                                  : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+                                  : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
                               }`}
                             />
                             {editError && (
-                              <p className="mt-1 text-[11px] text-red-500">{editError}</p>
+                              <p className="mt-1 text-[12px] text-red-500">{editError}</p>
                             )}
                           </div>
                         ) : (
@@ -226,7 +227,7 @@ export default function ConfigurationsPage() {
                               </button>
                             </>
                           ) : !canEdit ? (
-                            <span className="text-[10px] text-zinc-400">View only</span>
+                            <span className="text-[11px] text-zinc-400">View only</span>
                           ) : (
                             <>
                               <button

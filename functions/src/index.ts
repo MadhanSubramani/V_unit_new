@@ -15,9 +15,11 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import { loginEmailFor, type AuthEnv } from "./loginEmail";
 import { normalizeMobile } from "./mobile";
+import { MAX_SENDERS, allowedSenders, saveAllowedSenders, whatsappEnv } from "./whatsappSenders";
 
 export { sendAccountsMail } from "./accountsMail";
 export { whatsappWebhook } from "./whatsappWebhook";
+export { icegateInbox } from "./icegateInbox";
 
 initializeApp();
 setGlobalOptions({ region: "us-central1", maxInstances: 5 });
@@ -349,6 +351,43 @@ export const migrateUsers = onCall({ timeoutSeconds: 300 }, async (request) => {
     }
   }
   return report;
+});
+
+/**
+ * Mobile numbers whose WhatsApp truck messages are accepted. Without `numbers`
+ * it only returns the list; with them it replaces the list first.
+ */
+export const adminWhatsappSenders = onCall(async (request) => {
+  const env = parseEnv(request.data?.env);
+  if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+  if (!isAdminCaller(request, env)) {
+    throw new HttpsError("permission-denied", "Only admins can manage WhatsApp numbers.");
+  }
+  const input: unknown = request.data?.numbers;
+  if (input !== undefined) {
+    if (!Array.isArray(input)) throw new HttpsError("invalid-argument", "Numbers are missing.");
+    const numbers = input.map((value) => {
+      const mobile = normalizeMobile(String(value ?? ""));
+      if (!mobile) throw new HttpsError("invalid-argument", `"${value}" is not a valid mobile number.`);
+      return mobile;
+    });
+    if (new Set(numbers).size !== numbers.length) {
+      throw new HttpsError("invalid-argument", "This number is already in the list.");
+    }
+    if (numbers.length > MAX_SENDERS) {
+      throw new HttpsError("invalid-argument", `Only ${MAX_SENDERS} numbers are allowed.`);
+    }
+    const userId = String(request.auth.token.userId ?? "");
+    const callerEnv: AuthEnv = request.auth.token.env === "prod" ? "prod" : "dev";
+    const profile = userId ? await usersCollection(callerEnv).doc(userId).get() : null;
+    await saveAllowedSenders(env, numbers, String(profile?.get("username") ?? "Admin"));
+  }
+  return {
+    ...(await allowedSenders(env)),
+    max: MAX_SENDERS,
+    // The webhook updates only one set of data; the other site's list is not used.
+    inUse: whatsappEnv() === env,
+  };
 });
 
 /**

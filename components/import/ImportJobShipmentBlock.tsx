@@ -67,7 +67,7 @@ export function ImportMblField({
       {mblDocs.map((doc, index) => (
         <div
           key={`${doc.url}-${index}`}
-          className="flex items-center justify-between text-[11px] text-zinc-600"
+          className="flex items-center justify-between text-[12px] text-zinc-600"
         >
           <a href={doc.url} target="_blank" rel="noreferrer" className="underline">
             {doc.name || `MBL file ${index + 1}`}
@@ -86,7 +86,7 @@ export function ImportMblField({
       {mblFiles.map((file, index) => (
         <div
           key={`${file.name}-${index}`}
-          className="flex items-center justify-between text-[11px] text-zinc-500"
+          className="flex items-center justify-between text-[12px] text-zinc-500"
         >
           <span>{file.name}</span>
           {onRemoveMblFile && !readOnly && (
@@ -101,7 +101,7 @@ export function ImportMblField({
         </div>
       ))}
       {(errors.mbl || (requireMblFile && errors.mblFile)) && (
-        <span className="text-[11px] text-red-500">
+        <span className="text-[12px] text-red-500">
           {errors.mbl || errors.mblFile}
         </span>
       )}
@@ -137,7 +137,7 @@ export function ImportHblField({
           <button
             type="button"
             onClick={onAddHbl}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] text-zinc-600"
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[12px] text-zinc-600"
           >
             <Plus size={12} />
             Add
@@ -145,7 +145,7 @@ export function ImportHblField({
         )}
       </div>
       {hblDrafts.length === 0 && (
-        <p className="text-[11px] text-zinc-400">
+        <p className="text-[12px] text-zinc-400">
           Optional. Add one or more {hblLabel} numbers and files.
         </p>
       )}
@@ -182,7 +182,7 @@ export function ImportHblField({
                 href={draft.existing.url}
                 target="_blank"
                 rel="noreferrer"
-                className="block min-w-0 flex-1 truncate text-[11px] underline"
+                className="block min-w-0 flex-1 truncate text-[12px] underline"
               >
                 {draft.existing.name || "Current file"}
               </a>
@@ -199,7 +199,7 @@ export function ImportHblField({
             </div>
           )}
           {draft.file && (
-            <p className="text-[11px] text-zinc-500">{draft.file.name}</p>
+            <p className="text-[12px] text-zinc-500">{draft.file.name}</p>
           )}
         </div>
       ))}
@@ -293,7 +293,7 @@ export function ImportJobShipmentBlock({
               <button
                 type="button"
                 onClick={onAddContainer}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] text-zinc-600"
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[12px] text-zinc-600"
               >
                 <Plus size={12} />
                 Add
@@ -356,7 +356,7 @@ export function ImportJobShipmentBlock({
                 )}
               </div>
               {errors[`containers.${index}.containerNumber`] && (
-                <p className="text-[11px] text-red-500">
+                <p className="text-[12px] text-red-500">
                   {errors[`containers.${index}.containerNumber`]}
                 </p>
               )}
@@ -366,7 +366,7 @@ export function ImportJobShipmentBlock({
             <button
               type="button"
               onClick={onAddContainer}
-              className="text-[11px] text-zinc-500 underline"
+              className="text-[12px] text-zinc-500 underline"
             >
               Add a container
             </button>

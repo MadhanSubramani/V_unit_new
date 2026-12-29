@@ -212,12 +212,12 @@ export default function NotepadDrawer({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 animate-fade-in bg-black/20 backdrop-blur-[1px]"
+        className="fixed inset-0 z-40 animate-fade-in bg-navy/40 backdrop-blur-[1px]"
         onClick={onClose}
       />
 
-      <div className="fixed right-0 top-0 z-50 flex h-screen w-full animate-slide-in-right max-w-[min(100vw,920px)] flex-col border-l border-[#b0b0b0] bg-[#f0f0f0] shadow-2xl">
-        <div className="flex h-8 shrink-0 items-stretch border-b border-[#b0b0b0] bg-[#e8e8e8]">
+      <div className="fixed right-0 top-0 z-50 flex h-screen w-full animate-slide-in-right max-w-[min(100vw,920px)] flex-col border-l border-zinc-300 bg-zinc-100 shadow-2xl">
+        <div className="flex h-8 shrink-0 items-stretch border-b border-zinc-300 bg-zinc-100">
           <div
             ref={tabBarRef}
             className="flex min-w-0 flex-1 items-stretch overflow-x-auto scrollbar-none"
@@ -238,16 +238,16 @@ export default function NotepadDrawer({
                       setActiveIndex(index);
                     }
                   }}
-                  className={`group flex max-w-[180px] shrink-0 cursor-pointer items-center gap-1 border-r border-[#c8c8c8] px-2 text-[11px] transition-colors ${
+                  className={`group flex max-w-[180px] shrink-0 cursor-pointer items-center gap-1 border-r border-zinc-200 px-2 text-[11px] transition-colors ${
                     active
-                      ? "border-t-2 border-t-[#e8a317] bg-white text-[#1a1a1a]"
-                      : "border-t-2 border-t-transparent bg-[#e8e8e8] text-[#333] hover:bg-[#ececec]"
+                      ? "border-t-2 border-t-[#e8a317] bg-white text-zinc-900"
+                      : "border-t-2 border-t-transparent bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                   }`}
                 >
                   <Save
                     size={12}
                     className={`shrink-0 ${
-                      tab.dirty ? "text-[#2563eb]" : "text-[#6b9bd1]"
+                      tab.dirty ? "text-amber-600" : "text-primary"
                     }`}
                   />
                   {renamingIndex === index ? (
@@ -287,12 +287,12 @@ export default function NotepadDrawer({
                             return next;
                           });
                         }}
-                        className="ml-0.5 shrink-0 rounded p-0.5 hover:bg-[#f0f0f0]"
+                        className="ml-0.5 shrink-0 rounded p-0.5 hover:bg-zinc-100"
                       >
                         <Pin
                           size={10}
                           className={
-                            pinnedTabs.has(index) ? "text-[#e8a317]" : "text-[#888]"
+                            pinnedTabs.has(index) ? "text-[#e8a317]" : "text-zinc-500"
                           }
                         />
                       </button>
@@ -302,9 +302,9 @@ export default function NotepadDrawer({
                           e.stopPropagation();
                           closeTab(index);
                         }}
-                        className="shrink-0 rounded p-0.5 hover:bg-[#fde8e8]"
+                        className="shrink-0 rounded p-0.5 hover:bg-red-50"
                       >
-                        <X size={11} className="text-[#c44]" />
+                        <X size={11} className="text-red-600" />
                       </button>
                     </>
                   )}
@@ -315,7 +315,7 @@ export default function NotepadDrawer({
               <button
                 type="button"
                 onClick={addTab}
-                className="shrink-0 px-3 text-[13px] text-[#555] hover:bg-[#ddd]"
+                className="shrink-0 px-3 text-[13px] text-zinc-600 hover:bg-zinc-200"
                 title="New tab"
               >
                 +
@@ -323,13 +323,13 @@ export default function NotepadDrawer({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center border-l border-[#c8c8c8] bg-[#e8e8e8]">
+          <div className="flex shrink-0 items-center border-l border-zinc-200 bg-zinc-100">
             <button
               type="button"
               onClick={() => persistTab(activeIndex)}
               hidden={readOnly}
               disabled={readOnly || !activeTab?.dirty || activeTab?.saving}
-              className="flex items-center gap-1 border-r border-[#c8c8c8] px-2.5 py-1 text-[11px] text-[#333] hover:bg-[#ddd] disabled:opacity-40"
+              className="flex items-center gap-1 border-r border-zinc-200 px-2.5 py-1 text-[11px] text-zinc-700 hover:bg-zinc-200 disabled:opacity-40"
             >
               {activeTab?.saving ? <Spinner size={12} /> : <Save size={12} />}
               {activeTab?.saving ? "Saving..." : "Save"}
@@ -337,20 +337,20 @@ export default function NotepadDrawer({
             <button
               type="button"
               onClick={() => scrollTabs(-1)}
-              className="px-1.5 py-1 text-[#555] hover:bg-[#ddd]"
+              className="px-1.5 py-1 text-zinc-600 hover:bg-zinc-200"
             >
               <ChevronLeft size={14} />
             </button>
             <button
               type="button"
               onClick={() => scrollTabs(1)}
-              className="px-1.5 py-1 text-[#555] hover:bg-[#ddd]"
+              className="px-1.5 py-1 text-zinc-600 hover:bg-zinc-200"
             >
               <ChevronRight size={14} />
             </button>
             <button
               type="button"
-              className="border-l border-[#c8c8c8] px-1.5 py-1 text-[#555] hover:bg-[#ddd]"
+              className="border-l border-zinc-200 px-1.5 py-1 text-zinc-600 hover:bg-zinc-200"
               title="All tabs"
             >
               <ChevronsDown size={14} />
@@ -358,7 +358,7 @@ export default function NotepadDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="border-l border-[#c8c8c8] px-2.5 py-1 text-[#555] hover:bg-[#ddd]"
+              className="border-l border-zinc-200 px-2.5 py-1 text-zinc-600 hover:bg-zinc-200"
             >
               <X size={14} />
             </button>
@@ -366,10 +366,10 @@ export default function NotepadDrawer({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col bg-white">
-          <div className="flex shrink-0 items-center gap-2 border-b border-[#e0e0e0] bg-[#fafafa] px-3 py-2">
+          <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 bg-zinc-50 px-3 py-2">
             <label
               htmlFor="notepad-header"
-              className="shrink-0 text-[11px] font-medium text-[#666]"
+              className="shrink-0 text-[11px] font-medium text-zinc-600"
             >
               Header
             </label>
@@ -380,13 +380,13 @@ export default function NotepadDrawer({
               onChange={(e) => updateTabHeader(activeIndex, e.target.value)}
               readOnly={readOnly}
               placeholder="Note title"
-              className="min-w-0 flex-1 rounded border border-[#d4d4d4] bg-white px-2 py-1 font-mono text-[12px] text-[#1a1a1a] outline-none focus:border-[#6b9bd1] focus:ring-1 focus:ring-[#6b9bd1]/30"
+              className="min-w-0 flex-1 rounded border border-zinc-300 bg-white px-2 py-1 font-mono text-[12px] text-zinc-900 outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
             />
           </div>
 
           <div className="flex min-h-0 flex-1">
             <div
-              className="shrink-0 select-none overflow-hidden border-r border-[#e0e0e0] bg-[#f5f5f5] py-2 pr-2 pl-2 text-right font-mono text-[12px] leading-[20px] text-[#8a8a8a]"
+              className="shrink-0 select-none overflow-hidden border-r border-zinc-200 bg-zinc-50 py-2 pr-2 pl-2 text-right font-mono text-[12px] leading-[20px] text-zinc-500"
               aria-hidden
             >
               {Array.from({ length: lineCount }, (_, i) => (
@@ -404,7 +404,7 @@ export default function NotepadDrawer({
                 if (gutter) gutter.scrollTop = e.currentTarget.scrollTop;
               }}
               spellCheck={false}
-              className="min-h-0 flex-1 resize-none border-0 bg-white py-2 pr-4 pl-2 font-mono text-[12px] leading-[20px] text-[#1a1a1a] outline-none"
+              className="min-h-0 flex-1 resize-none border-0 bg-white py-2 pr-4 pl-2 font-mono text-[12px] leading-[20px] text-zinc-900 outline-none"
               style={{
                 backgroundImage:
                   "linear-gradient(to bottom, #e8f4fc 20px, transparent 20px)",
@@ -415,7 +415,7 @@ export default function NotepadDrawer({
           </div>
         </div>
 
-        <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#b0b0b0] bg-[#e8e8e8] px-3 font-mono text-[10px] text-[#555]">
+        <div className="flex h-6 shrink-0 items-center justify-between border-t border-zinc-300 bg-zinc-100 px-3 font-mono text-[11px] text-zinc-600">
           <span>
             {readOnly ? "View only" : activeTab?.dirty ? "Modified — click Save" : "Saved"}
           </span>

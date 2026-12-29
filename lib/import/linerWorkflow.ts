@@ -1,7 +1,6 @@
 import {
   FreightForward,
   ImportDoStatus,
-  ImportIgmStatus,
   ImportMovementStatus,
   ImportWorkflowSection,
 } from "@/types/freightForward";
@@ -12,7 +11,6 @@ export type ImportLinerCard =
   | "inProcess"
   | "next7Days"
   | "movement"
-  | "igm"
   | "do"
   | "doReceived"
   | "completed";
@@ -29,7 +27,6 @@ export function getImportStageRemark(
   section: ImportWorkflowSection
 ) {
   if (section === "movement") return item.importMovementRemark ?? "";
-  if (section === "igm") return item.importIgmRemark ?? "";
   return item.importDoRemark ?? "";
 }
 
@@ -38,7 +35,6 @@ export function isImportStagePending(
   section: ImportWorkflowSection
 ) {
   if (section === "movement") return getImportMovementStatus(item) === "pending";
-  if (section === "igm") return getImportIgmStatus(item) === "pending";
   return getImportDoStatus(item) === "pending";
 }
 
@@ -47,11 +43,10 @@ export function isImportDoCompleted(item: FreightForward) {
   return status === "received" || status === "eod" || status === "completed";
 }
 
-/** Stages completed out of Movement / IGM / DO (0–3). */
+/** Liner stages completed: Movement and DO (0–2). */
 export function getImportCompletionCount(item: FreightForward) {
   return [
     getImportMovementStatus(item) === "completed",
-    isIgmAdvanced(item),
     isImportDoCompleted(item),
   ].filter(Boolean).length;
 }
@@ -75,20 +70,6 @@ export function getImportMovementStatusLabel(status?: string | null) {
   return status?.trim() || "—";
 }
 
-export function getImportIgmStatus(item: FreightForward): ImportIgmStatus {
-  return item.importIgmStatus ?? "pending";
-}
-
-export function isIgmAdvanced(status: ImportIgmStatus | FreightForward) {
-  const value =
-    typeof status === "string" ? status : getImportIgmStatus(status);
-  return value === "posted" || value === "inward";
-}
-
-export function isIgmInward(item: FreightForward) {
-  return getImportIgmStatus(item) === "inward";
-}
-
 export function getImportDoStatus(item: FreightForward): ImportDoStatus {
   if (item.importDoStatus === "eod") return "received";
   return item.importDoStatus ?? "pending";
@@ -97,17 +78,13 @@ export function getImportDoStatus(item: FreightForward): ImportDoStatus {
 export function isImportLinerCompleted(item: FreightForward) {
   return (
     getImportMovementStatus(item) === "completed" &&
-    isIgmInward(item) &&
     isImportDoCompleted(item)
   );
 }
 
-export function canUpdateImportIgm(item: FreightForward) {
-  return getImportMovementStatus(item) === "completed";
-}
-
+/** IGM is not part of Liner: it is marked in Z type BE. */
 export function canUpdateImportDo(item: FreightForward) {
-  return isIgmAdvanced(item);
+  return getImportMovementStatus(item) === "completed";
 }
 
 export function formatImportDoDate(value?: string) {
@@ -127,8 +104,6 @@ export function matchesImportLinerCard(
       return !completed && isEtaInNext7Days(item.eta);
     case "movement":
       return getImportMovementStatus(item) !== "completed";
-    case "igm":
-      return !isIgmInward(item);
     case "do":
       return !isImportDoCompleted(item);
     // Only jobs currently at "Received" — moving DO to Completed takes them out.
@@ -177,7 +152,6 @@ export function computeImportLinerCounts(records: FreightForward[]) {
     movement: records.filter((item) =>
       matchesImportLinerCard(item, "movement")
     ).length,
-    igm: records.filter((item) => matchesImportLinerCard(item, "igm")).length,
     do: records.filter((item) => matchesImportLinerCard(item, "do")).length,
     doReceived: records.filter((item) =>
       matchesImportLinerCard(item, "doReceived")

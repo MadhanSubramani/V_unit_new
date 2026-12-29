@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Warehouse } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { Info } from "@/components/freightForward/DetailParts";
+import { TOOLBAR_FIELD_CLASS } from "@/components/shared/ColumnsMenu";
+import {
+  DrawerFooter,
+  DrawerHeader,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/components/shared/DrawerParts";
+import TablePager from "@/components/shared/TablePager";
+import { usePageSize } from "@/components/shared/usePageSize";
 import ActionMenu from "@/components/shared/ActionMenu";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { useCanEditAppModule } from "@/lib/import/useModuleAccess";
@@ -28,7 +38,7 @@ export default function SezMasterPage() {
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = usePageSize("sez.pageSize.v1");
 
   const load = async () => {
     setLoading(true);
@@ -54,13 +64,15 @@ export default function SezMasterPage() {
   }, [list, search]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const current = filtered.slice((page - 1) * pageSize, page * pageSize);
+  // Deleting the last row of the last page must not leave an empty page.
+  const currentPage = Math.min(page, totalPages);
+  const current = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const fieldClass = (key: keyof typeof emptyForm) =>
     `w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${
       errors[key]
         ? "border-red-400 focus:ring-red-100"
-        : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+        : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
     }`;
 
   const validate = (): boolean => {
@@ -120,44 +132,42 @@ export default function SezMasterPage() {
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <div>
         <ModuleHeader
           title="SEZ Master"
           description="Manage SEZ names and codes."
+          art="house"
+          action={
+            canEdit ? (
+              <button type="button" onClick={openAdd} className={PRIMARY_BUTTON_CLASS}>
+                <Plus size={14} />
+                Add SEZ
+              </button>
+            ) : null
+          }
         />
 
-        <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <input
-            type="text"
-            placeholder="Search by name or code..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 md:max-w-sm"
-          />
-          {canEdit && (
-            <button
-              onClick={openAdd}
-              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800"
-            >
-              <Plus size={14} />
-              Add SEZ
-            </button>
-          )}
-        </div>
+        <input
+          type="text"
+          placeholder="Search by name or code..."
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          className={`${TOOLBAR_FIELD_CLASS} w-full md:max-w-md`}
+        />
 
-        <div className="relative mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="relative mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white">
           <ProgressBar active={loading && list.length > 0} />
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-slate-50">
+                <tr className="border-b border-zinc-200 bg-zinc-50">
                   {["Name", "Code", "Actions"].map((h) => (
                     <th
                       key={h}
-                      className={`px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 ${
+                      className={`px-4 py-3 text-[12px] font-semibold text-zinc-500 ${
                         h === "Actions" ? "text-center" : "text-left"
                       }`}
                     >
@@ -171,14 +181,14 @@ export default function SezMasterPage() {
                   <TableSkeleton columns={3} />
                 ) : current.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="py-10 text-center text-zinc-400">
+                    <td colSpan={3} className="py-10 text-center text-zinc-500">
                       No SEZ records found.
                     </td>
                   </tr>
                 ) : (
                   current.map((item) => (
                     <tr key={item.id} className="border-b border-zinc-100 hover:bg-zinc-50">
-                      <td className="px-4 py-3 font-medium text-zinc-800">{item.name}</td>
+                      <td className="px-4 py-3 font-bold text-zinc-900">{item.name}</td>
                       <td className="px-4 py-3 text-zinc-600">{item.code}</td>
                       <td className="px-4 py-3 text-center">
                         <ActionMenu
@@ -200,55 +210,50 @@ export default function SezMasterPage() {
           </div>
         </div>
 
-        <div className="mt-4 flex justify-end gap-1.5">
-          <button
-            disabled={page === 1}
-            onClick={() => setPage((p) => p - 1)}
-            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs disabled:opacity-40"
-          >
-            Prev
-          </button>
-          <span className="px-2 py-1.5 text-xs text-zinc-500">
-            {page} / {totalPages}
-          </span>
-          <button
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
+        <TablePager
+          page={currentPage - 1}
+          pageSize={pageSize}
+          total={filtered.length}
+          totalPages={totalPages}
+          onPageChange={(next) => setPage(next + 1)}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       </div>
 
       {drawerOpen && (
         <div
-          className="fixed inset-0 animate-fade-in z-40 bg-black/30 backdrop-blur-sm"
+          className="fixed inset-0 animate-fade-in z-40 bg-navy/40 backdrop-blur-sm"
           onClick={() => setDrawerOpen(false)}
         />
       )}
 
       <div
-        className={`fixed right-0 top-0 z-50 h-full w-full max-w-md overflow-y-auto border-l border-zinc-200 bg-white shadow-2xl transition-transform duration-300 ${
+        className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-lg flex-col bg-background shadow-2xl transition-transform duration-300 ${
           drawerOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div className="p-5">
-          <h2 className="text-sm font-semibold text-zinc-900">
-            {selected ? "Edit SEZ" : "Add SEZ"}
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500">All fields are mandatory.</p>
+        <DrawerHeader
+          icon={Warehouse}
+          eyebrow="SEZ Master"
+          title={selected ? "Edit SEZ" : "Add SEZ"}
+          subtitle="All fields are mandatory."
+          onClose={() => setDrawerOpen(false)}
+        />
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
 
           {submitError && (
-            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
               {submitError}
             </div>
           )}
 
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5">
             {(["name", "code"] as const).map((key) => (
               <div key={key}>
-                <label className="mb-1 block text-[11px] font-medium capitalize text-zinc-600">
+                <label className="mb-1 block text-[12px] font-medium capitalize text-zinc-600">
                   {key} <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -260,41 +265,33 @@ export default function SezMasterPage() {
                   className={fieldClass(key)}
                 />
                 {errors[key] && (
-                  <p className="mt-1 text-[11px] text-red-500">{errors[key]}</p>
+                  <p className="mt-1 text-[12px] text-red-500">{errors[key]}</p>
                 )}
               </div>
             ))}
           </div>
-
-          <div className="mt-5 flex gap-2">
-            <button
-              onClick={() => setDrawerOpen(false)}
-              className="flex-1 rounded-xl border border-zinc-200 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-            >
-              {saving ? <BusyLabel>Saving...</BusyLabel> : "Save"}
-            </button>
-          </div>
         </div>
+        <DrawerFooter>
+          <button type="button" onClick={() => setDrawerOpen(false)} className={SECONDARY_BUTTON_CLASS}>
+            Cancel
+          </button>
+          <button type="button" onClick={handleSave} disabled={saving} className={PRIMARY_BUTTON_CLASS}>
+            {saving ? <BusyLabel>Saving...</BusyLabel> : "Save"}
+          </button>
+        </DrawerFooter>
       </div>
 
       {viewOpen && selected && (
-        <div className="fixed inset-0 animate-fade-in z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 animate-fade-in z-50 flex items-center justify-center bg-navy/40 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl">
-            <h3 className="text-sm font-semibold text-zinc-900">SEZ Details</h3>
-            <div className="mt-3 space-y-1.5 text-xs text-zinc-600">
-              <p><span className="font-medium text-zinc-800">Name:</span> {selected.name}</p>
-              <p><span className="font-medium text-zinc-800">Code:</span> {selected.code}</p>
+            <h3 className="text-base font-bold text-zinc-900">SEZ Details</h3>
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              <Info label="Name" value={selected.name} />
+              <Info label="Code" value={selected.code} />
             </div>
             <button
               onClick={() => setViewOpen(false)}
-              className="mt-5 w-full rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800"
+              className={`mt-5 w-full ${PRIMARY_BUTTON_CLASS}`}
             >
               Close
             </button>

@@ -1,24 +1,26 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import {
-  Check,
-  ChevronDown,
-  ChevronRight,
   LoaderCircle,
   LockKeyhole,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
-import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
+import StatCard from "@/components/shared/StatCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
+import EzRefSection from "@/components/import/EzRefSection";
 import ImportAuditLine from "@/components/import/ImportAuditLine";
 import ImportDoStatusPanel from "@/components/import/ImportDoStatusPanel";
 import ImportJobDocumentsPanel from "@/components/import/ImportJobDocumentsPanel";
 import ImportSectionProgress from "@/components/import/ImportSectionProgress";
 import ImportJobSummary from "@/components/import/ImportJobSummary";
 import {
+  ImportActionCell,
+  ImportActionHeader,
+  importRowClass,
+  type ImportExtraColumn,
   ImportCoreTableCells,
   ImportCoreTableHeaders,
   ImportSearchDownloadBar,
@@ -39,6 +41,7 @@ import {
   saveImportBoeInInward,
   updateImportBoeChecklist,
   updateImportBoeFiling,
+  updateImportEzRef,
 } from "@/lib/freightForward/freightForward";
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
 import { hasNamedAttachment } from "@/lib/import/attachments";
@@ -79,9 +82,18 @@ import {
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
-import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
-import { CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
+import { useImportPageSize } from "@/components/import/ImportPageSize";
+import TablePager from "@/components/shared/TablePager";
+import StatusChip from "@/components/shared/StatusChip";
+import { TableSkeleton } from "@/components/shared/Loader";
+import StepBadge from "@/components/shared/StepBadge";
 
+
+/** Page-specific columns, added to the shared Import columns. */
+const TABLE_COLUMNS: ImportExtraColumn[] = [
+  { key: "currentStatus", label: "Current Status", sortKey: "currentStatus", short: true },
+  { key: "status", label: "Status", sortKey: "status" },
+];
 
 export default function ImportBoeInPage() {
   const { records, setRecords, loading, loadError } = useLiveImportRecords(getImportBoeInRecords);
@@ -113,7 +125,7 @@ export default function ImportBoeInPage() {
 
 
   const userScoped = useCfsScopedImportRecords(records);
-  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
+  const { scoped, zoneSelect, zoneActive, clearZone } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(() => computeImportBoeInCounts(scoped), [scoped]);
   const cards: {
     key: ImportBoeInCard;
@@ -140,7 +152,7 @@ export default function ImportBoeInPage() {
     },
   ];
 
-  const { filtered, totalPages, visibleRows } = useImportTableRows({
+  const { filtered, totalPages, visibleRows, groupRow } = useImportTableRows({
     records: scoped,
     module: "ztype",
     search,
@@ -165,37 +177,27 @@ export default function ImportBoeInPage() {
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <div>
       <ModuleHeader
+        art="docs"
         title="Import — Z type BE"
         description="Import jobs run in parallel with Liner. Complete checklist and IGM inward, file BOE, then capture inward details."
       />
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {cards.map((card) => {
-          const selected = activeCard === card.key;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => {
-                setPage(0);
-                setActiveCard((current) =>
-                  current === card.key ? null : card.key
-                );
-              }}
-              className={countCardClass(selected)}
-            >
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                <span className={countCardDotClass(card.label)} />
-                {card.label}
-              </p>
-              <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {loading ? <CountSkeleton /> : card.value}
-              </p>
-            </button>
-          );
-        })}
+        {cards.map((card) => (
+          <StatCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            loading={loading}
+            selected={activeCard === card.key}
+            onClick={() => {
+              setPage(0);
+              setActiveCard((current) => (current === card.key ? null : card.key));
+            }}
+          />
+        ))}
       </div>
 
       <ImportSearchDownloadBar
@@ -220,6 +222,10 @@ export default function ImportBoeInPage() {
           setDateField(value);
         }}
         beforeFilters={zoneSelect}
+        zoneActive={zoneActive}
+        onClearZone={clearZone}
+        tableScope="ztype"
+        tableColumns={TABLE_COLUMNS}
         records={filtered}
         filePrefix="import-z-type-be"
       />
@@ -232,19 +238,19 @@ export default function ImportBoeInPage() {
 
       <HorizontalDragScroll
         scrollRef={tableScrollRef}
-        className="mt-4 overflow-x-auto rounded-xl border border-zinc-200"
+        className="mt-3 rounded-xl border border-zinc-200 bg-white"
       >
-        <table className="min-w-[1280px] w-full text-left text-xs">
+        <table className="w-full min-w-[980px] text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
-                extraColumns={[{ key: "currentStatus", label: "Current Status" }, { key: "status", label: "Status" }]}
+                extraColumns={TABLE_COLUMNS}
                 scope="ztype"
               />
+              <ImportActionHeader />
             </tr>
           </thead>
           <tbody>
@@ -257,64 +263,45 @@ export default function ImportBoeInPage() {
                 </td>
               </tr>
             ) : (
-              visibleRows.map((item) => (
-                <BoeRow
-                  key={item.id}
-                  item={item}
-                  expanded={expandedId === item.id}
-                  busy={updatingId === item.id}
-                  username={user?.username ?? "Unknown"}
-                  isAdmin={user?.role === "admin"}
-                  canExpand={canExpand}
-                  canAct={canAct}
-                  nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
-                  onToggle={() =>
-                    setExpandedId((current) =>
-                      current === item.id ? null : item.id ?? null
-                    )
-                  }
-                  onBusy={(id) => setUpdatingId(id)}
-                  onError={setError}
-                  onUpdated={applyUpdated}
-                />
+              visibleRows.map((item, index) => (
+                <Fragment key={item.id}>
+                  {groupRow(index)}
+                  <BoeRow
+                    item={item}
+                    expanded={expandedId === item.id}
+                    busy={updatingId === item.id}
+                    username={user?.username ?? "Unknown"}
+                    isAdmin={user?.role === "admin"}
+                    canExpand={canExpand}
+                    canAct={canAct}
+                    nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
+                    onToggle={() =>
+                      setExpandedId((current) =>
+                        current === item.id ? null : item.id ?? null
+                      )
+                    }
+                    onBusy={(id) => setUpdatingId(id)}
+                    onError={setError}
+                    onUpdated={applyUpdated}
+                  />
+                </Fragment>
               ))
             )}
           </tbody>
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-        <ImportPageSizeSelect
-          pageSize={pageSize}
-          page={page}
-          total={filtered.length}
-          onChange={(size) => {
-            setPage(0);
-            setPageSize(size);
-          }}
-        />
-        <button
-          type="button"
-          disabled={page === 0}
-          onClick={() => setPage((current) => Math.max(0, current - 1))}
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Prev
-        </button>
-        <span className="text-zinc-500">
-          {page + 1} / {totalPages}
-        </span>
-        <button
-          type="button"
-          disabled={page + 1 >= totalPages}
-          onClick={() =>
-            setPage((current) => Math.min(totalPages - 1, current + 1))
-          }
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Next
-        </button>
-      </div>
+      <TablePager
+        page={page}
+        pageSize={pageSize}
+        total={filtered.length}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(0);
+          setPageSize(size);
+        }}
+      />
     </div>
   );
 }
@@ -347,30 +334,18 @@ function BoeRow({
   onUpdated: (item: FreightForward) => void;
 }) {
   const completed = isImportBoeInCompleted(item);
-  const checklistDone = isBoeChecklistComplete(item);
-  const igmInwardDone = isBoeIgmInwardDone(item);
   const filed = getBoeFilingStatus(item) === "filed";
 
   return (
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 transition-colors ${
-          canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
+        className={importRowClass({ clickable: canExpand, expanded })}
       >
-        <td className="px-2 py-2.5 text-zinc-400">
-          {canExpand ? (
-            expanded ? (
-              <ChevronDown size={15} />
-            ) : (
-              <ChevronRight size={15} />
-            )
-          ) : null}
-        </td>
         <ImportCoreTableCells
           item={item}
           scope="ztype"
+          shortCells={["currentStatus"]}
           extraCells={{
             currentStatus: (
               <ImportCurrentStatusCell item={item} module="ztype" />
@@ -378,24 +353,18 @@ function BoeRow({
             status: (
               <td className="px-3 py-2.5">
                 {busy ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-                    <LoaderCircle size={12} className="animate-spin" />
-                    Updating...
-                  </span>
+                  <StatusChip label="Updating..." icon={<LoaderCircle size={12} className="animate-spin" />} />
                 ) : (
-                  <span
-                    className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                      completed
-                        ? "bg-zinc-900 text-white"
-                        : "bg-zinc-100 text-zinc-600"
-                    }`}
-                  >
-                    {completed ? "Completed" : "In Process"}
-                  </span>
+                  <StatusChip label={completed ? "Completed" : "In Process"} />
                 )}
               </td>
             ),
           }}
+        />
+        <ImportActionCell
+          busy={busy}
+          primary={canAct && !completed}
+          label={canExpand ? (canAct && !completed ? "Update" : "View") : undefined}
         />
       </tr>
       {canExpand && expanded && (
@@ -412,8 +381,6 @@ function BoeRow({
                 username={username}
                 isAdmin={isAdmin}
                 canAct={canAct}
-                checklistDone={checklistDone}
-                igmInwardDone={igmInwardDone}
                 filed={filed}
                 completed={completed}
                 onBusy={onBusy}
@@ -432,8 +399,6 @@ function BoeExpansion({
   username,
   isAdmin,
   canAct,
-  checklistDone,
-  igmInwardDone,
   filed,
   completed,
   onBusy,
@@ -445,8 +410,6 @@ function BoeExpansion({
   username: string;
   isAdmin: boolean;
   canAct: boolean;
-  checklistDone: boolean;
-  igmInwardDone: boolean;
   filed: boolean;
   completed: boolean;
   onBusy: (id: string | null) => void;
@@ -458,6 +421,8 @@ function BoeExpansion({
   const readOnly = locked || !canAct;
   const checklistAttached = hasNamedAttachment(item.importBoeChecklistAttachment);
   const allItemsDone = isBoeChecklistAllItemsDone(item);
+  const checklistDone = isBoeChecklistComplete(item);
+  const igmInwardDone = isBoeIgmInwardDone(item);
   const readyToFile = allItemsDone && igmInwardDone && checklistAttached;
   const cards = getImportInwardBoeCards(item);
 
@@ -526,11 +491,11 @@ function BoeExpansion({
       <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
               Z type BE workflow
             </p>
             <h3 className="mt-1 text-sm font-semibold text-zinc-900">
-              {getImportJobNo(item) || "Import"} — checklist, IGM inward, filing, inward
+              {getImportJobNo(item) || "Import"} — EZ ref, checklist, IGM inward, filing, inward
             </h3>
           </div>
           {isAdmin && (completed || cards.some((card) => card.completed)) && (
@@ -540,7 +505,7 @@ function BoeExpansion({
                 event.stopPropagation();
                 setAdminEdit((current) => !current);
               }}
-              className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[10px] font-semibold text-zinc-700"
+              className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700"
             >
               {adminEdit ? "Lock" : "Edit"}
             </button>
@@ -550,11 +515,19 @@ function BoeExpansion({
 
       <ImportJobSummary item={item} />
       <div className="grid min-w-0 gap-4 p-4">
+        <EzRefSection
+          item={item}
+          type="z"
+          busy={busy}
+          canAct={canAct}
+          onSave={(number, date) =>
+            void run(() => updateImportEzRef(item.id!, "z", number, date, username))
+          }
+        />
+
         <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-zinc-300">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
-              {allItemsDone ? <Check size={14} strokeWidth={3} /> : "1"}
-            </span>
+            <StepBadge step={1} done={allItemsDone} />
             <h3 className="text-sm font-semibold text-zinc-900">Checklist</h3>
           </div>
           <div
@@ -568,7 +541,7 @@ function BoeExpansion({
               >
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-zinc-900"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-primary"
                   checked={!!item.importBoeChecklist?.[entry.key]}
                   disabled={
                     busy ||
@@ -584,7 +557,7 @@ function BoeExpansion({
                 <span>
                   {entry.label}
                   {item.importBoeChecklistCheckedAt?.[entry.key] ? (
-                    <span className="mt-0.5 block text-[10px] font-normal text-zinc-400">
+                    <span className="mt-0.5 block text-[11px] font-normal text-zinc-400">
                       {formatImportAuditDate(
                         item.importBoeChecklistCheckedAt[entry.key]
                       )}
@@ -633,7 +606,7 @@ function BoeExpansion({
                 onUpdated={onUpdated}
               />
               {!hasNamedAttachment(item.importBoeChecklistAttachment) && (
-                <p className="mt-1 text-[10px] text-amber-700">
+                <p className="mt-1 text-[11px] text-amber-700">
                   Attachment is required before filing.
                 </p>
               )}
@@ -645,7 +618,7 @@ function BoeExpansion({
               type="button"
               disabled={busy}
               onClick={() => revertSection("checklist")}
-              className="mt-2 rounded-lg border border-red-200 px-2.5 py-1 text-[10px] font-semibold text-red-600"
+              className="mt-2 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600"
             >
               Revert checklist
             </button>
@@ -658,25 +631,11 @@ function BoeExpansion({
           }`}
         >
           <div className="flex items-center gap-2">
-            <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${
-                checklistDone || igmInwardDone
-                  ? "bg-zinc-900 text-white"
-                  : "bg-zinc-200 text-zinc-500"
-              }`}
-            >
-              {igmInwardDone ? (
-                <Check size={14} strokeWidth={3} />
-              ) : checklistDone ? (
-                "2"
-              ) : (
-                <LockKeyhole size={13} />
-              )}
-            </span>
+            <StepBadge step={2} done={igmInwardDone} locked={!checklistDone} />
             <h3 className="text-sm font-semibold text-zinc-900">IGM Inward</h3>
           </div>
           {!checklistDone && !igmInwardDone ? (
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+            <p className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
               Tick Checklist first
             </p>
@@ -698,7 +657,7 @@ function BoeExpansion({
               <span>
                 IGM inward
                 {item.importBoeChecklistCheckedAt?.igmInward ? (
-                  <span className="mt-0.5 block text-[10px] text-zinc-400">
+                  <span className="mt-0.5 block text-[11px] text-zinc-400">
                     {formatImportAuditDate(
                       item.importBoeChecklistCheckedAt.igmInward
                     )}
@@ -710,12 +669,23 @@ function BoeExpansion({
               </span>
             </label>
             {!igmInwardDone && (
-              <p className="text-[10px] text-amber-700">
+              <p className="text-[11px] text-amber-700">
                 IGM inward is required before filing.
               </p>
             )}
           </div>
           )}
+          <div className="mt-3" onClick={(event) => event.stopPropagation()}>
+            <ImportNamedFileField
+              item={item}
+              field="importIgmAttachment"
+              label="IGM attachment"
+              folder="import/igm"
+              username={username}
+              disabled={busy || !canAct}
+              onUpdated={onUpdated}
+            />
+          </div>
           <ImportAuditLine audit={item.importBoeIgmInwardAudit} />
         </section>
 
@@ -725,23 +695,11 @@ function BoeExpansion({
           }`}
         >
           <div className="flex items-center gap-2">
-            <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${
-                readyToFile ? "bg-zinc-900 text-white" : "bg-zinc-200 text-zinc-500"
-              }`}
-            >
-              {filed ? (
-                <Check size={14} strokeWidth={3} />
-              ) : readyToFile ? (
-                "3"
-              ) : (
-                <LockKeyhole size={13} />
-              )}
-            </span>
+            <StepBadge step={3} done={filed} locked={!readyToFile} />
             <h3 className="text-sm font-semibold text-zinc-900">BOE status</h3>
           </div>
           {!readyToFile ? (
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+            <p className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
               {!allItemsDone
                 ? "Tick all checklist items first"
@@ -776,7 +734,7 @@ function BoeExpansion({
               type="button"
               disabled={busy}
               onClick={() => revertSection("filing")}
-              className="mt-2 rounded-lg border border-red-200 px-2.5 py-1 text-[10px] font-semibold text-red-600"
+              className="mt-2 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600"
             >
               Revert filing
             </button>
@@ -789,22 +747,10 @@ function BoeExpansion({
           }`}
         >
           <div className="flex items-center gap-2">
-            <span
-              className={`flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold ${
-                filed ? "bg-zinc-900 text-white" : "bg-zinc-200 text-zinc-500"
-              }`}
-            >
-              {completed ? (
-                <Check size={14} strokeWidth={3} />
-              ) : filed ? (
-                "4"
-              ) : (
-                <LockKeyhole size={13} />
-              )}
-            </span>
+            <StepBadge step={4} done={completed} locked={!filed} />
             <h3 className="text-sm font-semibold text-zinc-900">Inward BOE</h3>
             {filed && (
-              <span className="ml-auto text-[10px] font-semibold text-zinc-500">
+              <span className="ml-auto text-[11px] font-semibold text-zinc-500">
                 {completed
                   ? "Completed"
                   : `${cards.filter((card) => card.completed).length} / ${cards.length} completed`}
@@ -812,7 +758,7 @@ function BoeExpansion({
             )}
           </div>
           {!filed ? (
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+            <p className="mt-3 flex items-center gap-1.5 text-[12px] font-medium text-zinc-500">
               <LockKeyhole size={12} />
               File BOE first
             </p>
@@ -835,14 +781,14 @@ function BoeExpansion({
                 />
               ))}
               {item.importBoeInOocCompleted && (
-                <p className="text-[11px] font-medium text-zinc-700">OOC completed</p>
+                <p className="text-[12px] font-medium text-zinc-700">OOC completed</p>
               )}
               {isAdmin && adminEdit && canAct && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => revertSection("inward")}
-                  className="rounded-lg border border-red-200 px-3 py-1.5 text-[10px] font-semibold text-red-600"
+                  className="rounded-lg border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-600"
                 >
                   Clear inward
                 </button>
@@ -917,11 +863,11 @@ function InwardBoeCard({
   return (
     <div className="space-y-2 rounded-lg border border-zinc-200 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 break-all text-[11px] font-semibold text-zinc-900">
+        <p className="min-w-0 break-all text-[12px] font-semibold text-zinc-900">
           {boeCardTitle(item, card.hblNumber ?? "")}
         </p>
         {card.completed && (
-          <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-white">
+          <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-white">
             Completed
           </span>
         )}
@@ -936,7 +882,7 @@ function InwardBoeCard({
             setInwardNo(event.target.value.replace(/\D/g, "").slice(0, 7))
           }
           placeholder="7 digits"
-          className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
         />
       </label>
       <label className="block text-xs">
@@ -946,7 +892,7 @@ function InwardBoeCard({
           value={inwardDate}
           disabled={busy || readOnly}
           onChange={(event) => setInwardDate(event.target.value)}
-          className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
         />
       </label>
       <ImportNamedFileField
@@ -959,6 +905,26 @@ function InwardBoeCard({
         disabled={busy || readOnly}
         onUpdated={onUpdated}
       />
+      <ImportNamedFileField
+        item={item}
+        field="importEtranshipmentAttachment"
+        card={{ id: card.id, isFirst }}
+        label="eTranshipment attachment"
+        folder="import/etranshipment"
+        username={username}
+        disabled={busy || readOnly}
+        onUpdated={onUpdated}
+      />
+      <ImportNamedFileField
+        item={item}
+        field="importEgatepassAttachment"
+        card={{ id: card.id, isFirst }}
+        label="eGatepass attachment"
+        folder="import/egatepass"
+        username={username}
+        disabled={busy || readOnly}
+        onUpdated={onUpdated}
+      />
       <label className="block text-xs">
         <span className="font-medium text-zinc-700">Status</span>
         <select
@@ -967,7 +933,7 @@ function InwardBoeCard({
           onChange={(event) =>
             setClearance(event.target.value as ImportBoeClearanceStatus)
           }
-          className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+          className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
         >
           <option value="rms">RMS</option>
           <option value="open">Open</option>
@@ -985,7 +951,7 @@ function InwardBoeCard({
               importBoeClearanceStatus: clearance,
             })
           }
-          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
         >
           {clearance === "open" ? "Save" : "Complete"}
         </button>

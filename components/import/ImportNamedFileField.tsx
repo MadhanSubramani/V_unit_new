@@ -103,7 +103,7 @@ export default function ImportNamedFileField({
           if (file) void upload(file);
         }}
       />
-      {error && <p className="text-[10px] text-red-500">{error}</p>}
+      {error && <p className="text-[11px] text-red-500">{error}</p>}
     </div>
   );
 }

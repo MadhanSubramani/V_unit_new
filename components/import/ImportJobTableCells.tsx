@@ -95,7 +95,7 @@ export function ImportTableCell({
       {tooltip &&
         createPortal(
           <span
-            className={`fixed z-[9999] max-w-80 whitespace-normal break-words rounded-md bg-zinc-950 px-2.5 py-1.5 text-[11px] leading-4 text-white shadow-lg ${
+            className={`fixed z-[9999] max-w-80 whitespace-normal break-words rounded-md bg-navy px-2.5 py-1.5 text-[12px] leading-4 text-white shadow-lg ${
               selectableTooltip
                 ? "pointer-events-auto cursor-text select-text"
                 : "pointer-events-none"
@@ -140,7 +140,7 @@ export function ContainerNumbers({ item }: { item: FreightForward }) {
           <span
             aria-hidden
             data-more={`+${rest.length}`}
-            className="ml-1.5 inline-block rounded-full bg-zinc-100 px-1.5 py-px align-[1px] text-[10px] font-semibold leading-4 text-zinc-600 select-none after:content-[attr(data-more)]"
+            className="ml-1.5 inline-block rounded-full bg-zinc-100 px-1.5 py-px align-[1px] text-[11px] font-semibold leading-4 text-zinc-600 select-none after:content-[attr(data-more)]"
           />
         </>
       ) : null}
@@ -159,10 +159,13 @@ export function ImportContainersCell({
   item,
   width = 170,
   className,
+  display,
 }: {
   item: FreightForward;
   width?: number;
   className?: string;
+  /** Custom cell content (defaults to the container numbers). */
+  display?: React.ReactNode;
 }) {
   const containers = getContainersFromRecord(item).filter((container) =>
     container.containerNumber?.trim()
@@ -184,7 +187,7 @@ export function ImportContainersCell({
       value={all.join(", ")}
       width={width}
       className={className}
-      display={<ContainerNumbers item={item} />}
+      display={display ?? <ContainerNumbers item={item} />}
       tooltipLines={lines}
       selectableTooltip={!!lines}
     />

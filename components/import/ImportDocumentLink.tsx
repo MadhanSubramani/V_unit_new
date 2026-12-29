@@ -26,7 +26,7 @@ export default function ImportDocumentLink({
   if (!doc?.url) {
     if (variant === "icon") return null;
     return (
-      <div className="rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-[11px] text-zinc-400">
+      <div className="rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-[12px] text-zinc-400">
         {label}: not uploaded
       </div>
     );
@@ -108,19 +108,19 @@ export default function ImportDocumentLink({
         type="button"
         onClick={handleClick}
         title={doc.name || label}
-        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-[11px] font-medium text-zinc-800"
+        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-[12px] font-medium text-zinc-800"
       >
         <FileText size={14} className="shrink-0 text-zinc-400" />
         <span className="min-w-0 flex-1">
           {showLabel ? (
-            <span className="block truncate text-[10px] uppercase tracking-wide text-zinc-500">
+            <span className="block truncate text-[11px] uppercase tracking-wide text-zinc-500">
               {label}
             </span>
           ) : null}
           <span className={`block truncate ${showLabel ? "mt-0.5" : ""}`}>
             {doc.name || "Open file"}
           </span>
-          {error && <span className="mt-1 block text-[10px] text-red-500">{error}</span>}
+          {error && <span className="mt-1 block text-[11px] text-red-500">{error}</span>}
         </span>
       </button>
       {removeButton ? <span className="shrink-0 pr-1.5">{removeButton}</span> : null}

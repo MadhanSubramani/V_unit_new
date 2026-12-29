@@ -13,9 +13,9 @@ import { formatMobile, normalizeMobile } from "@/lib/mobile";
 import { BusyLabel } from "@/components/shared/Loader";
 
 const inputClass =
-  "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs text-zinc-900 placeholder-zinc-400 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-200";
+  "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-xs text-zinc-900 placeholder-zinc-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary-light";
 const buttonClass =
-  "mt-1 flex w-full items-center justify-center rounded-xl bg-zinc-900 py-2.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-1 flex w-full items-center justify-center rounded-xl bg-primary py-2.5 text-xs font-medium text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60";
 
 type Step = "identify" | "otp" | "password";
 
@@ -127,8 +127,8 @@ export default function ForgotPasswordPanel({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-sm font-semibold text-zinc-900">Reset password</h2>
-        <p className="mt-1 text-[11px] text-zinc-500">
+        <h2 className="text-base font-bold text-zinc-900">Reset password</h2>
+        <p className="mt-1 text-[12px] text-zinc-500">
           {step === "identify" &&
             "Enter your username and the mobile number registered by your admin. We'll send an OTP by SMS."}
           {step === "otp" && `Enter the 6-digit OTP sent to ${formatMobile(normalizeMobile(mobile))}.`}
@@ -180,7 +180,7 @@ export default function ForgotPasswordPanel({
               setError("");
               setStep("identify");
             }}
-            className="text-[11px] text-zinc-500 underline-offset-2 hover:text-zinc-800 hover:underline disabled:opacity-50"
+            className="text-[12px] text-zinc-500 underline-offset-2 hover:text-zinc-800 hover:underline disabled:opacity-50"
           >
             Didn&apos;t get it? Go back and send again
           </button>
@@ -221,7 +221,7 @@ export default function ForgotPasswordPanel({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[11px] text-zinc-500 underline-offset-2 hover:text-zinc-800 hover:underline"
+          className="text-[12px] text-zinc-500 underline-offset-2 hover:text-zinc-800 hover:underline"
         >
           Back to sign in
         </button>

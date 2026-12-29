@@ -16,7 +16,7 @@ import { buildImportZoneOptions, matchesImportZone } from "@/lib/import/zoneFilt
 export function useImportZoneFilter<T extends FreightForward>(
   records: T[],
   onChange?: () => void
-): { scoped: T[]; zoneSelect: ReactNode } {
+): { scoped: T[]; zoneSelect: ReactNode; zoneActive: boolean; clearZone: () => void } {
   const [user] = useState(() => parseImportSessionUser());
   const isAdmin = isImportAdmin(user);
   const [zoneId, setZoneId] = useState("all");
@@ -51,7 +51,7 @@ export function useImportZoneFilter<T extends FreightForward>(
         setZoneId(event.target.value);
         onChange?.();
       }}
-      className="w-full truncate rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 lg:w-36 lg:shrink-0"
+      className="h-10 w-40 truncate rounded-[10px] border border-zinc-300 bg-white px-3 text-xs text-zinc-800 outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
       title="Zone"
     >
       <option value="all">All zones</option>
@@ -64,5 +64,10 @@ export function useImportZoneFilter<T extends FreightForward>(
     </select>
   ) : null;
 
-  return { scoped, zoneSelect };
+  const clearZone = () => {
+    setZoneId("all");
+    onChange?.();
+  };
+
+  return { scoped, zoneSelect, zoneActive: zoneId !== "all", clearZone };
 }

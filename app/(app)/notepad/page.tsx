@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import { PRIMARY_BUTTON_CLASS } from "@/components/shared/DrawerParts";
 import NotepadDrawer from "@/components/notepad/NotepadDrawer";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { deleteNotepad, subscribeNotepads } from "@/lib/notepad/notepad";
@@ -68,43 +69,39 @@ export default function NotepadPage() {
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <div>
         <ModuleHeader
           title="Notepad"
           description="Create and manage notes. Open a note in the editor drawer on the right."
+          art="docs"
+          action={
+            canEdit ? (
+              <button type="button" onClick={openNew} className={PRIMARY_BUTTON_CLASS}>
+                <Plus size={16} />
+                New Note
+              </button>
+            ) : null
+          }
         />
 
-        {canEdit && (
-          <div className="mt-5 flex justify-end">
-            <button
-              type="button"
-              onClick={openNew}
-              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
-            >
-              <Plus size={16} />
-              New Note
-            </button>
-          </div>
-        )}
-
-        <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-zinc-200 bg-zinc-50">
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500">
                     Header
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500">
                     Preview
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500">
                     Created By
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500">
                     Updated By
                   </th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-zinc-500">
                     Actions
                   </th>
                 </tr>
@@ -114,7 +111,7 @@ export default function NotepadPage() {
                   <TableSkeleton columns={5} />
                 ) : notes.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-zinc-400">
+                    <td colSpan={5} className="py-10 text-center text-zinc-500">
                       No notes found. Click &quot;New Note&quot; to create one.
                     </td>
                   </tr>
@@ -125,7 +122,7 @@ export default function NotepadPage() {
                       className="cursor-pointer border-b border-zinc-100 hover:bg-zinc-50"
                       onClick={() => openNote(note)}
                     >
-                      <td className="px-4 py-3 font-medium text-zinc-800">
+                      <td className="px-4 py-3 font-bold text-zinc-900">
                         {note.header || "Untitled"}
                       </td>
                       <td className="max-w-xs truncate px-4 py-3 text-zinc-500">

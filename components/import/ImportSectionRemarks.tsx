@@ -51,11 +51,11 @@ export default function ImportSectionRemarks({
         {variant === "card" ? (
           <MessageSquareText size={14} className="shrink-0 text-zinc-400" />
         ) : null}
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
           {title}
         </p>
         {remarks.length > 0 ? (
-          <span className="rounded-full bg-zinc-100 px-1.5 text-[10px] font-semibold leading-4 text-zinc-600">
+          <span className="rounded-full bg-zinc-100 px-1.5 text-[11px] font-semibold leading-4 text-zinc-600">
             {remarks.length}
           </span>
         ) : null}
@@ -74,14 +74,14 @@ export default function ImportSectionRemarks({
                 void submit();
               }
             }}
-            className="min-w-0 flex-1 resize-none rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] outline-none focus:border-zinc-500"
+            className="min-w-0 flex-1 resize-none rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-[12px] outline-none focus:border-primary"
           />
           <button
             type="button"
             disabled={!canSubmit}
             title="Add remark (Ctrl/⌘ + Enter)"
             onClick={() => void submit()}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 text-[11px] font-semibold text-white disabled:opacity-40"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-[12px] font-semibold text-white disabled:opacity-40"
           >
             {adding ? <Spinner size={13} /> : <Plus size={13} />}
             {adding ? "Adding…" : "Add"}
@@ -89,18 +89,18 @@ export default function ImportSectionRemarks({
         </div>
       )}
       {remarks.length === 0 ? (
-        <p className="text-[11px] text-zinc-400">No remarks yet.</p>
+        <p className="text-[12px] text-zinc-400">No remarks yet.</p>
       ) : (
         <ul className="space-y-1.5">
           {remarks.map((entry, index) => (
             <li
               key={`${entry.updatedAt ?? index}-${index}`}
-              className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px]"
+              className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-[12px]"
             >
               <p className="whitespace-pre-wrap break-words font-medium text-zinc-800">
                 {entry.text}
               </p>
-              <p className="mt-0.5 text-[10px] text-zinc-500">
+              <p className="mt-0.5 text-[11px] text-zinc-500">
                 {entry.updatedBy} · {formatImportAuditDate(entry.updatedAt)}
               </p>
             </li>

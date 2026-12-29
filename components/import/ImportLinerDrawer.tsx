@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { PackagePlus, Plus, X } from "lucide-react";
+import {
+  DrawerFooter,
+  DrawerHeader,
+  FormSection,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/components/shared/DrawerParts";
 import FileInputWithClip from "@/components/import/FileInputWithClip";
 import {
   HblDraft,
@@ -53,7 +60,6 @@ import {
   getLoadType,
   getShipmentMode,
   serializeHblEntries,
-  todayIsoDate,
 } from "@/lib/import/hbl";
 import { BusyLabel } from "@/components/shared/Loader";
 
@@ -82,13 +88,13 @@ const SCANNED_FIELDS = new Set([
   "blType",
   "tradeTerms",
   "vesselName",
+  "voyageNo",
   "eta",
   "consignmentName",
   "descriptionOfGoods",
 ]);
 
 const emptyForm = (): Partial<FreightForwardFormData> => ({
-  ezRefNumber: "",
   consignmentName: "",
   clientName: "",
   tradeTerms: "",
@@ -98,8 +104,8 @@ const emptyForm = (): Partial<FreightForwardFormData> => ({
   shipmentMode: "sea",
   loadType: "lcl",
   hblEntries: [],
-  ezDate: todayIsoDate(),
   vesselName: "",
+  voyageNo: "",
   eta: "",
   locationType: "cfs",
   cfs: "",
@@ -189,7 +195,7 @@ export default function ImportLinerDrawer({
     }${
       errors[key]
         ? "border-red-400 focus:ring-red-100"
-        : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+        : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
     }`;
 
   const clearError = (key: string) => {
@@ -327,7 +333,7 @@ export default function ImportLinerDrawer({
         }
         if (error) {
           return (
-            <p key={index} className="text-[11px] text-amber-700">
+            <p key={index} className="text-[12px] text-amber-700">
               {file.name}: {error} Please fill in the details yourself.
             </p>
           );
@@ -413,10 +419,10 @@ export default function ImportLinerDrawer({
         ...(form as FreightForwardFormData),
         consignmentName: form.consignmentName!.trim(),
         mbl: form.mbl!.trim(),
+        voyageNo: form.voyageNo?.trim() ?? "",
         ...hblPayload,
         shipmentMode: getShipmentMode(form),
         loadType: getLoadType(form),
-        ezDate: form.ezDate || todayIsoDate(),
         containers:
           getShipmentMode(form) === "air"
             ? []
@@ -436,7 +442,6 @@ export default function ImportLinerDrawer({
         createdFrom: "import",
         status: "in_process",
         importMovementStatus: "pending",
-        importIgmStatus: "pending",
         importDoStatus: "pending",
         importCompleted: false,
       };
@@ -455,6 +460,7 @@ export default function ImportLinerDrawer({
               mbl: payload.mbl,
               hblNumbers: hblDrafts.map((item) => item.number),
               vesselName: payload.vesselName ?? "",
+              voyageNo: payload.voyageNo ?? "",
             };
         void learnFromJob(scan, saved, learnedBy).catch((error) =>
           console.error("learnFromJob", error)
@@ -478,330 +484,330 @@ export default function ImportLinerDrawer({
   return (
     <>
       <div
-        className="fixed inset-0 z-[70] animate-fade-in bg-black/30 backdrop-blur-sm"
+        className="fixed inset-0 z-[70] animate-fade-in bg-navy/40 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="fixed right-0 top-0 z-[71] flex h-screen w-full max-w-xl animate-slide-in-right flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b px-5 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900">
-              Add Import Job
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Creates IMP001-style job shared with Freight Forward.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-2 hover:bg-zinc-100"
-          >
-            <X size={18} />
-          </button>
-        </div>
+      <div className="fixed right-0 top-0 z-[71] flex h-screen w-full max-w-3xl animate-slide-in-right flex-col bg-background shadow-2xl">
+        <DrawerHeader
+          icon={PackagePlus}
+          eyebrow="Import"
+          title="Add Import Job"
+          subtitle="Shared with Freight Forward."
+          onClose={onClose}
+        />
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           {errors.form && (
             <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
               {errors.form}
             </p>
           )}
 
-          <div className="space-y-2">
-            <ImportMblField
-              mode={getShipmentMode(form)}
-              mbl={form.mbl ?? ""}
-              mblFiles={mblFiles}
-              errors={errors}
-              fieldClass={fieldClass}
-              requireMblFile
-              onMblChange={(value) => {
-                setForm({ ...form, mbl: value });
-                clearError("mbl");
-              }}
-              onRemoveMblFile={removeMblFile}
-              onMblFileChange={(file) => {
-                if (file) {
-                  setMblFiles((current) => [...current, file]);
-                  void startScan(file);
-                }
-                clearError("mblFile");
-              }}
-            />
-            {!mblFiles.length && (
-              <p className="text-[11px] text-zinc-400">
-                Attach the BL (PDF or image) and the details below are filled for you.
-              </p>
-            )}
-            {renderScans(false)}
-          </div>
-
-          <ImportHblField
-            mode={getShipmentMode(form)}
-            hblDrafts={hblDrafts}
-            fieldClass={fieldClass}
-            onHblChange={(index, next) => {
-              const items = [...hblDrafts];
-              const previous = items[index].file;
-              items[index] = next;
-              if (next.file !== previous && previous) {
-                // A number read from the replaced file goes with it.
-                const read = scans.find((entry) => entry.file === previous)?.scan?.result;
-                if (read?.hblNumbers[0] === next.number) items[index] = { ...next, number: "" };
-                undoScan(previous);
-              }
-              setHblDrafts(items);
-              if (next.file && next.file !== previous) void startScan(next.file, true);
-            }}
-            onAddHbl={() =>
-              setHblDrafts((current) => [...current, { number: "", file: null }])
-            }
-            onRemoveHbl={(index) => {
-              const { file } = hblDrafts[index];
-              setHblDrafts((current) => current.filter((_, i) => i !== index));
-              if (file) undoScan(file);
-            }}
-          />
-          {renderScans(true)}
-
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-zinc-700">Job No</span>
-            <input
-              disabled
-              value="Auto by zone (HVS001 / JMF001 / NDR001…)"
-              className={`${fieldClass("jobNumber")} cursor-not-allowed bg-zinc-100`}
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1.5 text-xs">
-              <span className="font-medium text-zinc-700">EZ No</span>
-              <input
-                value={form.ezRefNumber ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, ezRefNumber: e.target.value })
-                }
-                className={fieldClass("ezRefNumber")}
+          <FormSection step={1} title="Bill of Lading" description="Attach the BL and the details are filled for you.">
+            <div className="space-y-2">
+              <ImportMblField
+                mode={getShipmentMode(form)}
+                mbl={form.mbl ?? ""}
+                mblFiles={mblFiles}
+                errors={errors}
+                fieldClass={fieldClass}
+                requireMblFile
+                onMblChange={(value) => {
+                  setForm({ ...form, mbl: value });
+                  clearError("mbl");
+                }}
+                onRemoveMblFile={removeMblFile}
+                onMblFileChange={(file) => {
+                  if (file) {
+                    setMblFiles((current) => [...current, file]);
+                    void startScan(file);
+                  }
+                  clearError("mblFile");
+                }}
               />
-            </label>
-            <label className="block space-y-1.5 text-xs">
-              <span className="font-medium text-zinc-700">BL Type</span>
-              <select
-                value={form.blType ?? ""}
-                onChange={(e) => setForm({ ...form, blType: e.target.value })}
-                className={fieldClass("blType")}
-              >
-                <option value="">Select</option>
-                {blTypes.map((item) => (
-                  <option key={item.id} value={item.value}>
-                    {item.value}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1.5 text-xs">
-              <span className="font-medium text-zinc-700">Trade Terms</span>
-              <select
-                value={form.tradeTerms ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, tradeTerms: e.target.value })
-                }
-                className={fieldClass("tradeTerms")}
-              >
-                <option value="">Select</option>
-                {tradeTermsList.map((item) => (
-                  <option key={item.id} value={item.value}>
-                    {item.value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-1.5 text-xs">
-              <span className="font-medium text-zinc-700">Vessel</span>
-              <ConfigTypeahead
-                value={form.vesselName ?? ""}
-                options={vesselOptions.map((item) => item.value)}
-                onChange={(value) => setForm({ ...form, vesselName: value })}
-                placeholder="Type vessel name"
-                className={fieldClass("vesselName")}
-              />
-            </label>
-          </div>
-
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-zinc-700">
-              ETA <span className="text-red-500">*</span>
-            </span>
-            <input
-              type="date"
-              value={form.eta ?? ""}
-              onChange={(e) => {
-                setForm({ ...form, eta: e.target.value });
-                clearError("eta");
-              }}
-              className={fieldClass("eta")}
-            />
-            {errors.eta && (
-              <span className="text-[11px] text-red-500">{errors.eta}</span>
-            )}
-          </label>
-
-          <div className="space-y-2 rounded-xl border border-zinc-200 p-3">
-            <p className="text-xs font-medium text-zinc-700">
-              Location <span className="text-red-500">*</span>
-            </p>
-            <div className="flex gap-3 text-xs">
-              {(["cfs", "sez"] as const).map((type) => (
-                <label key={type} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    checked={form.locationType === type}
-                    onChange={() =>
-                      setForm({
-                        ...form,
-                        locationType: type,
-                        cfs: "",
-                        sez: "",
-                      })
-                    }
-                  />
-                  {type.toUpperCase()}
-                </label>
-              ))}
+              {!mblFiles.length && (
+                <p className="text-[12px] text-zinc-400">
+                  Attach the BL (PDF or image) and the details below are filled for you.
+                </p>
+              )}
+              {renderScans(false)}
             </div>
-            {form.locationType === "cfs" ? (
-              <select
-                value={form.cfs ?? ""}
-                onChange={(e) => {
-                  setForm({ ...form, cfs: e.target.value });
-                  clearError("location");
-                }}
-                className={fieldClass("location")}
-              >
-                <option value="">Select CFS</option>
-                {cfsList.map((item) => (
-                  <option key={item.id} value={item.name}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <select
-                value={form.sez ?? ""}
-                onChange={(e) => {
-                  setForm({ ...form, sez: e.target.value });
-                  clearError("location");
-                }}
-                className={fieldClass("location")}
-              >
-                <option value="">Select SEZ</option>
-                {sezList.map((item) => (
-                  <option key={item.id} value={item.name}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            {errors.location && (
-              <span className="text-[11px] text-red-500">{errors.location}</span>
-            )}
-          </div>
 
-          <div className="grid grid-cols-2 gap-3">
+            <ImportHblField
+              mode={getShipmentMode(form)}
+              hblDrafts={hblDrafts}
+              fieldClass={fieldClass}
+              onHblChange={(index, next) => {
+                const items = [...hblDrafts];
+                const previous = items[index].file;
+                items[index] = next;
+                if (next.file !== previous && previous) {
+                  // A number read from the replaced file goes with it.
+                  const read = scans.find((entry) => entry.file === previous)?.scan?.result;
+                  if (read?.hblNumbers[0] === next.number) items[index] = { ...next, number: "" };
+                  undoScan(previous);
+                }
+                setHblDrafts(items);
+                if (next.file && next.file !== previous) void startScan(next.file, true);
+              }}
+              onAddHbl={() =>
+                setHblDrafts((current) => [...current, { number: "", file: null }])
+              }
+              onRemoveHbl={(index) => {
+                const { file } = hblDrafts[index];
+                setHblDrafts((current) => current.filter((_, i) => i !== index));
+                if (file) undoScan(file);
+              }}
+            />
+            {renderScans(true)}
+          </FormSection>
+
+          <FormSection step={2} title="Job details" description="Reference, vessel, ETA and location.">
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-zinc-700">Job No</span>
+              <input
+                disabled
+                value="Auto by zone (HVS001 / JMF001 / NDR001…)"
+                className={`${fieldClass("jobNumber")} cursor-not-allowed bg-zinc-100`}
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">BL Type</span>
+                <select
+                  value={form.blType ?? ""}
+                  onChange={(e) => setForm({ ...form, blType: e.target.value })}
+                  className={fieldClass("blType")}
+                >
+                  <option value="">Select</option>
+                  {blTypes.map((item) => (
+                    <option key={item.id} value={item.value}>
+                      {item.value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">Trade Terms</span>
+                <select
+                  value={form.tradeTerms ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, tradeTerms: e.target.value })
+                  }
+                  className={fieldClass("tradeTerms")}
+                >
+                  <option value="">Select</option>
+                  {tradeTermsList.map((item) => (
+                    <option key={item.id} value={item.value}>
+                      {item.value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">Vessel</span>
+                <ConfigTypeahead
+                  value={form.vesselName ?? ""}
+                  options={vesselOptions.map((item) => item.value)}
+                  onChange={(value) => setForm({ ...form, vesselName: value })}
+                  placeholder="Type vessel name"
+                  className={fieldClass("vesselName")}
+                />
+              </label>
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">Voy No</span>
+                <input
+                  value={form.voyageNo ?? ""}
+                  onChange={(e) => setForm({ ...form, voyageNo: e.target.value.toUpperCase() })}
+                  placeholder="e.g. W048"
+                  className={fieldClass("voyageNo")}
+                />
+              </label>
+            </div>
+
             <label className="block space-y-1.5 text-xs">
               <span className="font-medium text-zinc-700">
-                Consignee <span className="text-red-500">*</span>
+                ETA <span className="text-red-500">*</span>
               </span>
-              <select
-                value={form.consignmentName ?? ""}
+              <input
+                type="date"
+                value={form.eta ?? ""}
                 onChange={(e) => {
-                  setForm({ ...form, consignmentName: e.target.value });
-                  clearError("consignmentName");
+                  setForm({ ...form, eta: e.target.value });
+                  clearError("eta");
                 }}
-                className={fieldClass("consignmentName")}
-              >
-                <option value="">Select</option>
-                {kycList.map((item) => (
-                  <option key={item.id} value={item.companyName}>
-                    {item.companyName}
-                  </option>
-                ))}
-              </select>
-              {errors.consignmentName && (
-                <span className="text-[11px] text-red-500">
-                  {errors.consignmentName}
-                </span>
+                className={fieldClass("eta")}
+              />
+              {errors.eta && (
+                <span className="text-[12px] text-red-500">{errors.eta}</span>
               )}
             </label>
+
+            <div className="space-y-2 rounded-xl border border-zinc-200 p-3">
+              <p className="text-xs font-medium text-zinc-700">
+                Location <span className="text-red-500">*</span>
+              </p>
+              <div className="flex gap-3 text-xs">
+                {(["cfs", "sez"] as const).map((type) => (
+                  <label key={type} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      checked={form.locationType === type}
+                      onChange={() =>
+                        setForm({
+                          ...form,
+                          locationType: type,
+                          cfs: "",
+                          sez: "",
+                        })
+                      }
+                    />
+                    {type.toUpperCase()}
+                  </label>
+                ))}
+              </div>
+              {form.locationType === "cfs" ? (
+                <select
+                  value={form.cfs ?? ""}
+                  onChange={(e) => {
+                    setForm({ ...form, cfs: e.target.value });
+                    clearError("location");
+                  }}
+                  className={fieldClass("location")}
+                >
+                  <option value="">Select CFS</option>
+                  {cfsList.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <select
+                  value={form.sez ?? ""}
+                  onChange={(e) => {
+                    setForm({ ...form, sez: e.target.value });
+                    clearError("location");
+                  }}
+                  className={fieldClass("location")}
+                >
+                  <option value="">Select SEZ</option>
+                  {sezList.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {errors.location && (
+                <span className="text-[12px] text-red-500">{errors.location}</span>
+              )}
+            </div>
+          </FormSection>
+
+          <FormSection step={3} title="Parties and goods" description="Consignee, client and description.">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">
+                  Consignee <span className="text-red-500">*</span>
+                </span>
+                <select
+                  value={form.consignmentName ?? ""}
+                  onChange={(e) => {
+                    setForm({ ...form, consignmentName: e.target.value });
+                    clearError("consignmentName");
+                  }}
+                  className={fieldClass("consignmentName")}
+                >
+                  <option value="">Select</option>
+                  {kycList.map((item) => (
+                    <option key={item.id} value={item.companyName}>
+                      {item.companyName}
+                    </option>
+                  ))}
+                </select>
+                {errors.consignmentName && (
+                  <span className="text-[12px] text-red-500">
+                    {errors.consignmentName}
+                  </span>
+                )}
+              </label>
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">Client</span>
+                <input
+                  value={form.clientName ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, clientName: e.target.value })
+                  }
+                  className={fieldClass("clientName")}
+                />
+              </label>
+            </div>
+
             <label className="block space-y-1.5 text-xs">
-              <span className="font-medium text-zinc-700">Client</span>
-              <input
-                value={form.clientName ?? ""}
+              <span className="font-medium text-zinc-700">Description of goods</span>
+              <textarea
+                rows={2}
+                value={form.descriptionOfGoods ?? ""}
                 onChange={(e) =>
-                  setForm({ ...form, clientName: e.target.value })
+                  setForm({ ...form, descriptionOfGoods: e.target.value })
                 }
-                className={fieldClass("clientName")}
+                className={fieldClass("descriptionOfGoods")}
               />
             </label>
-          </div>
+          </FormSection>
 
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-zinc-700">Description of goods</span>
-            <textarea
-              rows={2}
-              value={form.descriptionOfGoods ?? ""}
-              onChange={(e) =>
-                setForm({ ...form, descriptionOfGoods: e.target.value })
+          <FormSection step={4} title="Shipment and containers" description="Mode, load type and container details.">
+            <ImportJobShipmentBlock
+              mode={getShipmentMode(form)}
+              loadType={getLoadType(form)}
+              containers={containers}
+              containerSizes={containerSizes}
+              containerTypes={containerTypes}
+              errors={errors}
+              fieldClass={fieldClass}
+              onModeChange={(shipmentMode) => setForm({ ...form, shipmentMode })}
+              onLoadTypeChange={(loadType) => setForm({ ...form, loadType })}
+              onContainerChange={updateContainer}
+              onAddContainer={() =>
+                setForm({
+                  ...form,
+                  containers: [...containers, emptyContainer()],
+                })
               }
-              className={fieldClass("descriptionOfGoods")}
+              onRemoveContainer={(index) => {
+                const items = containers.filter((_, i) => i !== index);
+                setForm({
+                  ...form,
+                  containers: items.length ? items : [emptyContainer()],
+                  containerNumber: items[0]?.containerNumber ?? "",
+                });
+              }}
+              onContainerBlur={(index, value) => setContainerError(index, value)}
             />
-          </label>
+          </FormSection>
 
-          <ImportJobShipmentBlock
-            mode={getShipmentMode(form)}
-            loadType={getLoadType(form)}
-            containers={containers}
-            containerSizes={containerSizes}
-            containerTypes={containerTypes}
-            errors={errors}
-            fieldClass={fieldClass}
-            onModeChange={(shipmentMode) => setForm({ ...form, shipmentMode })}
-            onLoadTypeChange={(loadType) => setForm({ ...form, loadType })}
-            onContainerChange={updateContainer}
-            onAddContainer={() =>
-              setForm({
-                ...form,
-                containers: [...containers, emptyContainer()],
-              })
-            }
-            onRemoveContainer={(index) => {
-              const items = containers.filter((_, i) => i !== index);
-              setForm({
-                ...form,
-                containers: items.length ? items : [emptyContainer()],
-                containerNumber: items[0]?.containerNumber ?? "",
-              });
-            }}
-            onContainerBlur={(index, value) => setContainerError(index, value)}
-          />
-
-          <div className="space-y-2 rounded-xl border border-zinc-200 p-3">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-zinc-700">Documents</p>
+          <FormSection
+            step={5}
+            title="Documents"
+            description="Other files for this job."
+            action={
               <button
                 type="button"
                 onClick={() =>
                   setOtherDocs([...otherDocs, { name: "", file: null }])
                 }
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] text-zinc-600"
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[12px] text-zinc-600"
               >
                 <Plus size={12} />
                 Add Document
               </button>
-            </div>
+            }
+          >
             {otherDocs.map((doc, index) => (
               <div key={index} className="space-y-1">
                 <div className="flex gap-2">
@@ -840,20 +846,20 @@ export default function ImportLinerDrawer({
                   }}
                 />
                 {errors[`otherDocs.${index}`] && (
-                  <span className="text-[11px] text-red-500">
+                  <span className="text-[12px] text-red-500">
                     {errors[`otherDocs.${index}`]}
                   </span>
                 )}
               </div>
             ))}
-          </div>
+          </FormSection>
         </div>
 
-        <div className="flex justify-end gap-2 border-t px-5 py-4">
+        <DrawerFooter>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-zinc-200 px-4 py-2 text-xs"
+            className={SECONDARY_BUTTON_CLASS}
           >
             Cancel
           </button>
@@ -861,11 +867,11 @@ export default function ImportLinerDrawer({
             type="button"
             disabled={saving || scanning}
             onClick={() => void handleSave()}
-            className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
+            className={PRIMARY_BUTTON_CLASS}
           >
             {saving ? <BusyLabel>Saving...</BusyLabel> : scanning ? "Reading BL…" : "Create Import Job"}
           </button>
-        </div>
+        </DrawerFooter>
       </div>
     </>
   );

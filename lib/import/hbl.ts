@@ -5,16 +5,11 @@ import {
   ImportShipmentMode,
 } from "@/types/freightForward";
 
-export function todayIsoDate() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
+/** Z EZ Date. Old jobs with an EZ No but no date use the day they were created. */
 export function formatEzDate(item: FreightForward) {
   const stored = item.ezDate?.trim();
   if (stored) return stored;
+  if (!item.ezRefNumber?.trim()) return "";
   const created = item.createdAt;
   if (
     created &&
@@ -26,6 +21,14 @@ export function formatEzDate(item: FreightForward) {
   }
   if (created instanceof Date) return created.toISOString().slice(0, 10);
   return "";
+}
+
+/** The EZ ref printed on the Delivery Challan: the T type one, or Z on jobs without it. */
+export function getDeliveryEz(item: FreightForward) {
+  const tEz = item.tEzRefNumber?.trim();
+  return tEz
+    ? { number: tEz, date: item.tEzDate?.trim() ?? "" }
+    : { number: item.ezRefNumber?.trim() ?? "", date: formatEzDate(item) };
 }
 
 export function getShipmentMode(item: Pick<FreightForward, "shipmentMode">) {

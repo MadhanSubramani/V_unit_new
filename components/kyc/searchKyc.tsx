@@ -43,7 +43,7 @@ export default function KycSearch({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search Company, GSTIN or Phone..."
-        className="h-10 w-full rounded-xl border border-zinc-200 bg-white pl-10 pr-10 text-sm outline-none transition-all placeholder:text-zinc-400 focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100"
+        className="h-10 w-full rounded-[10px] border border-zinc-300 bg-white pl-10 pr-10 text-xs outline-none transition-all placeholder:text-zinc-400 focus:border-primary focus:ring-2 focus:ring-primary-light"
       />
 
       {search && (

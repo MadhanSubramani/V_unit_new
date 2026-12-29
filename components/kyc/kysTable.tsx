@@ -22,7 +22,7 @@ export default function KycTable({
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-[11px] uppercase tracking-wide text-zinc-500">
+          <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-[12px] uppercase tracking-wide text-zinc-500">
             <th className="px-4 py-3">GSTIN</th>
             <th className="px-4 py-3">Company Name</th>
             <th className="px-4 py-3">Billing Address</th>

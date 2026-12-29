@@ -46,7 +46,7 @@ export function buildFreightSearchIndex(
   const searchJobNumber = norm(item.jobNumber);
   const searchMbl = norm(item.mbl);
   const searchHbl = norm(item.hbl);
-  const searchEzRef = norm(item.ezRefNumber);
+  const searchEzRef = [norm(item.ezRefNumber), norm(item.tEzRefNumber)].filter(Boolean).join(" ");
   const searchVessel = norm(item.vesselName);
   const searchConsignee = norm(item.consignmentName);
   const searchClient = norm(item.clientName);
@@ -61,6 +61,7 @@ export function buildFreightSearchIndex(
     searchAgent,
     norm(item.tradeTerms),
     searchVessel,
+    norm(item.voyageNo),
     norm(item.eta),
     norm(item.cfs),
     norm(item.sez),

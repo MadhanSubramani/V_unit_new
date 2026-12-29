@@ -18,7 +18,7 @@ export default function FileInputWithClip({
   const disabled = disabledProp || uploading;
   return (
     <label
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition focus-within:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-200 ${
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-2.5 py-1.5 text-[12px] font-medium text-zinc-700 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary-light ${
         disabled
           ? "cursor-not-allowed opacity-50"
           : "cursor-pointer hover:border-zinc-500 hover:bg-white"

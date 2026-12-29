@@ -37,7 +37,7 @@ export function PageLoader({ label = "Loading…" }: { label?: string }) {
   return (
     <div
       role="status"
-      className="flex h-screen animate-fade-in flex-col items-center justify-center gap-4 bg-zinc-50"
+      className="flex h-screen animate-fade-in flex-col items-center justify-center gap-4 bg-background"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/v-unit-logo.svg" alt="" className="h-12 w-12" />
@@ -58,7 +58,7 @@ export function ProgressBar({ active, label = "Loading" }: { active: boolean; la
       aria-label={label}
       className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 animate-fade-in overflow-hidden bg-zinc-200"
     >
-      <div className="loader-motion h-full w-1/3 animate-progress rounded-full bg-zinc-900" />
+      <div className="loader-motion h-full w-1/3 animate-progress rounded-full bg-primary" />
     </div>
   );
 }

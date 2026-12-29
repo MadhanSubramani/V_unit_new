@@ -26,7 +26,10 @@ export function exportFreightForwardToExcel(
 
     return {
       "Job Number": item.jobNumber ?? "",
-      "EZ Ref Number": item.ezRefNumber ?? "",
+      "Z EZ No": item.ezRefNumber ?? "",
+      "Z EZ Date": item.ezDate ?? "",
+      "T EZ No": item.tEzRefNumber ?? "",
+      "T EZ Date": item.tEzDate ?? "",
       "Consignment Name": item.consignmentName ?? "",
       "Client Name": item.clientName ?? "",
       "Trade Terms": item.tradeTerms ?? "",
@@ -45,6 +48,7 @@ export function exportFreightForwardToExcel(
       ETD: item.etd ?? "",
       ETA: item.eta ?? "",
       "Vessel Name": item.vesselName ?? "",
+      "Voy No": item.voyageNo ?? "",
       POL: item.pol ?? "",
       POD: item.pod ?? "",
       Location: item.cfs ?? item.sez ?? "",

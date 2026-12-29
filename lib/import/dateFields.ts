@@ -5,6 +5,7 @@ import { getTTypeBoeDateDisplay } from "@/lib/import/boeOutWorkflow";
 export type ImportDateField =
   | "eta"
   | "ezDate"
+  | "tEzDate"
   | "inwardBoeDate"
   | "tTypeBoeDate"
   | "doPort"
@@ -15,7 +16,8 @@ export const IMPORT_DATE_FIELD_OPTIONS: {
   label: string;
 }[] = [
   { value: "eta", label: "ETA" },
-  { value: "ezDate", label: "EZ Date" },
+  { value: "ezDate", label: "Z EZ Date" },
+  { value: "tEzDate", label: "T EZ Date" },
   { value: "inwardBoeDate", label: "Z type BE Date" },
   { value: "tTypeBoeDate", label: "T type BE Date" },
   { value: "doPort", label: "Port validity" },
@@ -29,6 +31,8 @@ export function getImportDateFieldValue(
   switch (field) {
     case "ezDate":
       return formatEzDate(item).slice(0, 10);
+    case "tEzDate":
+      return (item.tEzDate ?? "").slice(0, 10);
     case "inwardBoeDate":
       return (item.inwardBoeDate ?? "").slice(0, 10);
     case "tTypeBoeDate": {

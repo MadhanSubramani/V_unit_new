@@ -76,7 +76,7 @@ export function ImportRemarksCell({ item }: { item: FreightForward }) {
       {open &&
         createPortal(
           <div
-            className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-navy/40 p-4 backdrop-blur-sm"
             onClick={() => !busy && setOpen(false)}
           >
             <div
@@ -85,8 +85,8 @@ export function ImportRemarksCell({ item }: { item: FreightForward }) {
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-zinc-900">Remarks</h3>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                  <h3 className="text-base font-bold text-zinc-900">Remarks</h3>
+                  <p className="mt-0.5 text-[12px] text-zinc-500">
                     {item.importJobNumber || item.jobNumber || "Job"}
                     {auditBy ? ` · last updated by ${auditBy}` : ""}
                     {auditAt ? ` · ${formatImportAuditDate(auditAt)}` : ""}
@@ -114,11 +114,11 @@ export function ImportRemarksCell({ item }: { item: FreightForward }) {
                 }}
                 rows={7}
                 placeholder={canEdit ? "Type remarks…" : "No remarks"}
-                className="mt-3 w-full resize-y rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+                className="mt-3 w-full resize-y rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
               />
-              {error && <p className="mt-2 text-[11px] text-red-600">{error}</p>}
+              {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-[11px] text-zinc-400">
                   {canEdit ? "Ctrl/⌘ + Enter to save" : "View only"}
                 </span>
                 <div className="flex gap-2">
@@ -126,7 +126,7 @@ export function ImportRemarksCell({ item }: { item: FreightForward }) {
                     type="button"
                     onClick={() => setOpen(false)}
                     disabled={busy}
-                    className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[11px] font-semibold text-zinc-700"
+                    className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[12px] font-semibold text-zinc-700"
                   >
                     Cancel
                   </button>
@@ -135,7 +135,7 @@ export function ImportRemarksCell({ item }: { item: FreightForward }) {
                       type="button"
                       onClick={() => void save()}
                       disabled={busy || draft.trim() === text.trim()}
-                      className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                      className="rounded-lg bg-primary px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
                     >
                       {busy ? <BusyLabel>Saving…</BusyLabel> : "Save"}
                     </button>

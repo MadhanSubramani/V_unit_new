@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useFreightForwardLiveRefresh } from "@/lib/freightForward/useFreightForwardLiveRefresh";
 import {
   Plus, Trash2, X, Ship,
@@ -14,10 +14,27 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Search,
 } from "lucide-react";
 import { DocumentSnapshot, Timestamp } from "firebase/firestore";
+import { ETA_GROUP_TONES } from "@/components/import/ImportTableState";
 import ModuleHeader from "@/components/ModuleHeader";
-import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
+import StatCard from "@/components/shared/StatCard";
+import StatusChip from "@/components/shared/StatusChip";
+import { DrawerFooter, DrawerHeader, FormSection } from "@/components/shared/DrawerParts";
+import TablePager from "@/components/shared/TablePager";
+import { usePageSize } from "@/components/shared/usePageSize";
+import { ImportEzCell } from "@/components/import/ImportEzCell";
+import ViewSwitch from "@/components/shared/ViewSwitch";
+import ColumnsMenu, {
+  TOOLBAR_BUTTON_CLASS,
+  TOOLBAR_FIELD_CLASS,
+} from "@/components/shared/ColumnsMenu";
+import { useImportTableView } from "@/components/import/useImportTableView";
+import { importRowClass } from "@/components/import/ImportTableExtras";
+import FreightShortCells from "@/components/freightForward/FreightShortCells";
+import { DetailSection, Info, MoneyTile } from "@/components/freightForward/DetailParts";
+import { ETA_GROUP_LABELS, getEtaGroup } from "@/lib/import/etaGroups";
 import ActionMenu from "@/components/shared/ActionMenu";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -59,6 +76,7 @@ import {
   getOceanFreightPerContainer,
   getTotalOceanFreight,
 } from "@/lib/freightForward/containers";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import { canUpdateToStatus, getFreightListStatusLabel } from "@/lib/freightForward/workflowStatus";
 import { computePipelineFlags } from "@/lib/freightForward/pipelineFlags";
 import { uploadDocument } from "@/lib/kyc/uploadDocument";
@@ -86,7 +104,7 @@ import { useFreightBlScan } from "@/components/freightForward/useFreightBlScan";
 import { ImportContainersCell } from "@/components/import/ImportJobTableCells";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { Kyc } from "@/types/kyc";
-import { BusyLabel, CountSkeleton, ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
+import { BusyLabel, ProgressBar, Spinner, TableSkeleton } from "@/components/shared/Loader";
 
 type FormErrors = Partial<Record<string, string>>;
 type CardFilter =
@@ -101,7 +119,6 @@ type CardFilter =
   | null;
 type DrawerMode = "add" | "edit" | "view" | null;
 
-const PAGE_SIZE = 10;
 
 const emptyExpenseItem = (): ExpenseItem => ({ name: "", amount: 0 });
 
@@ -152,6 +169,9 @@ function getLocationCode(
 const emptyForm = (): FreightForwardFormData => ({
   jobNumber: "",
   ezRefNumber: "",
+  ezDate: "",
+  tEzRefNumber: "",
+  tEzDate: "",
   consignmentName: "",
   clientName: "",
   tradeTerms: "",
@@ -165,6 +185,7 @@ const emptyForm = (): FreightForwardFormData => ({
   etd: "",
   eta: "",
   vesselName: "",
+  voyageNo: "",
   pol: "",
   pod: "",
   locationType: "cfs",
@@ -190,10 +211,6 @@ function formatDate(value?: string) {
   return value;
 }
 
-function statusLabel(status: FreightForwardStatus) {
-  return FREIGHT_FORWARD_STATUSES.find((s) => s.value === status)?.label ?? status;
-}
-
 function toFormData(item: FreightForward): FreightForwardFormData {
   const containers = getContainersFromRecord(item);
   const normalizedContainers: FreightContainer[] = containers.length
@@ -207,6 +224,9 @@ function toFormData(item: FreightForward): FreightForwardFormData {
   return {
     jobNumber: item.jobNumber ?? "",
     ezRefNumber: item.ezRefNumber ?? "",
+    ezDate: item.ezDate ?? "",
+    tEzRefNumber: item.tEzRefNumber ?? "",
+    tEzDate: item.tEzDate ?? "",
     consignmentName: item.consignmentName,
     clientName: item.clientName ?? "",
     tradeTerms: item.tradeTerms ?? "",
@@ -220,6 +240,7 @@ function toFormData(item: FreightForward): FreightForwardFormData {
     etd: item.etd ?? "",
     eta: item.eta ?? "",
     vesselName: item.vesselName ?? "",
+    voyageNo: item.voyageNo ?? "",
     pol: item.pol ?? "",
     pod: item.pod ?? "",
     locationType: item.locationType ?? (item.sez ? "sez" : "cfs"),
@@ -272,6 +293,9 @@ function buildPayload(form: FreightForwardFormData): Record<string, unknown> {
   const raw: Record<string, unknown> = {
     jobNumber: form.jobNumber?.trim() || undefined,
     ezRefNumber: form.ezRefNumber?.trim() || undefined,
+    ezDate: form.ezDate || undefined,
+    tEzRefNumber: form.tEzRefNumber?.trim() || undefined,
+    tEzDate: form.tEzDate || undefined,
     consignmentName: form.consignmentName.trim(),
     clientName: form.clientName?.trim() || undefined,
     tradeTerms: form.tradeTerms || undefined,
@@ -285,6 +309,8 @@ function buildPayload(form: FreightForwardFormData): Record<string, unknown> {
     etd: form.etd || undefined,
     eta: form.eta || undefined,
     vesselName: form.vesselName?.trim() || undefined,
+    // Saved even when blank, so a wrong number can be removed.
+    voyageNo: form.voyageNo?.trim() ?? "",
     pol: form.pol?.trim() || undefined,
     pod: form.pod?.trim() || undefined,
     liner: form.liner?.trim() || undefined,
@@ -310,35 +336,6 @@ function buildPayload(form: FreightForwardFormData): Record<string, unknown> {
   return removeUndefined(raw);
 }
 
-function FormSection({
-  title,
-  description,
-  children,
-  action,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-2xl border border-zinc-200 bg-zinc-50/40 p-4">
-      <div className="mb-4 flex items-start justify-between gap-3 border-b border-zinc-200 pb-3">
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-800">
-            {title}
-          </h3>
-          {description ? (
-            <p className="mt-0.5 text-[11px] text-zinc-500">{description}</p>
-          ) : null}
-        </div>
-        {action}
-      </div>
-      <div className="space-y-3">{children}</div>
-    </section>
-  );
-}
-
 export default function FreightForwardPage() {
   // ── Data ──────────────────────────────────────────────────────────────────
   const [rows, setRows] = useState<FreightForward[]>([]);
@@ -347,6 +344,8 @@ export default function FreightForwardPage() {
   const [total, setTotal] = useState(0);
 
   const [page, setPage] = useState(0); // 0-indexed
+  const [pageSize, setPageSize] = usePageSize("freight.pageSize.v1");
+  const { view, setView, hidden, toggleColumn, showAllColumns } = useImportTableView("freight");
   const [cursors, setCursors] = useState<(DocumentSnapshot | null)[]>([null]);
 
   // ── Card counts (non-deleted records only) ─────────────────────────────────
@@ -523,16 +522,17 @@ export default function FreightForwardPage() {
   };
 
   const STATUS_CHIPS = [
-    { label: "BILLING", value: "billing", count: cardCounts.billing },
-    { label: "RECEIVABLE", value: "receivable", count: cardCounts.receivable },
-    { label: "PAYABLE", value: "payable", count: cardCounts.payable },
+    { label: "Billing", value: "billing", count: cardCounts.billing },
+    { label: "Receivable", value: "receivable", count: cardCounts.receivable },
+    { label: "Payable", value: "payable", count: cardCounts.payable },
   ];
 
   const [activeStatus, setActiveStatus] = useState<string | null>(null);
 
   const loadStatusRecords = (status: string) => {
     setActiveCard(null);
-    setActiveStatus(status);
+    // Tapping the selected card again shows all jobs, like the other cards.
+    setActiveStatus((current) => (current === status ? null : status));
     setCursors([null]);
     setPage(0);
   };
@@ -557,7 +557,7 @@ export default function FreightForwardPage() {
     },
   ];
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   // ── Load card counts via getCountFromServer ────────────────────────────────
   const loadCounts = useCallback(async () => {
@@ -590,7 +590,7 @@ export default function FreightForwardPage() {
           searchValue: debouncedSearchValue,
           sortKey,
           sortDir,
-          pageSize: PAGE_SIZE,
+          pageSize,
           pageIndex,
           cursor: pageCursors[pageIndex] ?? null,
         });
@@ -624,6 +624,7 @@ export default function FreightForwardPage() {
       dateFrom,
       dateTo,
       debouncedSearchValue,
+      pageSize,
       sortKey,
       sortDir,
     ]
@@ -740,7 +741,7 @@ const handleStatusUpdate = async (
     loadCounts();
     loadPage(0, [null]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCard, activeStatus, dateFrom, dateTo, debouncedSearchValue, sortKey, sortDir]);
+  }, [activeCard, activeStatus, dateFrom, dateTo, debouncedSearchValue, pageSize, sortKey, sortDir]);
 
   const reload = async () => {
     await loadPage(page);
@@ -882,7 +883,7 @@ const handleStatusUpdate = async (
   const fieldClass = (key: string) =>
     `w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:ring-2 ${isWaitingForScan(key) ? "bl-scan-field " : ""}${errors[key]
       ? "border-red-400 focus:ring-red-100"
-      : "border-zinc-200 focus:border-zinc-500 focus:ring-zinc-200"
+      : "border-zinc-300 bg-white focus:border-primary focus:ring-primary-light"
     }`;
 
   const clearError = (key: string) => {
@@ -1242,59 +1243,120 @@ const handleStatusUpdate = async (
   };
 
   type ListColumn = {
+    key: string;
     label: string;
     sortKey?: FreightSortKey;
   };
 
-  const listColumns: ListColumn[] = [
-    { label: "FF No", sortKey: "jobNumber" },
-    { label: "EZ No", sortKey: "ezRefNumber" },
-    { label: "BL Type" },
-    { label: "Agent" },
-    { label: "Trade Terms" },
-    { label: "Vessel Name" },
-    { label: "ETA", sortKey: "eta" },
-    { label: "Location" },
-    { label: "Consignee" },
-    { label: "Client" },
-    { label: "MBL" },
-    { label: "HBL" },
-    { label: "Cont No" },
-    { label: "Status" },
-    { label: "Actions" },
+  const allColumns: ListColumn[] = [
+    { key: "jobNumber", label: "FF No", sortKey: "jobNumber" },
+    { key: "ezNo", label: "Z EZ No", sortKey: "ezRefNumber" },
+    { key: "tEzNo", label: "T EZ No" },
+    { key: "blType", label: "BL Type" },
+    { key: "agent", label: "Agent" },
+    { key: "tradeTerms", label: "Trade Terms" },
+    { key: "vessel", label: "Vessel / Voy No" },
+    { key: "eta", label: "ETA", sortKey: "eta" },
+    { key: "location", label: "Location" },
+    { key: "consignee", label: "Consignee" },
+    { key: "client", label: "Client" },
+    { key: "mbl", label: "MBL" },
+    { key: "hbl", label: "HBL" },
+    { key: "containers", label: "Cont No" },
+    { key: "status", label: "Status" },
   ];
+  const shortColumns: ListColumn[] = [
+    { key: "eta", label: "ETA", sortKey: "eta" },
+    { key: "jobNumber", label: "Job, consignee and client", sortKey: "jobNumber" },
+    { key: "vessel", label: "Vessel and MBL" },
+    { key: "containers", label: "Containers" },
+    { key: "progress", label: "Progress" },
+    { key: "status", label: "Status" },
+  ];
+  const listColumns =
+    view === "short"
+      ? shortColumns
+      : allColumns.filter((column) => !hidden.includes(column.key));
+
+  /** Cells of the "All columns" view, keyed like `allColumns`. */
+  const renderCell = (key: string, item: FreightForward) => {
+    const plain = (value?: string) => <td key={key} className="whitespace-nowrap px-3 py-3">{value || "—"}</td>;
+    switch (key) {
+      case "jobNumber":
+        return (
+          <td key={key} className="whitespace-nowrap px-3 py-3 font-bold text-primary">
+            {item.jobNumber || "—"}
+            {item.useForImport && item.importJobNumber ? (
+              <span className="mt-0.5 block text-[12px] font-normal text-zinc-500">
+                Import {item.importJobNumber}
+              </span>
+            ) : null}
+          </td>
+        );
+      case "ezNo":
+        return <ImportEzCell key={key} item={item} type="z" />;
+      case "tEzNo":
+        return <ImportEzCell key={key} item={item} type="t" />;
+      case "blType":
+        return plain(item.blType);
+      case "agent":
+        return plain(item.agent);
+      case "tradeTerms":
+        return plain(item.tradeTerms);
+      case "vessel":
+        return plain(formatVesselVoyage(item));
+      case "eta":
+        return plain(formatDate(item.eta));
+      case "location":
+        return plain(getLocationCode(item, cfsList, sezList));
+      case "consignee":
+        return (
+          <td key={key} className="min-w-[200px] px-3 py-3 font-medium text-zinc-900">
+            {item.consignmentName || "—"}
+          </td>
+        );
+      case "client":
+        return <td key={key} className="min-w-[160px] px-3 py-3">{item.clientName || "—"}</td>;
+      case "mbl":
+        return plain(item.mbl);
+      case "hbl":
+        return plain(item.hbl);
+      case "containers":
+        return <ImportContainersCell key={key} item={item} className="py-3!" />;
+      default:
+        return (
+          <td key={key} className="px-3 py-3">
+            <StatusChip label={getFreightListStatusLabel(item.statusTimeline)} />
+          </td>
+        );
+    }
+  };
 
   // ── Render: form ──────────────────────────────────────────────────────────
   const renderForm = () => (
-    <div className="p-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-zinc-900">
-            {drawerMode === "edit" ? "Edit Freight Forward" : "Add Freight Forward"}
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Fields marked with <span className="text-red-500">*</span> are required.
-          </p>
-        </div>
-        <button onClick={closeDrawer} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
-          <X size={16} />
-        </button>
-      </div>
-
-      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-3">
+    <div className="flex min-h-full flex-col bg-background">
+      <DrawerHeader
+          icon={Ship}
+        eyebrow="Freight Forward"
+        title={drawerMode === "edit" ? `Edit ${selected?.jobNumber ?? "job"}` : "Add job"}
+        subtitle="Fields marked with * are required."
+        onClose={closeDrawer}
+      />
+      <div className="flex-1 p-4 sm:p-5">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-3 py-3">
         <input
           type="checkbox"
           checked={form.useForImport ?? false}
           onChange={(event) =>
             setForm({ ...form, useForImport: event.target.checked })
           }
-          className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+          className="mt-0.5 h-4 w-4 rounded border-zinc-300 accent-primary"
         />
         <span>
           <span className="block text-xs font-semibold text-zinc-900">
             Use this job for Import
           </span>
-          <span className="mt-0.5 block text-[11px] text-zinc-500">
+          <span className="mt-0.5 block text-[12px] text-zinc-500">
             The same job will appear in Import → Liner. Future FF edits will
             update Import automatically.
           </span>
@@ -1314,10 +1376,10 @@ const handleStatusUpdate = async (
       )}
 
       <div className="mt-4 space-y-4">
-        <FormSection title="Bill of Lading" description="MBL, HBL and BL type details.">
+        <FormSection step={1} title="Bill of Lading" description="MBL, HBL and BL type details.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div data-field="mbl">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                 MBL <span className="text-red-500">*</span>
               </label>
               <input
@@ -1328,7 +1390,7 @@ const handleStatusUpdate = async (
                 }}
                 className={fieldClass("mbl")}
               />
-              {errors.mbl && <p className="mt-1 text-[11px] text-red-500">{errors.mbl}</p>}
+              {errors.mbl && <p className="mt-1 text-[12px] text-red-500">{errors.mbl}</p>}
               <div className="mt-2">
                 <MultiDocumentFileUpload
                   files={mblFiles}
@@ -1346,7 +1408,7 @@ const handleStatusUpdate = async (
               </div>
             </div>
             <div data-field="hbl">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                 HBL <span className="text-red-500">*</span>
               </label>
               <input
@@ -1357,7 +1419,7 @@ const handleStatusUpdate = async (
                 }}
                 className={fieldClass("hbl")}
               />
-              {errors.hbl && <p className="mt-1 text-[11px] text-red-500">{errors.hbl}</p>}
+              {errors.hbl && <p className="mt-1 text-[12px] text-red-500">{errors.hbl}</p>}
               <div className="mt-2">
                 <MultiDocumentFileUpload
                   files={hblFiles}
@@ -1377,14 +1439,14 @@ const handleStatusUpdate = async (
           </div>
 
           {drawerMode === "add" && !mblFiles.length && !hblFiles.length && (
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[12px] text-zinc-400">
               Attach the MBL or HBL (PDF or image) and the job details are filled for you.
             </p>
           )}
           {scanStatus}
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">BL Type</label>
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">BL Type</label>
             <select
               value={form.blType ?? ""}
               onChange={(e) => setForm({ ...form, blType: e.target.value })}
@@ -1400,10 +1462,10 @@ const handleStatusUpdate = async (
           </div>
         </FormSection>
 
-        <FormSection title="Job Reference" description="Job identity and external reference numbers.">
+        <FormSection step={2} title="Job Reference" description="Job identity and external reference numbers.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">Job Number</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Job Number</label>
               <input
                 value={form.jobNumber ?? ""}
                 readOnly
@@ -1411,17 +1473,34 @@ const handleStatusUpdate = async (
                 className={`${fieldClass("jobNumber")} bg-zinc-100 cursor-not-allowed`}
               />
             </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">EZ Ref Number</label>
-              <input value={form.ezRefNumber ?? ""} onChange={(e) => { setForm({ ...form, ezRefNumber: e.target.value }); clearError("ezRefNumber"); }} className={fieldClass("ezRefNumber")} />
-            </div>
+            {/* New jobs get their EZ refs in the Z type and T type BE panels. */}
+            {drawerMode === "edit" && (
+              <>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">Z EZ No</label>
+                  <input value={form.ezRefNumber ?? ""} onChange={(e) => { setForm({ ...form, ezRefNumber: e.target.value }); clearError("ezRefNumber"); }} className={fieldClass("ezRefNumber")} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">Z EZ Date</label>
+                  <input type="date" value={form.ezDate ?? ""} onChange={(e) => setForm({ ...form, ezDate: e.target.value })} className={fieldClass("ezDate")} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">T EZ No</label>
+                  <input value={form.tEzRefNumber ?? ""} onChange={(e) => setForm({ ...form, tEzRefNumber: e.target.value })} className={fieldClass("tEzRefNumber")} />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">T EZ Date</label>
+                  <input type="date" value={form.tEzDate ?? ""} onChange={(e) => setForm({ ...form, tEzDate: e.target.value })} className={fieldClass("tEzDate")} />
+                </div>
+              </>
+            )}
           </div>
         </FormSection>
 
-        <FormSection title="Parties" description="Consignee, client, and trade terms.">
+        <FormSection step={3} title="Parties" description="Consignee, client, and trade terms.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div data-field="consignmentName">
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                 Consignee Name <span className="text-red-500">*</span>
               </label>
               <select
@@ -1444,11 +1523,11 @@ const handleStatusUpdate = async (
                 ))}
               </select>
               {errors.consignmentName && (
-                <p className="mt-1 text-[11px] text-red-500">{errors.consignmentName}</p>
+                <p className="mt-1 text-[12px] text-red-500">{errors.consignmentName}</p>
               )}
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                 Client Name
               </label>
               <input
@@ -1467,7 +1546,7 @@ const handleStatusUpdate = async (
           )}
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               Trade Terms
             </label>
             <select
@@ -1486,13 +1565,14 @@ const handleStatusUpdate = async (
         </FormSection>
 
         <FormSection
+          step={4}
           title="Containers"
           description="Add one or more container numbers with size and type."
           action={
             <button
               type="button"
               onClick={addContainer}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-600 hover:bg-zinc-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[12px] text-zinc-600 hover:bg-zinc-50"
             >
               <Plus size={12} /> Add container
             </button>
@@ -1505,7 +1585,7 @@ const handleStatusUpdate = async (
                 className="rounded-xl border border-zinc-200 bg-white p-3"
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-zinc-500">
+                  <span className="text-[12px] font-medium text-zinc-500">
                     Container {index + 1}
                   </span>
                   {(form.containers ?? []).length > 1 && (
@@ -1520,7 +1600,7 @@ const handleStatusUpdate = async (
                 </div>
                 <div className="space-y-2">
                   <div data-field={`containers.${index}.containerNumber`}>
-                    <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                    <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                       Container Number <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -1533,14 +1613,14 @@ const handleStatusUpdate = async (
                       className={fieldClass(`containers.${index}.containerNumber`)}
                     />
                     {errors[`containers.${index}.containerNumber`] && (
-                      <p className="mt-1 text-[11px] text-red-500">
+                      <p className="mt-1 text-[12px] text-red-500">
                         {errors[`containers.${index}.containerNumber`]}
                       </p>
                     )}
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                         Container Size
                       </label>
                       <select
@@ -1559,7 +1639,7 @@ const handleStatusUpdate = async (
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                         Container Type
                       </label>
                       <select
@@ -1584,42 +1664,53 @@ const handleStatusUpdate = async (
           </div>
         </FormSection>
 
-        <FormSection title="Voyage & Route" description="Vessel schedule and port movement.">
-          <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Vessel Name</label>
-            <ConfigTypeahead
-              value={form.vesselName ?? ""}
-              options={vesselOptions.map((item) => item.value)}
-              onChange={(value) => setForm({ ...form, vesselName: value })}
-              placeholder="Type vessel name"
-              className={fieldClass("vesselName")}
-            />
+        <FormSection step={5} title="Voyage & Route" description="Vessel schedule and port movement.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Vessel Name</label>
+              <ConfigTypeahead
+                value={form.vesselName ?? ""}
+                options={vesselOptions.map((item) => item.value)}
+                onChange={(value) => setForm({ ...form, vesselName: value })}
+                placeholder="Type vessel name"
+                className={fieldClass("vesselName")}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Voy No</label>
+              <input
+                value={form.voyageNo ?? ""}
+                onChange={(e) => setForm({ ...form, voyageNo: e.target.value.toUpperCase() })}
+                placeholder="e.g. W048"
+                className={fieldClass("voyageNo")}
+              />
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">ETD</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">ETD</label>
               <input type="date" value={form.etd ?? ""} onChange={(e) => setForm({ ...form, etd: e.target.value })} className={fieldClass("etd")} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">ETA</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">ETA</label>
               <input type="date" value={form.eta ?? ""} onChange={(e) => setForm({ ...form, eta: e.target.value })} className={fieldClass("eta")} />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">POL</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">POL</label>
               <input value={form.pol ?? ""} onChange={(e) => setForm({ ...form, pol: e.target.value })} className={fieldClass("pol")} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">POD</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">POD</label>
               <input value={form.pod ?? ""} onChange={(e) => setForm({ ...form, pod: e.target.value })} className={fieldClass("pod")} />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-[11px] font-medium text-zinc-600">Location</label>
+            <label className="mb-2 block text-[12px] font-medium text-zinc-600">Location</label>
             <div className="flex gap-1 rounded-xl border border-zinc-200 bg-zinc-50 p-1">
               {(["cfs", "sez"] as const).map((type) => (
                 <button
@@ -1628,7 +1719,7 @@ const handleStatusUpdate = async (
                   onClick={() => setLocationType(type)}
                   className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium uppercase transition
                     ${form.locationType === type
-                      ? "bg-zinc-900 text-white shadow-md"
+                      ? "bg-primary text-white shadow-md"
                       : "text-zinc-500 hover:bg-white hover:text-zinc-900"
                     }`}
                 >
@@ -1653,7 +1744,7 @@ const handleStatusUpdate = async (
             {selectedLocation && (
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                     Name
                   </label>
                   <input
@@ -1664,7 +1755,7 @@ const handleStatusUpdate = async (
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                     Code
                   </label>
                   <input
@@ -1676,7 +1767,7 @@ const handleStatusUpdate = async (
                 {(form.locationType === "cfs" && selectedCfs) && (
                   <>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                         PAN
                       </label>
                       <input
@@ -1687,7 +1778,7 @@ const handleStatusUpdate = async (
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+                      <label className="mb-1 block text-[12px] font-medium text-zinc-600">
                         Bond
                       </label>
                       <input
@@ -1703,22 +1794,22 @@ const handleStatusUpdate = async (
           </div>
         </FormSection>
 
-        <FormSection title="Carrier" description="Liner and agent details.">
+        <FormSection step={6} title="Carrier" description="Liner and agent details.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">Liner</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Liner</label>
               <ConfigTypeahead value={form.liner ?? ""} options={LINER_NAMES} onChange={(value) => setForm({ ...form, liner: value })} className={fieldClass("liner")} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">Agent</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Agent</label>
               <input value={form.agent ?? ""} onChange={(e) => setForm({ ...form, agent: e.target.value })} className={fieldClass("agent")} />
             </div>
           </div>
         </FormSection>
 
-        <FormSection title="Charges & Expenses" description="Ocean freight, ex-works and other cost lines.">
+        <FormSection step={7} title="Charges & Expenses" description="Ocean freight, ex-works and other cost lines.">
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               Ocean Freight per container
             </label>
             <div className="relative">
@@ -1748,13 +1839,13 @@ const handleStatusUpdate = async (
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-[11px] font-medium text-zinc-600">Ex-Works</label>
-              <button type="button" onClick={addExWorks} className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-600 hover:bg-zinc-50">
+              <label className="text-[12px] font-medium text-zinc-600">Ex-Works</label>
+              <button type="button" onClick={addExWorks} className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[12px] text-zinc-600 hover:bg-zinc-50">
                 <Plus size={12} /> Add row
               </button>
             </div>
             {(form.exWorks ?? []).length === 0 ? (
-              <p className="rounded-xl border border-dashed border-zinc-200 bg-white px-3 py-4 text-center text-[11px] text-zinc-400">
+              <p className="rounded-xl border border-dashed border-zinc-200 bg-white px-3 py-4 text-center text-[12px] text-zinc-400">
                 No Ex-Works entries. Click &quot;Add row&quot; to add one.
               </p>
             ) : (
@@ -1799,7 +1890,7 @@ const handleStatusUpdate = async (
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               Total Ex-Works Amount
             </label>
             <div className="relative">
@@ -1815,13 +1906,13 @@ const handleStatusUpdate = async (
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-[11px] font-medium text-zinc-600">Other Expenses</label>
-              <button type="button" onClick={addOtherExpenses} className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-600 hover:bg-zinc-50">
+              <label className="text-[12px] font-medium text-zinc-600">Other Expenses</label>
+              <button type="button" onClick={addOtherExpenses} className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[12px] text-zinc-600 hover:bg-zinc-50">
                 <Plus size={12} /> Add row
               </button>
             </div>
             {(form.otherExpenses ?? []).length === 0 ? (
-              <p className="rounded-xl border border-dashed border-zinc-200 bg-white px-3 py-4 text-center text-[11px] text-zinc-400">
+              <p className="rounded-xl border border-dashed border-zinc-200 bg-white px-3 py-4 text-center text-[12px] text-zinc-400">
                 No Other Expenses entries. Click &quot;Add row&quot; to add one.
               </p>
             ) : (
@@ -1866,7 +1957,7 @@ const handleStatusUpdate = async (
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               Total Other Expenses Amount
             </label>
             <div className="relative">
@@ -1881,7 +1972,7 @@ const handleStatusUpdate = async (
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">
               Debit Note
             </label>
             <MultiDocumentFileUpload
@@ -1898,11 +1989,11 @@ const handleStatusUpdate = async (
           </div>
         </FormSection>
 
-        <FormSection title="Financial Summary" description="Totals, billing and credit note.">
+        <FormSection step={8} title="Financial Summary" description="Totals, billing and credit note.">
           <div className="rounded-xl border border-zinc-200 bg-white p-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-600">Total Expenses</label>
+                <label className="mb-1 block text-[12px] font-medium text-zinc-600">Total Expenses</label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">$</span>
                   <input
@@ -1915,7 +2006,7 @@ const handleStatusUpdate = async (
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-600">Billed Amount</label>
+                <label className="mb-1 block text-[12px] font-medium text-zinc-600">Billed Amount</label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">$</span>
                   <input
@@ -1942,7 +2033,7 @@ const handleStatusUpdate = async (
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-600">Profit / Loss</label>
+                <label className="mb-1 block text-[12px] font-medium text-zinc-600">Profit / Loss</label>
                 <div className="flex h-9 items-center">
                   <ProfitLossChip amount={profitLossAmount} />
                 </div>
@@ -1951,7 +2042,7 @@ const handleStatusUpdate = async (
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Credit Note</label>
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">Credit Note</label>
             <div className="relative max-w-sm">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">$</span>
               <input
@@ -1978,17 +2069,17 @@ const handleStatusUpdate = async (
           </div>
         </FormSection>
 
-        <FormSection title="Payment" description="Payment type and payment date.">
+        <FormSection step={9} title="Payment" description="Payment type and payment date.">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">Payment Type</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Payment Type</label>
               <select value={form.paymentType ?? ""} onChange={(e) => setForm({ ...form, paymentType: e.target.value })} className={fieldClass("paymentType")}>
                 <option value="">Select payment type</option>
                 {paymentTypes.map((item) => <option key={item.id} value={item.value}>{item.value}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-600">Payment Date</label>
+              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Payment Date</label>
               <input type="date" value={form.paymentDate ?? ""} onChange={(e) => setForm({ ...form, paymentDate: e.target.value })} className={fieldClass("paymentDate")} />
               <DocumentFileUpload
                 file={paymentDateFile}
@@ -2004,443 +2095,282 @@ const handleStatusUpdate = async (
         </FormSection>
       </div>
 
-      <div className="mt-5 flex gap-2">
-        <button onClick={closeDrawer} className="flex-1 rounded-xl border border-zinc-200 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50">Cancel</button>
-        <button onClick={handleSave} disabled={saving || scanning} className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50">
+      </div>
+      <DrawerFooter>
+        <button type="button" onClick={closeDrawer} className="rounded-[10px] border border-zinc-300 bg-white px-6 py-2.5 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">Cancel</button>
+        <button type="button" onClick={handleSave} disabled={saving || scanning} className="rounded-[10px] bg-primary px-8 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
           {saving ? <BusyLabel>Saving...</BusyLabel> : scanning ? "Reading BL…" : "Save"}
         </button>
-      </div>
+      </DrawerFooter>
     </div>
   );
 
   // ── Render: view ──────────────────────────────────────────────────────────
-  const renderViewDrawer = () => (
-    // <div className="p-5">
-    //   <div className="flex items-center justify-between">
-    //     <h3 className="text-sm font-semibold text-zinc-900">Freight Forward Details</h3>
-    //     <button onClick={closeDrawer} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
-    //       <X size={16} />
-    //     </button>
-    //   </div>
-    //   {selected && (
-    //     <div className="mt-3 space-y-1.5 text-xs text-zinc-600">
-    //       <p><span className="font-medium text-zinc-800">Job Number:</span> {selected.jobNumber || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">EZ Ref Number:</span> {selected.ezRefNumber || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Consignment Name:</span> {selected.consignmentName}</p>
-    //       <p><span className="font-medium text-zinc-800">MBL:</span> {selected.mbl}</p>
-    //       <p><span className="font-medium text-zinc-800">HBL:</span> {selected.hbl}</p>
-    //       <p><span className="font-medium text-zinc-800">Container Number:</span> {selected.containerNumber}</p>
-    //       <p><span className="font-medium text-zinc-800">Container Size:</span> {selected.containerSize || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Container Type:</span> {selected.containerType || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">ETD:</span> {formatDate(selected.etd)}</p>
-    //       <p><span className="font-medium text-zinc-800">ETA:</span> {formatDate(selected.eta)}</p>
-    //       <p><span className="font-medium text-zinc-800">Vessel Name:</span> {selected.vesselName || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">POL:</span> {selected.pol || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">POD:</span> {selected.pod || "—"}</p>
-    //       <p>
-    //         <span className="font-medium text-zinc-800">Location:</span>{" "}
-    //         {selected.cfs ? `${selected.cfs}` : selected.sez ? `${selected.sez}` : "—"}
-    //       </p>
-    //       <p><span className="font-medium text-zinc-800">Liner:</span> {selected.liner || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Agent:</span> {selected.agent || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Ocean Freight:</span> {selected.oceanFreight || "—"}</p>
-    //       <p>
-    //         <span className="font-medium text-zinc-800">Ex-Works:</span>{" "}
-    //         {(selected.exWorks ?? []).length === 0
-    //           ? "—"
-    //           : (selected.exWorks ?? []).map((i) => `${i.name}: ${i.amount}`).join(", ")}
-    //       </p>
-    //       <p><span className="font-medium text-zinc-800">billed amount:</span> {selected.buildAmount ?? "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Payment Type:</span> {selected.paymentType || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Payment Date:</span> {formatDate(selected.paymentDate)}</p>
-    //       <p><span className="font-medium text-zinc-800">Status:</span> {statusLabel(selected.status)}</p>
-    //       <p><span className="font-medium text-zinc-800">Created By:</span> {selected.createdBy || "—"}</p>
-    //       <p><span className="font-medium text-zinc-800">Updated By:</span> {selected.updatedBy || "—"}</p>
-    //     </div>
-    //   )}
-    //   <div className="mt-5 flex gap-2">
-    //     <button onClick={closeDrawer} className="flex-1 rounded-xl border border-zinc-200 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50">Close</button>
-    //     <button onClick={() => selected && openEdit(selected)} className="flex-1 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white hover:bg-zinc-800">Edit</button>
-    //   </div>
-    // </div>
-
-
-
-    <div className="p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
-        <div>
-          <h2 className="text-lg font-semibold text-zinc-900">
-            Freight Forward Details
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Shipment information and payment details
-          </p>
-        </div>
-
-        <button
-          onClick={closeDrawer}
-          className="rounded-xl p-2 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      {selected && (
-        <div className="mt-6 space-y-6">
-
-       
-
-          {/* Shipment */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <SectionHeader
-              icon={Ship}
-              title="Shipment"
-              color="bg-blue-600"
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <Info label="Job Number" value={selected.jobNumber} />
-              {selected.importJobNumber ? (
-                <Info label="Import Job Number" value={selected.importJobNumber} />
-              ) : null}
-              <Info label="EZ Ref" value={selected.ezRefNumber} />
-              <Info
-                label="Consignment"
-                value={selected.consignmentName}
-                full
-              />
-              <Info label="Client Name" value={selected.clientName} />
-              <Info label="Trade Terms" value={selected.tradeTerms} />
-              <Info label="MBL" value={selected.mbl} />
-              <Info label="HBL" value={selected.hbl} />
-              <Info label="BL Type" value={selected.blType} />
-              <MultiDocInfo label="MBL Documents" docs={selected.mblDocs?.length ? selected.mblDocs : selected.mblUrl ? [selected.mblUrl] : []} />
-              <MultiDocInfo label="HBL Documents" docs={selected.hblDocs?.length ? selected.hblDocs : selected.hblUrl ? [selected.hblUrl] : []} />
-            </div>
-          </section>
-
-          {/* Container */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <SectionHeader
-              icon={Package}
-              title="Container"
-              color="bg-emerald-600"
-            />
-
-            <div className="space-y-3">
-              {getContainersFromRecord(selected).map((container, index) => (
-                <div
-                  key={`${container.containerNumber}-${index}`}
-                  className="grid grid-cols-2 gap-4 rounded-xl border border-zinc-100 bg-zinc-50/50 p-3"
+  const renderViewDrawer = () => {
+    if (!selected) return null;
+    const profitLoss = getRecordProfitLoss(selected);
+    const chips = (items: ExpenseItem[] | undefined) =>
+      (items ?? []).length === 0
+        ? "—"
+        : (
+            <span className="mt-1 flex flex-wrap gap-2">
+              {items!.map((item, index) => (
+                <span
+                  key={`${item.name}-${index}`}
+                  className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700"
                 >
-                  <Info label="Container No." value={container.containerNumber} />
-                  <Info label="Size" value={container.containerSize} />
-                  <Info label="Type" value={container.containerType} />
-                </div>
+                  {item.name} · {displayDollar(item.amount)}
+                </span>
               ))}
-              <div className="grid grid-cols-2 gap-4">
-                <Info label="Vessel" value={selected.vesselName} />
+            </span>
+          );
+
+    return (
+      <div className="flex min-h-full flex-col bg-background">
+        <DrawerHeader
+          icon={Ship}
+          eyebrow="Freight Forward details"
+          title={selected.jobNumber || "—"}
+          subtitle={[selected.consignmentName, selected.clientName].filter(Boolean).join(" · ")}
+          onClose={closeDrawer}
+          badge={<StatusChip label={getFreightListStatusLabel(selected.statusTimeline)} />}
+        />
+
+        <div className="grid flex-1 items-start gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_350px]">
+          <div className="min-w-0 space-y-4">
+            <DetailSection icon={Ship} title="Shipment" tone="blue">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                <Info label="Job Number" value={selected.jobNumber} />
+                {selected.importJobNumber ? (
+                  <Info label="Import Job Number" value={selected.importJobNumber} />
+                ) : null}
+                <Info label="Z EZ No" value={[selected.ezRefNumber, selected.ezRefNumber && selected.ezDate].filter(Boolean).join(" · ")} />
+                <Info label="T EZ No" value={[selected.tEzRefNumber, selected.tEzRefNumber && selected.tEzDate].filter(Boolean).join(" · ")} />
+                <Info label="Trade Terms" value={selected.tradeTerms} />
+                <Info label="Consignment" value={selected.consignmentName} />
+                <Info label="Client Name" value={selected.clientName} />
+                <Info label="BL Type" value={selected.blType} />
+                <Info label="MBL" value={selected.mbl} />
+                <Info label="HBL" value={selected.hbl} />
+              </div>
+              <div className="mt-4 grid gap-4 border-t border-zinc-100 pt-4 sm:grid-cols-2">
+                <MultiDocInfo label="MBL Documents" docs={selected.mblDocs?.length ? selected.mblDocs : selected.mblUrl ? [selected.mblUrl] : []} />
+                <MultiDocInfo label="HBL Documents" docs={selected.hblDocs?.length ? selected.hblDocs : selected.hblUrl ? [selected.hblUrl] : []} />
+              </div>
+            </DetailSection>
+
+            <DetailSection icon={Route} title="Route" tone="teal">
+              <div className="flex items-center gap-3 rounded-xl bg-zinc-50 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-[12px] text-zinc-500">POL</div>
+                  <div className="text-base font-bold text-zinc-900">{selected.pol || "—"}</div>
+                  <div className="text-[12px] text-zinc-500">ETD {formatDate(selected.etd)}</div>
+                </div>
+                <div aria-hidden className="flex flex-1 items-center gap-2 text-[#0f766e]">
+                  <span className="h-0.5 flex-1 rounded bg-[#99d8cd]" />
+                  <Ship size={20} />
+                  <span className="h-0.5 flex-1 rounded bg-[#99d8cd]" />
+                </div>
+                <div className="min-w-0 text-right">
+                  <div className="text-[12px] text-zinc-500">POD</div>
+                  <div className="text-base font-bold text-zinc-900">{selected.pod || "—"}</div>
+                  <div className="text-[12px] text-zinc-500">ETA {formatDate(selected.eta)}</div>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Info label="Vessel / Voy No" value={formatVesselVoyage(selected)} />
                 <Info label="Liner" value={selected.liner} />
                 <Info label="Agent" value={selected.agent} />
+                <Info label="Location" value={getLocationCode(selected, cfsList, sezList)} />
               </div>
-            </div>
-          </section>
+            </DetailSection>
 
-          {/* Route */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <SectionHeader
-              icon={Route}
-              title="Route"
-              color="bg-violet-600"
-            />
+            <DetailSection icon={Package} title="Containers" tone="green">
+              {getContainersFromRecord(selected).length === 0 ? (
+                <p className="text-sm text-zinc-500">—</p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {getContainersFromRecord(selected).map((container, index) => (
+                    <div
+                      key={`${container.containerNumber}-${index}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-4 py-2.5"
+                    >
+                      <span className="truncate text-sm font-semibold text-zinc-900">
+                        {container.containerNumber || "—"}
+                      </span>
+                      <span className="shrink-0 text-xs text-zinc-500">
+                        {[container.containerSize, container.containerType].filter(Boolean).join(" ") || "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </DetailSection>
 
-            <div className="grid grid-cols-2 gap-4">
-              <Info label="POL" value={selected.pol} />
-              <Info label="POD" value={selected.pod} />
-              <Info label="ETD" value={formatDate(selected.etd)} />
-              <Info label="ETA" value={formatDate(selected.eta)} />
-              <Info
-                label="Location"
-                value={getLocationCode(selected, cfsList, sezList)}
-                full
-              />
-            </div>
-          </section>
-
-          {/* Payment */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <SectionHeader
+            <DetailSection
               icon={CreditCard}
               title="Payment"
-              color="bg-amber-500"
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <Info
-                label="Ocean Freight per container"
-                value={displayDollar(getOceanFreightPerContainer(selected))}
-              />
-              <Info
-                label="Ocean Freight Total"
-                value={displayDollar(getTotalOceanFreight(selected))}
-              />
-              <Info
-                label="Total Expenses"
-                value={displayDollar(getRecordTotalExpenses(selected))}
-              />
-              <Info
-                label="Billed Amount"
-                value={displayDollar(getBilledAmount(selected))}
-              />
-              <DocInfo label="Billed Amount Document" doc={selected.billedAmountUrl} />
-              <Info
-                label="Credit Note"
-                value={displayDollar(selected.creditNote)}
-              />
-              <DocInfo label="Credit Note Document" doc={selected.creditNoteUrl} />
-              <div>
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
-                  Profit / Loss
-                </div>
-                <div className="mt-2">
-                  <ProfitLossChip amount={getRecordProfitLoss(selected)} />
-                </div>
-              </div>
-              <Info
-                label="Payment Type"
-                value={selected.paymentType}
-              />
-              <Info
-                label="Payment Date"
-                value={formatDate(selected.paymentDate)}
-              />
-              <DocInfo label="Payment Date Document" doc={selected.paymentDateUrl} />
-
-              <div className="col-span-2">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
-                  Ex Works
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(selected.exWorks ?? []).length === 0 ? (
-                    <span className="text-sm text-zinc-500">—</span>
-                  ) : (
-                    selected?.exWorks?.map((item, index) => (
-                      <span
-                        key={`${item.name}-${index}`}
-                        className="rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200"
-                      >
-                        {item.name} • {displayDollar(item.amount)}
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="col-span-2">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
-                  Other Expenses
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(selected.otherExpenses ?? []).length === 0 ? (
-                    <span className="text-sm text-zinc-500">—</span>
-                  ) : (
-                    selected?.otherExpenses?.map((item, index) => (
-                      <span
-                        key={`${item.name}-${index}`}
-                        className="rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700 ring-1 ring-zinc-200"
-                      >
-                        {item.name} • {displayDollar(item.amount)}
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="col-span-2">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
-                  Debit Note
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(selected.debitDocuments ?? []).length === 0 ? (
-                    <span className="text-sm text-zinc-500">—</span>
-                  ) : (
-                    selected.debitDocuments?.map((doc, index) => (
-                      <DocumentFileChip
-                        key={`${doc.url}-${index}`}
-                        name={doc.name}
-                        onDownload={() => window.open(doc.url, "_blank")}
-                      />
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="col-span-2 pt-2">
+              tone="amber"
+              action={
                 <button
                   type="button"
                   onClick={() => setProformaOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800"
+                  className="inline-flex items-center gap-2 rounded-[10px] border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                 >
-                  <FileSpreadsheet size={14} />
+                  <FileSpreadsheet size={15} />
                   Freight Certificate
                 </button>
+              }
+            >
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <MoneyTile
+                  label="Ocean Freight Total"
+                  value={displayDollar(getTotalOceanFreight(selected))}
+                  note={`${displayDollar(getOceanFreightPerContainer(selected))} per container`}
+                />
+                <MoneyTile label="Total Expenses" value={displayDollar(getRecordTotalExpenses(selected))} />
+                <MoneyTile label="Billed Amount" value={displayDollar(getBilledAmount(selected))} />
+                <MoneyTile label="Credit Note" value={displayDollar(selected.creditNote)} />
+                <MoneyTile
+                  label={profitLoss > 0 ? "Profit" : "Loss"}
+                  value={displayDollar(Math.abs(profitLoss)) === "—" ? "$0" : displayDollar(Math.abs(profitLoss))}
+                  tone={profitLoss > 0 ? "profit" : "loss"}
+                />
               </div>
-            </div>
-          </section>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Info label="Payment Type" value={selected.paymentType} />
+                <Info label="Payment Date" value={formatDate(selected.paymentDate)} />
+                <Info label="Ex Works" value={chips(selected.exWorks)} full />
+                <Info label="Other Expenses" value={chips(selected.otherExpenses)} full />
+                <DocInfo label="Billed Amount Document" doc={selected.billedAmountUrl} />
+                <DocInfo label="Credit Note Document" doc={selected.creditNoteUrl} />
+                <DocInfo label="Payment Date Document" doc={selected.paymentDateUrl} />
+                <MultiDocInfo label="Debit Note" docs={selected.debitDocuments ?? []} />
+              </div>
+            </DetailSection>
 
-          {/* Audit */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-            <SectionHeader
-              icon={ShieldCheck}
-              title="Audit"
-              color="bg-zinc-800"
+            <DetailSection icon={ShieldCheck} title="Audit" tone="grey">
+              <div className="grid grid-cols-2 gap-4">
+                <Info label="Created By" value={selected.createdBy} />
+                <Info label="Updated By" value={selected.updatedBy} />
+              </div>
+            </DetailSection>
+          </div>
+
+          <div className="min-w-0 lg:sticky lg:top-[92px]">
+            <WorkflowTimeline
+              key={selected.id}
+              selected={selected}
+              currentUserRole={userRole}
+              readOnly={!canEdit}
+              onComplete={(nextStatus) => handleStatusUpdate(nextStatus)}
+              onMovementStatusChange={(status) => handleMovementStatusUpdate(status)}
             />
-
-            <div className="grid grid-cols-2 gap-4">
-              <Info
-                label="Created By"
-                value={selected.createdBy}
-              />
-              <Info
-                label="Updated By"
-                value={selected.updatedBy}
-              />
-            </div>
-          </section>
+          </div>
         </div>
-      )}
-      <div className="h-5" />
 
-      <div className="mt-8 flex gap-3 border-t border-zinc-200 pt-5">
-        <button
-          onClick={closeDrawer}
-          className="flex-1 rounded-xl border border-zinc-300 py-2.5 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100"
-        >
-          Close
-        </button>
-
-        {canEdit && (
+        <DrawerFooter>
           <button
-            onClick={() => selected && openEdit(selected)}
-            className="flex-1 rounded-xl bg-black py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800"
+            type="button"
+            onClick={closeDrawer}
+            className="rounded-[10px] border border-zinc-300 bg-white px-6 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
           >
-            Edit Details
+            Close
           </button>
-        )}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => openEdit(selected)}
+              className="rounded-[10px] bg-primary px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
+            >
+              Edit Details
+            </button>
+          )}
+        </DrawerFooter>
       </div>
-    </div>
-  );
-
-  type InfoProps = {
-    label: string;
-    value?: React.ReactNode;
-    full?: boolean;
+    );
   };
 
-  const Info = ({ label, value, full = false }: InfoProps) => (
-    <div className={full ? "col-span-2" : ""}>
-      <div className="text-[11px] uppercase tracking-wider text-zinc-500">
-        {label}
-      </div>
-
-      <div className="mt-1 break-words text-sm font-medium text-zinc-900">
-        {value || "—"}
-      </div>
-    </div>
-  );
-
-  const SectionHeader = ({
-    icon: Icon,
-    title,
-    color,
-  }: {
-    icon: any;
-    title: string;
-    color: string;
-  }) => (
-    <div className="mb-5 flex items-center gap-3 border-b border-zinc-200 pb-4">
-      <div
-        className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-sm bg-zinc-800`}
-      >
-        <Icon size={18} className="text-white" />
-      </div>
-
-      <div>
-        <h3 className="text-sm font-semibold tracking-wide text-zinc-900">
-          {title}
-        </h3>
-        <p className="text-xs text-zinc-500">
-          {title} Information
-        </p>
-      </div>
-    </div>
-  );
   // ── JSX ───────────────────────────────────────────────────────────────────
+  const filterLabel = activeStatus
+    ? STATUS_CHIPS.find((chip) => chip.value === activeStatus)?.label ?? activeStatus
+    : summaryCards.find((card) => card.key === activeCard)?.label;
+  const hasFilters = !!(activeStatus || activeCard || searchValue || dateFrom || dateTo);
+  const clearFilters = () => {
+    clearStatusFilter();
+    setActiveCard(null);
+    setSearchValue("");
+    setDateFrom("");
+    setDateTo("");
+  };
+  const statusCards = STATUS_CHIPS.map((chip) => (
+    <StatCard
+      key={chip.value}
+      label={chip.label}
+      value={chip.count}
+      loading={!countsReady}
+      selected={activeStatus === chip.value}
+      tone="pending"
+      onClick={() => loadStatusRecords(chip.value)}
+    />
+  ));
+  const topCards = summaryCards.map((card) => (
+    <StatCard
+      key={card.key}
+      label={card.label}
+      value={card.displayCount ?? card.count}
+      loading={!countsReady}
+      selected={activeCard === card.key}
+      tone={card.key === "completed" ? "done" : "info"}
+      onClick={() => handleCardClick(card.key)}
+    />
+  ));
+
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <ModuleHeader title="Freight Forward" description="Manage shipments, carriers, and forwarding workflows." />
-
-        {/* Summary Cards — counts from getCountFromServer, not from fetched documents */}
-        {/* <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {summaryCards.map((card) => (
-            <button
-              key={card.key}
-              onClick={() => handleCardClick(card.key)}
-              className={`rounded-2xl border p-4 text-left transition hover:shadow-md ${card.color} ${activeCard === card.key ? "ring-2 ring-offset-1 ring-zinc-400" : ""}`}
-            >
-              <p className="text-[11px] font-medium opacity-80">{card.label}</p>
-              <p className="mt-1 text-2xl font-bold">{card.count}</p>
-            </button>
-          ))}
-        </div> */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {summaryCards.map((card) => {
-            const isSelected = activeCard === card.key;
-
-            return (
+      <div>
+        <ModuleHeader
+          title="Freight Forward"
+          description="Manage shipments, carriers, and forwarding workflows."
+          art="ship"
+          action={
+            canEdit ? (
               <button
-                key={card.key}
-                onClick={() => handleCardClick(card.key)}
-                className={`relative overflow-hidden ${countCardClass(isSelected)}`}
+                type="button"
+                onClick={openAdd}
+                className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
               >
-                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-zinc-500">
-                  <span className={countCardDotClass(card.label)} />
-                  {card.label}
-                </p>
-
-                <p className="mt-1 text-2xl font-bold leading-none text-zinc-900">
-                  {!countsReady ? (
-                    <CountSkeleton />
-                  ) : "displayCount" in card && card.displayCount ? (
-                    card.displayCount
-                  ) : (
-                    card.count
-                  )}
-                </p>
+                <Plus size={15} /> Add job
               </button>
-            );
-          })}
+            ) : null
+          }
+        />
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {topCards.slice(0, 4)}
+          {statusCards}
+          {topCards.slice(4)}
         </div>
 
         {/* Filters */}
-        <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-1 gap-2">
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1 basis-64">
+            <Search
+              size={15}
+              aria-hidden
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+            />
             <input
               type="text"
               placeholder="Search FF No, EZ No, Consignee, MBL, HBL, Cont No..."
+              aria-label="Search jobs"
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className={`${TOOLBAR_FIELD_CLASS} w-full pl-9`}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <span className="whitespace-nowrap text-[11px] text-zinc-500">
-              ETA From
-            </span>
+          <label className="flex items-center gap-2 text-xs text-zinc-600">
+            ETA from
             <input
               type="date"
               value={dateFrom}
@@ -2450,106 +2380,88 @@ const handleStatusUpdate = async (
                   setDateTo("");
                 }
               }}
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className={TOOLBAR_FIELD_CLASS}
             />
-
-            <span className="text-[11px] text-zinc-500">To</span>
+          </label>
+          <label className="flex items-center gap-2 text-xs text-zinc-600">
+            to
             <input
               type="date"
               value={dateTo}
               min={dateFrom} // Prevent selecting a date before "From"
               onChange={(e) => setDateTo(e.target.value)}
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
+              className={TOOLBAR_FIELD_CLASS}
             />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          </label>
+          {hasFilters ? (
             <button
-              onClick={handleGenerateReport}
-              disabled={!dateFrom || !dateTo || exporting}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40"
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex h-10 items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold text-primary hover:bg-primary-light"
             >
-              {exporting ? <Spinner size={16} /> : <FileSpreadsheet size={16} />}
-              {exporting ? "Generating..." : "Generate Report"}
+              <X size={14} />
+              Clear filters
             </button>
-            {canEdit && (
-              <button onClick={openAdd} className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800">
-                <Plus size={14} /> Add
-              </button>
-            )}
-          </div>
+          ) : null}
         </div>
 
-        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {STATUS_CHIPS.map((chip) => (
-              <button
-                key={chip.value}
-                onClick={() => loadStatusRecords(chip.value)}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-medium transition ${
-                  activeStatus === chip.value
-                    ? "bg-black text-white"
-                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                }`}
-              >
-                {chip.label} ({chip.count})
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {(activeStatus || activeCard) && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-zinc-500">
-                  Showing:
-                  <span className="ml-1 font-medium text-zinc-800">
-                    {activeStatus
-                      ? STATUS_CHIPS.find((c) => c.value === activeStatus)?.label ??
-                        activeStatus.charAt(0).toUpperCase() + activeStatus.slice(1)
-                      : summaryCards.find((c) => c.key === activeCard)?.label}
-                  </span>
-                </span>
-                <button
-                  onClick={() => {
-                    if (activeStatus) {
-                      clearStatusFilter();
-                    } else {
-                      setActiveCard(null);
-                    }
-                  }}
-                  className="text-[11px] text-zinc-400 underline hover:text-zinc-700"
-                >
-                  Clear
-                </button>
-              </div>
-            )}
-          </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <ViewSwitch
+            label="Table view"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "short", label: "Short view" },
+              { value: "all", label: "All columns" },
+            ]}
+          />
+          {view === "all" ? (
+            <ColumnsMenu
+              columns={allColumns}
+              hidden={hidden}
+              onToggle={toggleColumn}
+              onReset={showAllColumns}
+              hint="Tick the columns to show."
+            />
+          ) : null}
+          {filterLabel ? (
+            <span className="text-xs text-zinc-600">
+              Showing: <span className="font-semibold text-zinc-900">{filterLabel}</span>
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleGenerateReport}
+            disabled={!dateFrom || !dateTo || exporting}
+            title={!dateFrom || !dateTo ? "Choose the ETA from and to dates first" : undefined}
+            className={`${TOOLBAR_BUTTON_CLASS} ml-auto`}
+          >
+            {exporting ? <Spinner size={16} /> : <FileSpreadsheet size={16} />}
+            {exporting ? "Generating..." : "Generate Report"}
+          </button>
         </div>
+
         {/* Table */}
-        <div className="relative mt-6 overflow-hidden rounded-2xl border border-zinc-200">
+        <div className="relative mt-3 overflow-hidden rounded-xl border border-zinc-200 bg-white">
           <ProgressBar active={loading && rows.length > 0} />
-          <HorizontalDragScroll className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-zinc-200 bg-slate-50">
+          <HorizontalDragScroll>
+            <table className="w-full min-w-[980px] text-left text-xs">
+              <thead className="sticky top-0 z-[2] bg-zinc-50 text-[12px] text-zinc-500 shadow-[0_1px_0_0_var(--border)]">
+                <tr>
                   {listColumns.map((column) => {
-                    const isSortable = Boolean(column.sortKey);
-                    const isActive = column.sortKey === sortKey;
+                    const isActive = !!column.sortKey && column.sortKey === sortKey;
                     return (
                       <th
-                        key={column.label}
-                        className={`whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 ${
-                          column.label === "Actions" ? "text-center" : "text-left"
-                        }`}
+                        key={column.key}
+                        aria-sort={isActive ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+                        className="whitespace-nowrap px-3 py-3 font-semibold"
                       >
-                        {isSortable && column.sortKey ? (
+                        {column.sortKey ? (
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleColumnSort(column.sortKey!);
-                            }}
-                            className={`inline-flex items-center gap-1 transition hover:text-zinc-800 ${
-                              isActive ? "text-zinc-900" : "text-zinc-500"
+                            onClick={() => handleColumnSort(column.sortKey!)}
+                            className={`inline-flex items-center gap-1 transition hover:text-zinc-900 ${
+                              isActive ? "text-primary" : ""
                             }`}
                           >
                             {column.label}
@@ -2560,7 +2472,7 @@ const handleStatusUpdate = async (
                                 <ArrowDown size={12} />
                               )
                             ) : (
-                              <ArrowUpDown size={12} className="opacity-50" />
+                              <ArrowUpDown size={12} className="text-zinc-300" />
                             )}
                           </button>
                         ) : (
@@ -2569,101 +2481,114 @@ const handleStatusUpdate = async (
                       </th>
                     );
                   })}
+                  <th className="sticky right-0 bg-zinc-50 px-3 py-3 text-right font-semibold">
+                    Action
+                  </th>
                 </tr>
               </thead>
               <tbody className={`transition-opacity ${loading && rows.length > 0 ? "opacity-60" : ""}`}>
                 {loading && rows.length === 0 ? (
                   <TableSkeleton columns={15} rows={10} label="Loading jobs…" />
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={15} className="py-10 text-center text-zinc-400">No freight forward records found.</td></tr>
+                  <tr><td colSpan={15} className="py-10 text-center text-zinc-500">No freight forward records found.</td></tr>
                 ) : (
-                  rows.map((item) => (
-                    <tr
-                      key={item.id}
-                      onClick={() => handleRowClick(item)}
-                      onDoubleClick={() => handleRowDoubleClick(item)}
-                      className="cursor-pointer border-b border-zinc-100 transition-colors hover:bg-zinc-50"
-                    >
-                      <td className="px-4 py-3 font-medium text-zinc-800">
-                        {item.jobNumber || "—"}
-                        {item.useForImport && item.importJobNumber ? (
-                          <span className="mt-0.5 block text-[10px] font-normal text-sky-700">
-                            Import {item.importJobNumber}
-                          </span>
+                  rows.map((item, index) => {
+                    const group = sortKey === "eta" ? getEtaGroup(item, false) : null;
+                    const newGroup =
+                      group && (index === 0 || getEtaGroup(rows[index - 1], false) !== group);
+                    return (
+                      <Fragment key={item.id}>
+                        {newGroup ? (
+                          <tr className="border-t border-zinc-200 bg-zinc-50">
+                            <td colSpan={15} className="px-3 py-2">
+                              <span
+                                className={`sticky left-3 inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${ETA_GROUP_TONES[group]}`}
+                              >
+                                {ETA_GROUP_LABELS[group]}
+                              </span>
+                            </td>
+                          </tr>
                         ) : null}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-600">{item.ezRefNumber || "—"}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.blType || "—"}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.agent || "—"}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.tradeTerms || "—"}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.vesselName || "—"}</td>
-                      <td className="px-4 py-3 text-zinc-600">{formatDate(item.eta)}</td>
-                      <td className="px-4 py-3 text-zinc-600">
-                        {getLocationCode(item, cfsList, sezList)}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-zinc-800">{item.consignmentName}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.clientName || "—"}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.mbl}</td>
-                      <td className="px-4 py-3 text-zinc-600">{item.hbl}</td>
-                      <ImportContainersCell item={item} className="px-4! py-3! text-zinc-600" />
-                      <td className="px-4 py-3">
-                        <span className="rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-700">
-                          {getFreightListStatusLabel(item.statusTimeline)}
-                        </span>
-                      </td>
-                      <td
-                        className="px-4 py-3 text-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {canEdit ? (
-                          <ActionMenu
-                            showView={false}
-                            showDelete={isAdmin}
-                            onEdit={() => openEdit(item)}
-                            onDelete={() => setDeleteId(item.id!)}
-                          />
-                        ) : (
-                          <span className="text-[10px] text-zinc-400">View only</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                        <tr
+                          onClick={() => handleRowClick(item)}
+                          onDoubleClick={() => handleRowDoubleClick(item)}
+                          title="Click for the timeline, double-click for details"
+                          className={importRowClass({ clickable: true })}
+                        >
+                          {view === "short" ? (
+                            <>
+                              <FreightShortCells
+                                item={item}
+                                location={getLocationCode(item, cfsList, sezList)}
+                              />
+                              {renderCell("status", item)}
+                            </>
+                          ) : (
+                            listColumns.map((column) => renderCell(column.key, item))
+                          )}
+                          <td
+                            className="sticky right-0 bg-inherit px-3 py-2 text-right align-middle"
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                          >
+                            {canEdit ? null : (
+                              <span className="mr-1 text-[12px] text-zinc-500">View only</span>
+                            )}
+                            <ActionMenu
+                              onView={() => openView(item)}
+                              showEdit={canEdit}
+                              showDelete={canEdit && isAdmin}
+                              onEdit={() => openEdit(item)}
+                              onDelete={() => setDeleteId(item.id!)}
+                            />
+                          </td>
+                        </tr>
+                      </Fragment>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </HorizontalDragScroll>
         </div>
 
-        {/* Pagination — keyset-based, total from server count */}
-        <div className="mt-4 flex items-center justify-end gap-1.5">
-          <button disabled={page === 0} onClick={goPrev} className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs disabled:opacity-40">Prev</button>
-          <span className="px-2 py-1.5 text-xs text-zinc-500">{page + 1} / {totalPages}</span>
-          <button disabled={page + 1 >= totalPages} onClick={goNext} className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs disabled:opacity-40">Next</button>
-        </div>
+        {/* Keyset-based: pages move one step at a time, total from the synced store */}
+        <TablePager
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={(next) => (next > page ? goNext() : goPrev())}
+          onPageSizeChange={(size) => {
+            setPage(0);
+            setPageSize(size);
+          }}
+        />
       </div>
 
       {/* Workflow timeline popup — single click, bottom-right corner */}
       {timelinePopupOpen && (
         <>
           <div
-            className="fixed inset-0 animate-fade-in z-[65] bg-black/20"
+            className="fixed inset-0 animate-fade-in z-[65] bg-navy/40"
             onClick={closeTimelinePopup}
           />
           <div
-            className="fixed bottom-4 right-4 z-[66] flex w-[min(100vw-2rem,24rem)] max-h-[min(75vh,32rem)] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl"
+            className="fixed bottom-4 right-4 z-[66] flex max-h-[min(85vh,44rem)] w-[min(100vw-2rem,26rem)] animate-pop-in flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-zinc-100 px-4 py-3">
+            <div className="flex shrink-0 items-center justify-between bg-navy px-4 py-3 text-white">
               <div className="min-w-0 pr-2">
-                <h2 className="truncate text-sm font-semibold text-zinc-900">Workflow Timeline</h2>
-                <p className="truncate text-[11px] text-zinc-500">
+                <h2 className="truncate text-sm font-bold">Workflow Timeline</h2>
+                <p className="truncate text-[12px] text-[#c3d1e2]">
                   {timelineRecord?.jobNumber || "—"} · {timelineRecord?.consignmentName || "—"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeTimelinePopup}
-                className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                aria-label="Close timeline"
+                className="shrink-0 rounded-lg border border-navy-line p-1.5 text-white hover:bg-white/10"
               >
                 <X size={16} />
               </button>
@@ -2694,13 +2619,13 @@ const handleStatusUpdate = async (
 
       {/* Backdrop */}
       {drawerOpen && (
-        <div className="fixed inset-0 animate-fade-in z-40 bg-black/30 backdrop-blur-sm" onClick={closeDrawer} />
+        <div className="fixed inset-0 animate-fade-in z-40 bg-navy/40 backdrop-blur-sm" onClick={closeDrawer} />
       )}
 
       {/* RIGHT-SIDE Drawer — Add / Edit / View */}
       <div
-        className={`fixed right-0 top-0 z-50 h-full overflow-y-auto border-l border-zinc-200 bg-white shadow-2xl transition-transform duration-300 ${drawerOpen ? "translate-x-0" : "translate-x-full"
-          } ${drawerMode === "view" ? "w-full max-w-lg" : "w-full max-w-2xl"}`}
+        className={`fixed right-0 top-0 z-50 h-full overflow-y-auto bg-background shadow-2xl transition-transform duration-300 ${drawerOpen ? "translate-x-0" : "translate-x-full"
+          } ${drawerMode === "view" ? "w-full max-w-[1120px]" : "w-full max-w-3xl"}`}
         onFocusCapture={clearPendingScroll}
         onPointerDownCapture={clearPendingScroll}
         onTouchStartCapture={clearPendingScroll}
@@ -2751,7 +2676,7 @@ function DocumentFileChip({
   onDownload?: () => void;
 }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] text-zinc-700">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[12px] text-zinc-700">
       <span className="truncate">{name}</span>
       {onDownload && (
         <button type="button" onClick={onDownload} className="shrink-0 text-zinc-500 hover:text-zinc-900">
@@ -2794,7 +2719,7 @@ function FieldWithUpload({
 
   return (
     <div>
-      <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+      <label className="mb-1 block text-[12px] font-medium text-zinc-600">
         {label} {required && <span className="text-red-500">*</span>}
       </label>
       <div className="flex gap-2">
@@ -2827,7 +2752,7 @@ function FieldWithUpload({
           />
         )}
       </div>
-      {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+      {error && <p className="mt-1 text-[12px] text-red-500">{error}</p>}
     </div>
   );
 }
@@ -2852,7 +2777,7 @@ function MultiDocumentFileUpload({
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] text-zinc-600 hover:bg-zinc-50"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] text-zinc-600 hover:bg-zinc-50"
       >
         <Paperclip size={14} />
         Upload files
@@ -2906,7 +2831,7 @@ function DocumentFileUpload({
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] text-zinc-600 hover:bg-zinc-50"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[12px] text-zinc-600 hover:bg-zinc-50"
       >
         <Paperclip size={14} />
         Upload document
@@ -2940,7 +2865,7 @@ function DocInfo({
 }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider text-zinc-500">{label}</div>
+      <div className="text-[12px] text-zinc-500">{label}</div>
       <div className="mt-2">
         {doc ? (
           <DocumentFileChip
@@ -2964,7 +2889,7 @@ function MultiDocInfo({
 }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider text-zinc-500">{label}</div>
+      <div className="text-[12px] text-zinc-500">{label}</div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {docs.length > 0 ? (
           docs.map((doc, i) => (

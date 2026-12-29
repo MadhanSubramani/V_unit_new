@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { X, Download } from "lucide-react";
+import {
+  Building2,
+  Download,
+  FileCheck2,
+  Files,
+  FileText,
+  IdCard,
+  MessageSquareText,
+  Phone,
+} from "lucide-react";
 import { Kyc, KycDocument } from "@/types/kyc";
 import { normalizeDocArray } from "@/lib/kyc/normalizeKyc";
 import { isGstActive } from "@/lib/gst/parseGstStatus";
@@ -13,6 +22,9 @@ import {
 import DownloadFormatMenu from "@/components/shared/DownloadFormatMenu";
 import { DownloadFormat } from "@/lib/import/mergeDocuments";
 import { BusyLabel } from "@/components/shared/Loader";
+import { DetailSection, Info } from "@/components/freightForward/DetailParts";
+import { DrawerHeader, PRIMARY_BUTTON_CLASS } from "@/components/shared/DrawerParts";
+import StatusChip from "@/components/shared/StatusChip";
 
 interface Props {
   open: boolean;
@@ -29,110 +41,100 @@ export default function KycViewDrawer({ open, onClose, kyc }: Props) {
 
   return (
     <>
-      <div onClick={onClose} className="fixed inset-0 z-40 animate-fade-in bg-black/30 backdrop-blur-sm" />
+      <div onClick={onClose} className="fixed inset-0 z-40 animate-fade-in bg-navy/40 backdrop-blur-sm" />
 
-      <div className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-2xl animate-slide-in-right flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-900">KYC Details</h2>
-            <p className="text-xs text-zinc-500">View company information</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 hover:bg-zinc-100">
-            <X size={18} />
-          </button>
-        </div>
+      <div className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-2xl animate-slide-in-right flex-col bg-background shadow-2xl">
+        <DrawerHeader
+          icon={IdCard}
+          eyebrow={kyc.fileNo ? `KYC details · File ${kyc.fileNo}` : "KYC details"}
+          title={kyc.companyName || "KYC"}
+          badge={kyc.gstStatus ? <GstStatusChip status={kyc.gstStatus} /> : undefined}
+          onClose={onClose}
+        />
 
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="grid grid-cols-2 gap-5">
-            <Info title="File No" value={kyc.fileNo} />
-            <Info title="Company Name" value={kyc.companyName} />
-          </div>
-
-          <div className="mt-5 space-y-5">
-            <div>
-              <FieldWithDoc label="GSTIN" value={kyc.gstin} doc={kyc.gstinDocument} />
-              {kyc.gstStatus && (
-                <div className="mt-2 flex items-center gap-2">
-                  <GstStatusChip status={kyc.gstStatus} />
-                </div>
-              )}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+          <DetailSection icon={Building2} title="Company" tone="blue">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-4">
+              <Info label="File No" value={kyc.fileNo} />
+              <Info label="Company Name" value={kyc.companyName} />
+              <div className="col-span-full">
+                <FieldWithDoc label="GSTIN" value={kyc.gstin} doc={kyc.gstinDocument} />
+              </div>
+              <Info label="Billing Address" value={kyc.billingAddress} full />
+              <div className="col-span-full">
+                <p className="text-[12px] text-zinc-500">Branch Addresses</p>
+                {kyc.branchAddresses?.length ? (
+                  <ul className="mt-1.5 space-y-2">
+                    {kyc.branchAddresses.map((addr, i) => (
+                      <li
+                        key={i}
+                        className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800"
+                      >
+                        {addr}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-0.5 text-sm font-semibold text-zinc-900">—</p>
+                )}
+              </div>
             </div>
-            <InfoBlock title="Billing Address" value={kyc.billingAddress} full />
+          </DetailSection>
 
-            <div>
-              <p className="mb-2 text-xs font-medium text-zinc-500">Branch Addresses</p>
-              {kyc.branchAddresses?.length ? (
-                <div className="space-y-2">
-                  {kyc.branchAddresses.map((addr, i) => (
-                    <div
-                      key={i}
-                      className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800"
-                    >
-                      {addr}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyValue />
-              )}
+          <DetailSection icon={FileCheck2} title="Registration" tone="teal">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-4">
+              <FieldWithDoc label="PAN" value={kyc.pan ?? ""} doc={kyc.panDocument} />
+              <FieldWithDoc label="IEC" value={kyc.iec ?? ""} doc={kyc.iecDocument} />
+              <FieldWithDoc label="AD Code" value={kyc.adCode ?? ""} doc={kyc.adCodeDocument} />
             </div>
+          </DetailSection>
 
-            <div className="grid grid-cols-2 gap-5">
-              <FieldWithDoc label="PAN" value={kyc.pan} doc={kyc.panDocument} />
-              <FieldWithDoc label="IEC" value={kyc.iec} doc={kyc.iecDocument} />
+          <DetailSection icon={FileText} title="Letter of intent" tone="amber">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-4">
+              <Info label="LOI No" value={kyc.loiNo} />
+              <Info label="LOI Date" value={kyc.loiDate} />
+              <FieldWithDoc label="LOI Document" doc={kyc.loiDocument} />
             </div>
+          </DetailSection>
 
-            <FieldWithDoc label="AD Code" value={kyc.adCode} doc={kyc.adCodeDocument} />
-
-            <div className="grid grid-cols-2 gap-5">
-              <Info title="LOI No" value={kyc.loiNo} />
-              <Info title="LOI Date" value={kyc.loiDate} />
-            </div>
-
-            <FieldWithDoc label="LOI Document" doc={kyc.loiDocument} />
-
-            <div className="grid grid-cols-2 gap-5">
+          <DetailSection icon={Phone} title="Contact" tone="green">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-4">
               <Info
-                title="Email"
-                value={
-                  (kyc.emails?.length ? kyc.emails : [kyc.email])
-                    .filter(Boolean)
-                    .join(", ") || "—"
-                }
+                label="Email"
+                value={(kyc.emails?.length ? kyc.emails : [kyc.email]).filter(Boolean).join(", ")}
               />
               <Info
-                title="Phone"
-                value={
-                  (kyc.phones?.length ? kyc.phones : [kyc.phone])
-                    .filter(Boolean)
-                    .join(", ") || "—"
-                }
+                label="Phone"
+                value={(kyc.phones?.length ? kyc.phones : [kyc.phone]).filter(Boolean).join(", ")}
               />
             </div>
+          </DetailSection>
 
-            <MultiDocField label="Director Aadhaar" docs={aadharDocs} />
-            <MultiDocField label="Director PAN" docs={panDocs} />
-            <MultiDocField label="Supporting Documents" docs={supportingDocs} />
-
-            <div>
-              <p className="mb-1 text-xs font-medium text-zinc-500">Remarks</p>
-              {(kyc.remarks ?? []).length === 0 ? (
-                <p className="text-[11px] text-zinc-400">No remarks yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {(kyc.remarks ?? []).map((entry, index) => (
-                    <div
-                      key={`${entry.text}-${index}`}
-                      className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
-                    >
-                      <p className="font-medium text-zinc-800">{entry.text}</p>
-                      <p className="mt-0.5 text-zinc-500">{entry.updatedBy}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+          <DetailSection icon={Files} title="Documents" tone="blue">
+            <div className="space-y-4">
+              <MultiDocField label="Director Aadhaar" docs={aadharDocs} />
+              <MultiDocField label="Director PAN" docs={panDocs} />
+              <MultiDocField label="Supporting Documents" docs={supportingDocs} />
             </div>
-          </div>
+          </DetailSection>
+
+          <DetailSection icon={MessageSquareText} title="Remarks" tone="grey">
+            {(kyc.remarks ?? []).length === 0 ? (
+              <p className="text-xs text-zinc-500">No remarks yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {(kyc.remarks ?? []).map((entry, index) => (
+                  <div
+                    key={`${entry.text}-${index}`}
+                    className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
+                  >
+                    <p className="font-medium text-zinc-800">{entry.text}</p>
+                    <p className="mt-0.5 text-zinc-500">{entry.updatedBy}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </DetailSection>
         </div>
 
         <KycDownloadAllFooter kyc={kyc} />
@@ -141,39 +143,9 @@ export default function KycViewDrawer({ open, onClose, kyc }: Props) {
   );
 }
 
-function Info({ title, value }: { title: string; value?: string }) {
-  return (
-    <div>
-      <p className="mb-1 text-xs font-medium text-zinc-500">{title}</p>
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
-        {value || "-"}
-      </div>
-    </div>
-  );
-}
-
-function InfoBlock({
-  title,
-  value,
-  full,
-}: {
-  title: string;
-  value?: string;
-  full?: boolean;
-}) {
-  return (
-    <div className={full ? "col-span-2" : ""}>
-      <p className="mb-1 text-xs font-medium text-zinc-500">{title}</p>
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
-        {value || "-"}
-      </div>
-    </div>
-  );
-}
-
 function EmptyValue() {
   return (
-    <div className="rounded-xl border border-dashed border-zinc-200 px-3 py-2 text-xs text-zinc-400">
+    <div className="rounded-xl border border-dashed border-zinc-200 px-3 py-2 text-xs text-zinc-500">
       No data
     </div>
   );
@@ -181,7 +153,7 @@ function EmptyValue() {
 
 function FileChip({ doc }: { doc: KycDocument }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-[11px] text-zinc-700">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-[12px] text-zinc-700">
       <span className="truncate">{doc.name}</span>
       <button
         type="button"
@@ -206,10 +178,10 @@ function FieldWithDoc({
 }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-medium text-zinc-500">{label}</p>
+      <p className="text-[12px] text-zinc-500">{label}</p>
       {value !== undefined && (
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
-          {value || "-"}
+        <div className="mt-0.5 break-words text-sm font-semibold text-zinc-900">
+          {value || "—"}
         </div>
       )}
       {doc ? (
@@ -217,7 +189,7 @@ function FieldWithDoc({
           <FileChip doc={doc} />
         </div>
       ) : (
-        <p className={`${value !== undefined ? "mt-1.5" : ""} text-[11px] text-zinc-400`}>
+        <p className={`${value !== undefined ? "mt-1.5" : ""} text-[12px] text-zinc-500`}>
           No file uploaded
         </p>
       )}
@@ -227,28 +199,15 @@ function FieldWithDoc({
 
 function GstStatusChip({ status }: { status: string }) {
   const active = isGstActive(status);
-  const isActive = active === true;
-  const isInactive = active === false;
-
-  return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-        isActive
-          ? "bg-emerald-100 text-emerald-800"
-          : isInactive
-            ? "bg-red-100 text-red-700"
-            : "bg-zinc-100 text-zinc-700"
-      }`}
-    >
-      {isActive ? "GST Active" : isInactive ? "GST Inactive" : status}
-    </span>
-  );
+  if (active === true) return <StatusChip label="GST Active" tone="done" />;
+  if (active === false) return <StatusChip label="GST Inactive" tone="bad" />;
+  return <StatusChip label={status} tone="off" />;
 }
 
 function MultiDocField({ label, docs }: { label: string; docs: KycDocument[] }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-zinc-500">{label}</p>
+      <p className="mb-1.5 text-[12px] text-zinc-500">{label}</p>
       {docs.length ? (
         <div className="flex flex-wrap gap-1.5">
           {docs.map((doc, i) => (
@@ -284,13 +243,13 @@ function KycDownloadAllFooter({ kyc }: { kyc: Kyc }) {
   };
 
   return (
-    <div className="border-t border-zinc-200 bg-zinc-50 px-6 py-4">
+    <div className="shrink-0 border-t border-zinc-200 bg-white px-4 py-3 sm:px-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <p className="text-xs font-bold text-zinc-900">
             Documents
           </p>
-          <p className="mt-0.5 text-[11px] text-zinc-600">
+          <p className="mt-0.5 text-[12px] text-zinc-600">
             {documents.length
               ? `${documents.length} file${documents.length === 1 ? "" : "s"} uploaded`
               : "No files uploaded"}
@@ -303,14 +262,14 @@ function KycDownloadAllFooter({ kyc }: { kyc: Kyc }) {
             <button
               type="button"
               disabled={busy || !documents.length}
-              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+              className={PRIMARY_BUTTON_CLASS}
             >
               {busy ? <BusyLabel>Preparing...</BusyLabel> : "Download all"}
             </button>
           }
         />
       </div>
-      {error && <p className="mt-2 text-[11px] text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
     </div>
   );
 }

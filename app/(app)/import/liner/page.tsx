@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveImportRecords } from "@/lib/import/importLiveStore";
 import {
-  Check,
-  ChevronDown,
-  ChevronRight,
   LoaderCircle,
   LockKeyhole,
 } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
-import { countCardClass, countCardDotClass } from "@/components/shared/countCard";
+import StatCard from "@/components/shared/StatCard";
 import HorizontalDragScroll from "@/components/shared/HorizontalDragScroll";
 import ImportSideDrawer, { buildImportDrawerNav, type ImportDrawerNav } from "@/components/import/ImportSideDrawer";
 import ImportJobEditDrawer from "@/components/import/ImportJobEditDrawer";
@@ -22,6 +19,10 @@ import { hasNamedAttachment } from "@/lib/import/attachments";
 import {
   ImportSearchDownloadBar,
   ImportCoreTableHeaders,
+  ImportActionCell,
+  ImportActionHeader,
+  importRowClass,
+  type ImportExtraColumn,
   ImportCoreTableCells,
   IMPORT_TABLE_HEAD_CLASS,
 } from "@/components/import/ImportTableExtras";
@@ -43,14 +44,12 @@ import {
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
 import {
   canUpdateImportDo,
-  canUpdateImportIgm,
   computeImportLinerCounts,
   getImportDoEmptyDisplay,
   getImportDoPortDisplay,
   getImportDoStatusLabel,
   getImportCompletionCount,
   getImportDoStatus,
-  getImportIgmStatus,
   getImportMovementStatus,
   getImportStageRemark,
   getInwardBoeNoDisplay,
@@ -74,15 +73,17 @@ import {
   FreightForward,
   ImportDoStatus,
   ImportDoRemarkCategory,
-  ImportIgmStatus,
   ImportMovementStatus,
   ImportWorkflowSection,
   IMPORT_DO_REMARK_OPTIONS,
 } from "@/types/freightForward";
 import { getImportJobNo } from "@/lib/import/jobNumber";
 import { useImportZoneFilter } from "@/components/import/ImportZoneFilter";
-import { ImportPageSizeSelect, useImportPageSize } from "@/components/import/ImportPageSize";
-import { BusyLabel, CountSkeleton, TableSkeleton } from "@/components/shared/Loader";
+import { useImportPageSize } from "@/components/import/ImportPageSize";
+import TablePager from "@/components/shared/TablePager";
+import StatusChip from "@/components/shared/StatusChip";
+import { BusyLabel, TableSkeleton } from "@/components/shared/Loader";
+import StepBadge from "@/components/shared/StepBadge";
 
 
 function formatAuditDate(value: unknown) {
@@ -104,6 +105,13 @@ function latestAudit(item: FreightForward, section: ImportWorkflowSection) {
     .reverse()
     .find((entry) => entry.section === section);
 }
+
+/** Page-specific columns, added to the shared Import columns. */
+const TABLE_COLUMNS: ImportExtraColumn[] = [
+  { key: "done", label: "Done", sortKey: "done" },
+  { key: "currentStatus", label: "Current Status", sortKey: "currentStatus", short: true },
+  { key: "status", label: "Import Status", sortKey: "status" },
+];
 
 export default function ImportLinerPage() {
   const { records, setRecords, loading, loadError } = useLiveImportRecords();
@@ -134,7 +142,7 @@ export default function ImportLinerPage() {
 
 
   const userScoped = useCfsScopedImportRecords(records);
-  const { scoped, zoneSelect } = useImportZoneFilter(userScoped, () => setPage(0));
+  const { scoped, zoneSelect, zoneActive, clearZone } = useImportZoneFilter(userScoped, () => setPage(0));
   const counts = useMemo(() => computeImportLinerCounts(scoped), [scoped]);
 
   const cards: {
@@ -154,7 +162,7 @@ export default function ImportLinerPage() {
     },
   ];
 
-  const { filtered, totalPages, visibleRows } = useImportTableRows({
+  const { filtered, totalPages, visibleRows, groupRow } = useImportTableRows({
     records: scoped,
     module: "liner",
     search,
@@ -175,7 +183,7 @@ export default function ImportLinerPage() {
   const updateStage = async (
     item: FreightForward,
     section: ImportWorkflowSection,
-    status: ImportMovementStatus | ImportIgmStatus | ImportDoStatus,
+    status: ImportMovementStatus | ImportDoStatus,
     doDates?: {
       importDoEmptyValidity: string;
       importDoPostValidity: string;
@@ -238,7 +246,7 @@ export default function ImportLinerPage() {
 
   const saveSectionRemark = async (
     item: FreightForward,
-    section: "movement" | "igm",
+    section: "movement",
     text: string
   ) => {
     if (!item.id) return;
@@ -293,37 +301,27 @@ export default function ImportLinerPage() {
   };
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <div>
       <ModuleHeader
+        art="crane"
         title="Import — Liner"
-        description="Ops workflow for Import jobs. Defaults to DO-incomplete; update Movement, IGM, and DO with remarks when pending."
+        description="Ops workflow for Import jobs. Defaults to DO-incomplete; update Movement and DO with remarks when pending."
       />
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {cards.map((card) => {
-          const selected = activeCard === card.key;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => {
-                setPage(0);
-                setActiveCard((current) =>
-                  current === card.key ? null : card.key
-                );
-              }}
-              className={countCardClass(selected)}
-            >
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                <span className={countCardDotClass(card.label)} />
-                {card.label}
-              </p>
-              <p className="mt-1 text-2xl font-bold text-zinc-900">
-                {loading ? <CountSkeleton /> : card.value}
-              </p>
-            </button>
-          );
-        })}
+        {cards.map((card) => (
+          <StatCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            loading={loading}
+            selected={activeCard === card.key}
+            onClick={() => {
+              setPage(0);
+              setActiveCard((current) => (current === card.key ? null : card.key));
+            }}
+          />
+        ))}
       </div>
 
       <ImportSearchDownloadBar
@@ -348,6 +346,10 @@ export default function ImportLinerPage() {
           setDateField(value);
         }}
         beforeFilters={zoneSelect}
+        zoneActive={zoneActive}
+        onClearZone={clearZone}
+        tableScope="liner"
+        tableColumns={TABLE_COLUMNS}
         records={filtered}
         filePrefix="import-liner"
       />
@@ -360,20 +362,19 @@ export default function ImportLinerPage() {
 
       <HorizontalDragScroll
         scrollRef={tableScrollRef}
-        className="mt-4 overflow-x-auto rounded-xl border border-zinc-200"
+        className="mt-3 rounded-xl border border-zinc-200 bg-white"
       >
-        <table className="min-w-[1280px] w-full text-left text-xs">
+        <table className="w-full min-w-[980px] text-left text-xs">
           <thead className={IMPORT_TABLE_HEAD_CLASS}>
             <tr>
-              <th className="px-3 py-2.5 font-semibold">Actions</th>
-              <th className="w-9 px-2 py-2.5" />
               <ImportCoreTableHeaders
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSort={handleColumnSort}
-                extraColumns={[{ key: "done", label: "Done" }, { key: "currentStatus", label: "Current Status" }, { key: "status", label: "Import Status" }]}
+                extraColumns={TABLE_COLUMNS}
                 scope="liner"
               />
+              <ImportActionHeader />
             </tr>
           </thead>
           <tbody>
@@ -387,35 +388,37 @@ export default function ImportLinerPage() {
                 </td>
               </tr>
             ) : (
-              visibleRows.map((item) => {
+              visibleRows.map((item, index) => {
                 const expanded = expandedId === item.id;
                 return (
-                  <Row
-                    key={item.id}
-                    item={item}
-                    expanded={expanded}
-                    busy={updatingId === item.id}
-                    canExpand={canExpand}
-                    canAct={canAct}
-                    onToggle={() =>
-                      setExpandedId((current) =>
-                        current === item.id ? null : item.id ?? null
-                      )
-                    }
-                    onUpdate={updateStage}
-                    onRemark={saveRemark}
-                    onSectionRemark={saveSectionRemark}
-                    onDoRemark={saveDoRemark}
-                    onEdit={() => setEditItem(item)}
-                    onJobUpdated={(updated) =>
-                      setRecords((current) =>
-                        current.map((record) =>
-                          record.id === updated.id ? updated : record
+                  <Fragment key={item.id}>
+                    {groupRow(index)}
+                    <Row
+                      item={item}
+                      expanded={expanded}
+                      busy={updatingId === item.id}
+                      canExpand={canExpand}
+                      canAct={canAct}
+                      onToggle={() =>
+                        setExpandedId((current) =>
+                          current === item.id ? null : item.id ?? null
                         )
-                      )
-                    }
-                    nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
-                  />
+                      }
+                      onUpdate={updateStage}
+                      onRemark={saveRemark}
+                      onSectionRemark={saveSectionRemark}
+                      onDoRemark={saveDoRemark}
+                      onEdit={() => setEditItem(item)}
+                      onJobUpdated={(updated) =>
+                        setRecords((current) =>
+                          current.map((record) =>
+                            record.id === updated.id ? updated : record
+                          )
+                        )
+                      }
+                      nav={buildImportDrawerNav(visibleRows, item.id, setExpandedId)}
+                    />
+                  </Fragment>
                 );
               })
             )}
@@ -423,38 +426,17 @@ export default function ImportLinerPage() {
         </table>
       </HorizontalDragScroll>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 text-xs">
-        <ImportPageSizeSelect
-          pageSize={pageSize}
-          page={page}
-          total={filtered.length}
-          onChange={(size) => {
-            setPage(0);
-            setPageSize(size);
-          }}
-        />
-        <button
-          type="button"
-          disabled={page === 0}
-          onClick={() => setPage((current) => Math.max(0, current - 1))}
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Prev
-        </button>
-        <span className="text-zinc-500">
-          {page + 1} / {totalPages}
-        </span>
-        <button
-          type="button"
-          disabled={page + 1 >= totalPages}
-          onClick={() =>
-            setPage((current) => Math.min(totalPages - 1, current + 1))
-          }
-          className="rounded-lg border border-zinc-200 px-3 py-1.5 disabled:opacity-40"
-        >
-          Next
-        </button>
-      </div>
+      <TablePager
+        page={page}
+        pageSize={pageSize}
+        total={filtered.length}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(0);
+          setPageSize(size);
+        }}
+      />
 
       {editItem ? (
         <ImportJobEditDrawer
@@ -499,7 +481,7 @@ function Row({
   onUpdate: (
     item: FreightForward,
     section: ImportWorkflowSection,
-    status: ImportMovementStatus | ImportIgmStatus | ImportDoStatus,
+    status: ImportMovementStatus | ImportDoStatus,
     doDates?: {
       importDoEmptyValidity: string;
       importDoPostValidity: string;
@@ -513,7 +495,7 @@ function Row({
   ) => Promise<void>;
   onSectionRemark: (
     item: FreightForward,
-    section: "movement" | "igm",
+    section: "movement",
     text: string
   ) => Promise<void>;
   onDoRemark: (
@@ -525,7 +507,6 @@ function Row({
   nav: ImportDrawerNav;
 }) {
   const movementStatus = getImportMovementStatus(item);
-  const igmStatus = getImportIgmStatus(item);
   const doStatus = getImportDoStatus(item);
   const completedStages = getImportCompletionCount(item);
 
@@ -533,37 +514,16 @@ function Row({
     <>
       <tr
         onClick={canExpand ? onToggle : undefined}
-        className={`border-t border-zinc-100 transition-colors ${
-          canExpand ? "cursor-pointer hover:bg-zinc-50" : ""
-        } ${expanded ? "bg-zinc-50 shadow-[inset_3px_0_0_0_#18181b]" : ""}`}
+        className={importRowClass({ clickable: canExpand, expanded })}
       >
-        <td
-          className="px-3 py-2.5 text-center"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <ActionMenu
-            showView={false}
-            showDelete={false}
-            onEdit={onEdit}
-            onDelete={() => undefined}
-          />
-        </td>
-        <td className="px-2 py-2.5 text-zinc-400">
-          {canExpand ? (
-            expanded ? (
-              <ChevronDown size={15} />
-            ) : (
-              <ChevronRight size={15} />
-            )
-          ) : null}
-        </td>
         <ImportCoreTableCells
           item={item}
           scope="liner"
+          shortCells={["currentStatus"]}
           extraCells={{
             done: (
               <td className="px-3 py-2.5 font-medium text-zinc-800">
-                {completedStages} / 3
+                {completedStages} / 2
               </td>
             ),
             currentStatus: (
@@ -572,24 +532,32 @@ function Row({
             status: (
               <td className="px-3 py-2.5">
                 {busy ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-                    <LoaderCircle size={12} className="animate-spin" />
-                    Updating...
-                  </span>
+                  <StatusChip label="Updating..." icon={<LoaderCircle size={12} className="animate-spin" />} />
                 ) : (
-                  <span
-                    className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                      isImportLinerCompleted(item)
-                        ? "bg-zinc-900 text-white"
-                        : "bg-zinc-100 text-zinc-600"
-                    }`}
-                  >
-                    {isImportLinerCompleted(item) ? "Completed" : "In Process"}
-                  </span>
+                  <StatusChip label={isImportLinerCompleted(item) ? "Completed" : "In Process"} />
                 )}
               </td>
             ),
           }}
+        />
+        <ImportActionCell
+          busy={busy}
+          primary={canAct && !isImportLinerCompleted(item)}
+          label={
+            canExpand
+              ? canAct && !isImportLinerCompleted(item)
+                ? "Update"
+                : "View"
+              : undefined
+          }
+          menu={
+            <ActionMenu
+              showView={false}
+              showDelete={false}
+              onEdit={onEdit}
+              onDelete={() => undefined}
+            />
+          }
         />
       </tr>
       {canExpand && expanded && (
@@ -603,7 +571,7 @@ function Row({
               <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
                 <div className="flex min-w-0 flex-col gap-2 border-b border-zinc-200 bg-zinc-50 px-4 py-3 text-zinc-900 sm:grid sm:grid-cols-[minmax(0,220px)_180px] sm:items-center sm:justify-start sm:gap-5">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
                       Import workflow
                     </p>
                     <h3 className="mt-1 truncate text-sm font-semibold">
@@ -611,14 +579,14 @@ function Row({
                     </h3>
                   </div>
                   <div className="w-full min-w-0">
-                    <div className="mb-1.5 flex items-center justify-between text-[10px] text-zinc-500">
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] text-zinc-500">
                       <span>Progress</span>
-                      <span>{completedStages} of 3 complete</span>
+                      <span>{completedStages} of 2 complete</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-zinc-200">
                       <div
-                        className="h-full rounded-full bg-zinc-900 transition-all"
-                        style={{ width: `${(completedStages / 3) * 100}%` }}
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{ width: `${(completedStages / 2) * 100}%` }}
                       />
                     </div>
                   </div>
@@ -646,25 +614,6 @@ function Row({
                     onSectionRemark={onSectionRemark}
                   />
                   <StageCard
-                    title="IGM"
-                    section="igm"
-                    value={igmStatus}
-                    options={[
-                      ["pending", "Pending"],
-                      ["posted", "Posted"],
-                      ["inward", "Inward"],
-                    ]}
-                    locked={!canUpdateImportIgm(item)}
-                    lockHint="Complete Movement first"
-                    item={item}
-                    busy={busy}
-                    canAct={canAct}
-                    onUpdate={onUpdate}
-                    onRemark={onRemark}
-                    onSectionRemark={onSectionRemark}
-                    onJobUpdated={onJobUpdated}
-                  />
-                  <StageCard
                     title="DO"
                     section="do"
                     value={doStatus}
@@ -674,7 +623,7 @@ function Row({
                       ["completed", "Completed"],
                     ]}
                     locked={!canUpdateImportDo(item)}
-                    lockHint="Mark IGM Posted or Inward first"
+                    lockHint="Complete Movement first"
                     item={item}
                     busy={busy}
                     canAct={canAct}
@@ -710,7 +659,6 @@ function StageCard({
   busy,
   canAct,
   onUpdate,
-  onRemark,
   onSectionRemark,
   onDoRemark,
   onJobUpdated,
@@ -727,7 +675,7 @@ function StageCard({
   onUpdate: (
     item: FreightForward,
     section: ImportWorkflowSection,
-    status: ImportMovementStatus | ImportIgmStatus | ImportDoStatus,
+    status: ImportMovementStatus | ImportDoStatus,
     doDates?: {
       importDoEmptyValidity: string;
       importDoPostValidity: string;
@@ -741,7 +689,7 @@ function StageCard({
   ) => Promise<void>;
   onSectionRemark?: (
     item: FreightForward,
-    section: "movement" | "igm",
+    section: "movement",
     text: string
   ) => Promise<void>;
   onDoRemark?: (
@@ -751,10 +699,9 @@ function StageCard({
   onJobUpdated?: (item: FreightForward) => void;
 }) {
   const audit = latestAudit(item, section);
-  const stepNumber = section === "movement" ? 1 : section === "igm" ? 2 : 3;
+  const stepNumber = section === "movement" ? 1 : 2;
   const complete =
     (section === "movement" && value === "completed") ||
-    (section === "igm" && (value === "posted" || value === "inward")) ||
     (section === "do" &&
       (value === "received" || value === "eod" || value === "completed"));
   const pending = isImportStagePending(item, section);
@@ -774,7 +721,7 @@ function StageCard({
   const [partySaves, setPartySaves] = useState(0);
   const [doRemarkCategory, setDoRemarkCategory] =
     useState<ImportDoRemarkCategory>("invoice_pending");
-  const igmUsername = parseImportSessionUser()?.username ?? "Unknown";
+  const username = parseImportSessionUser()?.username ?? "Unknown";
 
   useEffect(() => {
     setRemarkDraft(getImportStageRemark(item, section));
@@ -794,7 +741,7 @@ function StageCard({
     setPartySaves((count) => count + 1);
     setDoDateError("");
     try {
-      onJobUpdated?.(await updateImportDoParty(item.id, patch, igmUsername));
+      onJobUpdated?.(await updateImportDoParty(item.id, patch, username));
     } catch (saveError) {
       setDoDateError(
         saveError instanceof Error ? saveError.message : "Unable to save client details."
@@ -832,7 +779,7 @@ function StageCard({
     void onUpdate(
       item,
       section,
-      nextStatus as ImportMovementStatus | ImportIgmStatus | ImportDoStatus
+      nextStatus as ImportMovementStatus | ImportDoStatus
     );
   };
 
@@ -847,11 +794,9 @@ function StageCard({
   const remarkAudit =
     section === "movement"
       ? item.importMovementRemarkAudit
-      : section === "igm"
-        ? item.importIgmRemarkAudit
-        : null;
+      : null;
   const savedRemark = getImportStageRemark(item, section);
-  const showMovementIgmRemark =
+  const showMovementRemark =
     section !== "do" && (pending || (complete && savedRemark.trim()));
 
   return (
@@ -866,30 +811,14 @@ function StageCard({
     >
       <div
         className={`absolute inset-x-0 top-0 h-0.5 ${
-          complete ? "bg-zinc-900" : locked ? "bg-zinc-200" : "bg-zinc-900"
+          complete ? "bg-primary" : locked ? "bg-zinc-200" : "bg-primary"
         }`}
       />
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${
-              complete
-                ? "bg-zinc-900 text-white"
-                : locked
-                  ? "bg-zinc-200 text-zinc-500"
-                  : "bg-zinc-900 text-white"
-            }`}
-          >
-            {complete ? (
-              <Check size={14} strokeWidth={3} />
-            ) : locked ? (
-              <LockKeyhole size={13} />
-            ) : (
-              stepNumber
-            )}
-          </span>
+          <StepBadge step={stepNumber} done={complete} locked={locked} />
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
               Step {stepNumber}
             </p>
             <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
@@ -900,7 +829,7 @@ function StageCard({
           disabled={busy || locked || !canAct}
           onClick={(event) => event.stopPropagation()}
           onChange={(event) => handleStatusChange(event.target.value)}
-          className="max-w-32 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400"
+          className="max-w-32 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-zinc-700 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary-light disabled:bg-zinc-100 disabled:text-zinc-400"
         >
           {options.map(([optionValue, label]) => (
             <option
@@ -915,11 +844,7 @@ function StageCard({
                 (section === "do" &&
                   optionValue === "completed" &&
                   !hasNamedAttachment(item.importDoInvoiceAttachment) &&
-                  value !== "completed") ||
-                (section === "igm" &&
-                  optionValue === "inward" &&
-                  !hasNamedAttachment(item.importIgmAttachment) &&
-                  value !== "inward")
+                  value !== "completed")
               }
             >
               {label}
@@ -927,20 +852,6 @@ function StageCard({
           ))}
         </select>
       </div>
-
-      {section === "igm" && !locked && (
-        <div className="mt-3" onClick={(event) => event.stopPropagation()}>
-          <ImportNamedFileField
-            item={item}
-            field="importIgmAttachment"
-            label="IGM attachment"
-            folder="import/igm"
-            username={igmUsername}
-            disabled={busy || !canAct}
-            onUpdated={(updated) => onJobUpdated?.(updated)}
-          />
-        </div>
-      )}
 
       {section === "do" && !locked && (
         <div
@@ -957,7 +868,7 @@ function StageCard({
                 setPostValidity(event.target.value);
                 setDoDateError("");
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <label className="block text-xs">
@@ -970,7 +881,7 @@ function StageCard({
                 setEmptyValidity(event.target.value);
                 setDoDateError("");
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <label className="block text-xs">
@@ -982,7 +893,7 @@ function StageCard({
                 if (!item.id) return;
                 void saveDoParty({ name: event.target.value });
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <label className="block text-xs">
@@ -994,7 +905,7 @@ function StageCard({
                 if (!item.id) return;
                 void saveDoParty({ number: event.target.value });
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <label className="block text-xs sm:col-span-2">
@@ -1006,7 +917,7 @@ function StageCard({
                 if (!item.id) return;
                 void saveDoParty({ address: event.target.value });
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <label className="block text-xs sm:col-span-2">
@@ -1018,7 +929,7 @@ function StageCard({
                 setPlaceOfDelivery(event.target.value);
                 setDoDateError("");
               }}
-              className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
             />
           </label>
           <ImportNamedFileField
@@ -1026,7 +937,7 @@ function StageCard({
             field="importDoPortAttachment"
             label="Port attachment"
             folder="import/do"
-            username={igmUsername}
+            username={username}
             disabled={busy || complete || !canAct}
             onUpdated={(updated) => onJobUpdated?.(updated)}
           />
@@ -1035,7 +946,7 @@ function StageCard({
             field="importDoEmptyAttachment"
             label="Empty attachment"
             folder="import/do"
-            username={igmUsername}
+            username={username}
             disabled={busy || complete || !canAct}
             onUpdated={(updated) => onJobUpdated?.(updated)}
           />
@@ -1045,18 +956,18 @@ function StageCard({
               field="importDoInvoiceAttachment"
               label="DO invoice"
               folder="import/do"
-              username={igmUsername}
+              username={username}
               disabled={busy || !canAct}
               onUpdated={(updated) => onJobUpdated?.(updated)}
             />
           </div>
           {partySaves > 0 && (
-            <p className="text-[11px] text-zinc-500 sm:col-span-2">
+            <p className="text-[12px] text-zinc-500 sm:col-span-2">
               <BusyLabel>Saving client details…</BusyLabel>
             </p>
           )}
           {doDateError && (
-            <p className="sm:col-span-2 text-[11px] text-red-500">{doDateError}</p>
+            <p className="sm:col-span-2 text-[12px] text-red-500">{doDateError}</p>
           )}
         </div>
       )}
@@ -1084,7 +995,7 @@ function StageCard({
         </div>
       )}
 
-      {(section === "movement" || section === "igm") && (
+      {section === "movement" && (
         <ImportSectionRemarks
           remarks={[
             ...(savedRemark.trim()
@@ -1096,9 +1007,7 @@ function StageCard({
                   },
                 ]
               : []),
-            ...((section === "movement"
-              ? item.importMovementRemarks
-              : item.importIgmRemarks) ?? []),
+            ...(item.importMovementRemarks ?? []),
           ]}
           busy={busy}
           canAct={canAct && !locked}
@@ -1111,7 +1020,7 @@ function StageCard({
           className="mt-3 space-y-2"
           onClick={(event) => event.stopPropagation()}
         >
-          <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+          <label className="block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
             Remarks
           </label>
           <div className="flex gap-2">
@@ -1121,7 +1030,7 @@ function StageCard({
               onChange={(event) =>
                 setDoRemarkCategory(event.target.value as ImportDoRemarkCategory)
               }
-              className="min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 py-1.5 text-[11px] outline-none focus:border-zinc-500"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-[12px] outline-none focus:border-primary"
             >
               {IMPORT_DO_REMARK_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -1134,7 +1043,7 @@ function StageCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void onDoRemark?.(item, doRemarkCategory)}
-                className="rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                className="rounded-lg bg-primary px-2.5 text-[12px] font-semibold text-white disabled:opacity-40"
               >
                 +
               </button>
@@ -1142,12 +1051,12 @@ function StageCard({
           </div>
           <div className="space-y-2">
             {(item.importDoRemarks ?? []).length === 0 ? (
-              <p className="text-[11px] text-zinc-400">No DO remarks yet.</p>
+              <p className="text-[12px] text-zinc-400">No DO remarks yet.</p>
             ) : (
               (item.importDoRemarks ?? []).map((entry, index) => (
                 <div
                   key={`${entry.category}-${index}`}
-                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[11px]"
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[12px]"
                 >
                   <p className="font-medium text-zinc-800">{entry.label}</p>
                   <p className="mt-0.5 text-zinc-500">
@@ -1160,7 +1069,7 @@ function StageCard({
         </div>
       )}
 
-      <div className="mt-4 border-t border-zinc-200/70 pt-3 text-[11px] text-zinc-500">
+      <div className="mt-4 border-t border-zinc-200/70 pt-3 text-[12px] text-zinc-500">
         {locked ? (
           <p className="flex items-center gap-1.5 font-medium text-zinc-500">
             <LockKeyhole size={12} />

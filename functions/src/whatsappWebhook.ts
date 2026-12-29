@@ -9,7 +9,10 @@
  * Params (functions/.env):
  *   WHATSAPP_ENV               dev (default) or prod: which data messages update
  *   WHATSAPP_NUMBER            number that receives the messages
- *   WHATSAPP_ALLOWED_SENDERS   comma-separated mobiles; empty = nobody
+ *   WHATSAPP_ALLOWED_SENDERS   senders until an admin saves a list (see whatsappSenders.ts)
+ *
+ * When every container has its truck, the message also completes Transport, or
+ * leaves importTransportByWhatsapp so that completing Z type BE does it.
  *
  * Every text message is logged in whatsappMessages/{messageId} with its result.
  * The log also makes Meta's repeat deliveries harmless.
@@ -21,20 +24,22 @@ import { onRequest } from "firebase-functions/v2/https";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { normalizeMobile } from "./mobile";
 import {
+  acceptsMessage,
   buildTruckPatch,
   isImportJob,
   jobHasContainer,
   parseTruckMessage,
+  trucksReady,
+  WHATSAPP_USER,
   type ParseFailure,
   type TruckJob,
   type TruckMessage,
 } from "./truckMessage";
+import { allowedSenders, whatsappEnv } from "./whatsappSenders";
 
 const WHATSAPP_APP_SECRET = defineSecret("WHATSAPP_APP_SECRET");
 const WHATSAPP_VERIFY_TOKEN = defineSecret("WHATSAPP_VERIFY_TOKEN");
-const WHATSAPP_ENV = defineString("WHATSAPP_ENV", { default: "dev" });
 const WHATSAPP_NUMBER = defineString("WHATSAPP_NUMBER", { default: "919280077166" });
-const WHATSAPP_ALLOWED_SENDERS = defineString("WHATSAPP_ALLOWED_SENDERS", { default: "" });
 
 /** Jobs untouched for longer than this are not considered. */
 const JOB_LOOKBACK_DAYS = 180;
@@ -72,12 +77,6 @@ type WebhookBody = {
 const db = () => getFirestore();
 const col = (env: Env, name: string) => db().collection(env === "dev" ? `dev_${name}` : name);
 
-function currentEnv(): Env {
-  const env = WHATSAPP_ENV.value().trim();
-  if (env === "dev" || env === "prod") return env;
-  throw new Error(`WHATSAPP_ENV must be "dev" or "prod", not "${env}".`);
-}
-
 function safeEqual(a: string, b: string) {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
@@ -95,14 +94,9 @@ function receiverDigits(value: string | undefined) {
   return (normalizeMobile(value) ?? value ?? "").replace(/\D/g, "");
 }
 
-function isAllowedSender(from: string | undefined) {
+async function isAllowedSender(env: Env, from: string | undefined) {
   const sender = normalizeMobile(from);
-  return (
-    sender !== null &&
-    WHATSAPP_ALLOWED_SENDERS.value()
-      .split(",")
-      .some((entry) => normalizeMobile(entry) === sender)
-  );
+  return sender !== null && (await allowedSenders(env)).numbers.includes(sender);
 }
 
 /**
@@ -122,7 +116,11 @@ async function findJob(
       "jobNumber",
       "useForImport",
       "isDeleted",
-      "importTransportCompleted"
+      "importTransportCompleted",
+      "importTransportCompleteAudit",
+      "importBoeOutDutyStatus",
+      "importBoeOutVehicleChanged",
+      "importBoeOutCompleted"
     )
     .get();
   const jobs = snap.docs.filter((docSnap) => {
@@ -132,6 +130,9 @@ async function findJob(
   const open = jobs.filter((docSnap) => docSnap.get("importTransportCompleted") !== true);
   if (open.length === 1) return { id: open[0].id };
   if (open.length > 1) return { result: "multiple_jobs" };
+  // No open job: this may correct the message that completed one.
+  const recent = jobs.filter((docSnap) => acceptsMessage(docSnap.data() as TruckJob, Date.now()));
+  if (recent.length === 1) return { id: recent[0].id };
   return { result: jobs.length ? "transport_completed" : "job_not_found" };
 }
 
@@ -145,7 +146,7 @@ async function handleMessage(env: Env, message: IncomingMessage) {
   let jobId: string | undefined;
   let result: Result | undefined;
 
-  if (!isAllowedSender(message.from)) {
+  if (!(await isAllowedSender(env, message.from))) {
     result = "sender_not_allowed";
   } else {
     const parse = parseTruckMessage(text);
@@ -163,6 +164,7 @@ async function handleMessage(env: Env, message: IncomingMessage) {
     if ((await tx.get(logRef)).exists) return "duplicate";
     let final = result;
     let truckIndex: number | undefined;
+    let completed = false;
 
     if (!final && parsed && jobId) {
       const jobRef = col(env, "freightForward").doc(jobId);
@@ -173,16 +175,30 @@ async function handleMessage(env: Env, message: IncomingMessage) {
           : null;
       if (!job || !patch) {
         final = "job_not_found";
-      } else if (job.importTransportCompleted === true) {
+      } else if (!acceptsMessage(job, Date.now())) {
         final = "transport_completed";
       } else {
         final = "applied";
         truckIndex = patch.truckIndex;
+        completed =
+          job.importTransportCompleted !== true &&
+          job.importBoeInCompleted === true &&
+          trucksReady(patch.fields.importTruckDetails);
         tx.update(jobRef, {
           ...patch.fields,
           importScanningResult:
             patch.fields.importTruckDetails[0].importScanningResult ?? FieldValue.delete(),
-          updatedBy: "WhatsApp",
+          importTransportByWhatsapp: true,
+          ...(completed
+            ? {
+                importTransportCompleted: true,
+                importTransportCompleteAudit: {
+                  updatedBy: WHATSAPP_USER,
+                  updatedAt: Timestamp.now(),
+                },
+              }
+            : {}),
+          updatedBy: WHATSAPP_USER,
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
@@ -197,6 +213,7 @@ async function handleMessage(env: Env, message: IncomingMessage) {
       parsed: parsed ?? null,
       jobId: jobId ?? null,
       truckIndex: truckIndex ?? null,
+      transportCompleted: completed,
     });
     return final;
   });
@@ -227,7 +244,7 @@ export const whatsappWebhook = onRequest(
     }
 
     try {
-      const env = currentEnv();
+      const env = whatsappEnv();
       const number = receiverDigits(WHATSAPP_NUMBER.value());
       for (const entry of (req.body as WebhookBody)?.entry ?? []) {
         for (const change of entry.changes ?? []) {

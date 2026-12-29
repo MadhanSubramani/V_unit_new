@@ -33,6 +33,7 @@ export function buildTransportReportRows(
       Client: item.clientName ?? "",
       Location: resolveImportLocationCode(item, cfsList, sezList),
       Vessel: item.vesselName ?? "",
+      "Voy No": item.voyageNo ?? "",
       ETA: item.eta ?? "",
       MBL: item.mbl ?? "",
     };
@@ -64,7 +65,8 @@ export function buildTransportReportRows(
         "Driver Name": truck.importDriverName ?? "",
         "Driver Phone": truck.importDriverPhone ?? "",
         Status: truck.importTruckStash ? "Yes" : trucks.length ? "No" : "",
-        Scanning: truck.importScanningEnabled ? "Yes" : trucks.length ? "No" : "",
+        // No longer entered; kept for older jobs.
+        Scanning: truck.importScanningEnabled ? "Yes" : "",
         "Scanning Result": SCAN_RESULT[truck.importScanningResult ?? ""] ?? "",
         ...tracking,
         "Vehicle Changed": changed ? "Yes" : "No",
