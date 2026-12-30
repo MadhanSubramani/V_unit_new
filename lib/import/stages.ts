@@ -8,6 +8,7 @@ import {
   isImportBoeOutDispatched,
 } from "@/lib/import/boeOutWorkflow";
 import { isImportAccountsCompleted } from "@/lib/import/accountsWorkflow";
+import { isImportBookingCreated } from "@/lib/import/bookingWorkflow";
 
 export type ImportStageKey =
   | "liner"
@@ -58,6 +59,7 @@ export function getNextImportStage(item: FreightForward) {
 
 /** Is this job finished from the point of view of one Import page? */
 export function isImportModuleDone(item: FreightForward, module: ImportModuleKey) {
+  if (module === "bookings") return isImportBookingCreated(item);
   const stage = IMPORT_STAGES.find((entry) => entry.key === module);
   return stage ? stage.isDone(item) : isImportAccountsCompleted(item);
 }

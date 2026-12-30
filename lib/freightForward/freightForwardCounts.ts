@@ -15,8 +15,6 @@ import {
 import { FreightForward } from "@/types/freightForward";
 import {
   getNext7DayEtaRange,
-  hasStatusInTimeline,
-  isStatusPending,
   matchesBalanceCard,
 } from "@/lib/freightForward/statusBalance";
 import {
@@ -40,9 +38,6 @@ const COUNT_KEYS: FreightForwardCountsKey[] = [
   "splitManifest",
   "completedCount",
   "incompleteCount",
-  "pendingBilling",
-  "pendingReceivable",
-  "pendingPayable",
 ];
 
 /** @deprecated Counters are auto-used when the stats doc exists; flag kept for compatibility. */
@@ -58,9 +53,6 @@ function zeroContributions(): Record<FreightForwardCountsKey, number> {
     splitManifest: 0,
     completedCount: 0,
     incompleteCount: 0,
-    pendingBilling: 0,
-    pendingReceivable: 0,
-    pendingPayable: 0,
   };
 }
 
@@ -72,18 +64,15 @@ export function freightForwardRecordContributions(
     return zeroContributions();
   }
 
-  const completed = hasStatusInTimeline(item, "completed");
+  const completed = matchesBalanceCard(item, "completed");
 
   return {
-    inProcess: item.status === "in_process" ? 1 : 0,
+    inProcess: matchesBalanceCard(item, "inProcess") ? 1 : 0,
     next7Days: matchesBalanceCard(item, "next7Days") ? 1 : 0,
     movement: matchesBalanceCard(item, "momentum") ? 1 : 0,
     splitManifest: matchesBalanceCard(item, "split_manifest") ? 1 : 0,
     completedCount: completed ? 1 : 0,
     incompleteCount: completed ? 0 : 1,
-    pendingBilling: isStatusPending(item, "billing") ? 1 : 0,
-    pendingReceivable: isStatusPending(item, "receivable") ? 1 : 0,
-    pendingPayable: isStatusPending(item, "payable") ? 1 : 0,
   };
 }
 

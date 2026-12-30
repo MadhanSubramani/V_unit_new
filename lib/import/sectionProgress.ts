@@ -25,6 +25,7 @@ import {
   getImportTruckDetails,
   isImportTransportCompleted,
 } from "@/lib/import/transportWorkflow";
+import { getContainerTracking } from "@/lib/import/portTracking";
 import {
   getImportAccountsBillingStatus,
   // getImportAccountsPaymentStatus, (payment removed from Accounts)
@@ -250,17 +251,15 @@ function transportDetails(item: FreightForward): ImportProgressDetail[] {
       );
     }
   });
+  const containers = getContainerTracking(item);
+  containers.forEach((row) => {
+    const suffix = containers.length > 1 && row.containerNumber ? ` (${row.containerNumber})` : "";
+    rows.push(
+      detail(`Port direction${suffix}`, pretty(row.portDirection), row.portDirectionAudit),
+      detail(`CFS / FTWZ${suffix}`, pretty(row.cfsReached), row.cfsReachedAudit)
+    );
+  });
   rows.push(
-    detail(
-      "Port direction",
-      pretty(item.importPortDirection),
-      item.importPortDirectionAudit
-    ),
-    detail(
-      "CFS / FTWZ",
-      pretty(item.importCfsReached),
-      item.importCfsReachedAudit
-    ),
     detail(
       "Transport",
       isImportTransportCompleted(item) ? "Completed" : "Pending",

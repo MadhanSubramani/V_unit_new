@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { createUser, getUsers, deleteUserData, updateUserData, User } from "@/lib/auth";
-import { APP_MODULE_OPTIONS, IMPORT_MODULE_OPTIONS } from "@/types/importRoles";
+import { APP_MODULE_OPTIONS, BOOKING_TAB_OPTIONS, IMPORT_MODULE_OPTIONS } from "@/types/importRoles";
 import type {
     AppModuleKey,
+    BookingTabKey,
     ImportModuleKey,
     ModuleAccessKey,
     ModuleAccessLevel,
@@ -16,8 +17,10 @@ import { getSezList } from "@/lib/sez/sez";
 import { Sez } from "@/types/sez";
 import { Eye, EyeOff, Plus, UserCog } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
+import IcegateUpdate from "@/components/admin/IcegateUpdate";
 import WhatsappNumbers from "@/components/admin/WhatsappNumbers";
 import { formatMobile, normalizeMobile } from "@/lib/mobile";
+import { BOOKINGS_ENABLED } from "@/lib/import/bookingWorkflow";
 import { BusyLabel, ProgressBar, TableSkeleton } from "@/components/shared/Loader";
 import ActionMenu from "@/components/shared/ActionMenu";
 import { TOOLBAR_FIELD_CLASS } from "@/components/shared/ColumnsMenu";
@@ -155,6 +158,16 @@ export default function UsersPage() {
 
     const moduleLevel = (key: ModuleAccessKey): ModuleAccessLevel =>
         form.moduleAccess?.[key] === "view" ? "view" : "edit";
+
+    /** Having a level is what opens these tabs, so ticking one gives it a level. */
+    const toggleBookingTab = (tab: BookingTabKey) => {
+        setForm((current) => ({
+            ...current,
+            moduleAccess: current.moduleAccess?.[tab]
+                ? withoutAccessLevel(current.moduleAccess, tab)
+                : { ...(current.moduleAccess ?? {}), [tab]: "edit" },
+        }));
+    };
 
     const toggleImportRole = (role: ImportModuleKey) => {
         setForm((current) => {
@@ -489,6 +502,7 @@ export default function UsersPage() {
                 />
 
                 <WhatsappNumbers />
+                <IcegateUpdate />
             </div>
 
             {drawerOpen && (
@@ -649,7 +663,9 @@ export default function UsersPage() {
                                   Import
                               </p>
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                  {IMPORT_MODULE_OPTIONS.map((option) => {
+                                  {IMPORT_MODULE_OPTIONS.filter(
+                                      (option) => option.value !== "bookings" || BOOKINGS_ENABLED
+                                  ).map((option) => {
                                       const checked = (form.importRoles ?? []).includes(option.value);
                                       return (
                                           <ModuleAccessOption
@@ -663,6 +679,28 @@ export default function UsersPage() {
                                       );
                                   })}
                               </div>
+                              {BOOKINGS_ENABLED && (
+                                  <div className="mt-3">
+                                      <p className="text-[11px] font-semibold text-zinc-700">
+                                          Import – Bookings
+                                      </p>
+                                      <p className="mb-1 text-[11px] text-zinc-500">
+                                          Driver salaries and loans. Only admins and users ticked here can open these tabs.
+                                      </p>
+                                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                          {BOOKING_TAB_OPTIONS.map((option) => (
+                                              <ModuleAccessOption
+                                                  key={option.value}
+                                                  label={option.label}
+                                                  checked={!!form.moduleAccess?.[option.value]}
+                                                  level={moduleLevel(option.value)}
+                                                  onToggle={() => toggleBookingTab(option.value)}
+                                                  onLevelChange={(level) => setModuleLevel(option.value, level)}
+                                              />
+                                          ))}
+                                      </div>
+                                  </div>
+                              )}
                               <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-2 text-[12px] text-zinc-700">
                                   <input
                                       type="checkbox"

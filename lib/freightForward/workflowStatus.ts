@@ -1,9 +1,14 @@
 import {
   FREIGHT_FORWARD_STATUSES,
+  FreightForward,
   FreightForwardStatus,
   StatusTimeline,
 } from "@/types/freightForward";
 
+/**
+ * Steps shown for a job. Billing, Receivable and Payable are no longer used;
+ * older jobs still have them in their timeline.
+ */
 export const WORKFLOW_STEPS: {
   key: FreightForwardStatus;
   label: string;
@@ -11,9 +16,6 @@ export const WORKFLOW_STEPS: {
   { key: "in_process", label: "In Process" },
   { key: "momentum", label: "Movement" },
   { key: "split_manifest", label: "Split Manifest" },
-  { key: "billing", label: "Billing" },
-  { key: "receivable", label: "Receivable" },
-  { key: "payable", label: "Payable" },
   { key: "completed", label: "Completed" },
 ];
 
@@ -31,47 +33,37 @@ export function statusLabel(status: FreightForwardStatus) {
   );
 }
 
-/** Timeline-only labels (status values unchanged in Firestore). */
-export function timelineStepLabel(status: FreightForwardStatus) {
-  if (status === "receivable") return "Received";
-  if (status === "payable") return "Paid";
-  return statusLabel(status);
-}
-
-export function getMissingPrerequisites(
-  target: FreightForwardStatus,
-  timeline?: StatusTimeline[]
-) {
+/**
+ * A job is completed once Movement and Split Manifest are done (In Process is
+ * done when the job is created). Nobody sets it by hand; the "completed" entry
+ * of older jobs still counts.
+ */
+export function isWorkflowCompleted(timeline?: StatusTimeline[]) {
   const visited = getVisitedStatuses(timeline);
-  const targetIndex = WORKFLOW_STEPS.findIndex((step) => step.key === target);
-  if (targetIndex <= 0) return [];
-
-  return WORKFLOW_STEPS.slice(0, targetIndex)
-    .map((step) => step.key)
-    .filter((status) => !visited.has(status));
+  return visited.has("completed") || (visited.has("momentum") && visited.has("split_manifest"));
 }
 
-export function canUpdateToStatus(
-  target: FreightForwardStatus,
-  timeline?: StatusTimeline[]
-) {
-  if (target !== "completed") return true;
-  return getMissingPrerequisites(target, timeline).length === 0;
+/** Entry that completed the job: the later of Movement and Split Manifest. */
+export function getCompletionEntry(timeline?: StatusTimeline[]) {
+  if (!isWorkflowCompleted(timeline)) return undefined;
+  const last = (statuses: string[]) =>
+    (timeline ?? []).filter((entry) => statuses.includes(entry.status)).at(-1);
+  return last(["completed"]) ?? last(["momentum", "split_manifest"]);
 }
 
+/** Status of a job, whatever older or no longer used status is stored on it. */
+export function getCurrentFreightStatus(
+  item: Pick<FreightForward, "status" | "statusTimeline">
+): FreightForwardStatus {
+  if (isWorkflowCompleted(item.statusTimeline)) return "completed";
+  if (WORKFLOW_STEPS.some((step) => step.key === item.status)) return item.status;
+  const visited = getVisitedStatuses(item.statusTimeline);
+  return WORKFLOW_STEPS.filter((step) => visited.has(step.key)).at(-1)?.key ?? "in_process";
+}
+
+/** Admins and operations users update the steps; Completed follows by itself. */
 function getRoleCandidates(role: string): FreightForwardStatus[] {
-  if (role === "admin") {
-    return WORKFLOW_STEPS.map((step) => step.key).filter(
-      (status) => status !== "in_process"
-    );
-  }
-  if (role === "user") {
-    return ["momentum", "split_manifest", "completed"];
-  }
-  if (role === "accountant") {
-    return ["billing", "receivable", "payable", "completed"];
-  }
-  return [];
+  return role === "admin" || role === "user" ? ["momentum", "split_manifest"] : [];
 }
 
 export type StatusDropdownOption = {
@@ -89,20 +81,8 @@ export function getStatusDropdownOptions(
   return getRoleCandidates(role).map((status) => ({
     value: status,
     label: statusLabel(status),
-    disabled:
-      visited.has(status) ||
-      !canUpdateToStatus(status, timeline),
+    disabled: visited.has(status),
   }));
-}
-
-/** @deprecated use getStatusDropdownOptions */
-export function getJumpOptions(
-  role: string,
-  timeline?: StatusTimeline[]
-): FreightForwardStatus[] {
-  return getStatusDropdownOptions(role, timeline)
-    .filter((option) => !option.disabled)
-    .map((option) => option.value);
 }
 
 export function getNextAllowedStatus(
@@ -115,7 +95,7 @@ export function getNextAllowedStatus(
 
   for (let index = currentIndex + 1; index < WORKFLOW_STEPS.length; index++) {
     const candidate = WORKFLOW_STEPS[index].key;
-    if (!visited.has(candidate) && canUpdateToStatus(candidate, timeline)) {
+    if (candidate !== "completed" && !visited.has(candidate)) {
       return candidate;
     }
   }
@@ -123,15 +103,10 @@ export function getNextAllowedStatus(
   return null;
 }
 
-/** List/table badge: In Process until a stage is completed; then the next pending stage. */
+/** List/table badge: In Process until a step is done; then the next open step. */
 export function getFreightListStatusLabel(timeline?: StatusTimeline[]) {
+  if (isWorkflowCompleted(timeline)) return "Completed";
   const visited = getVisitedStatuses(timeline);
-  let furthestIndex = -1;
-  for (let index = 0; index < WORKFLOW_STEPS.length; index++) {
-    if (visited.has(WORKFLOW_STEPS[index].key)) furthestIndex = index;
-  }
-
-  if (furthestIndex <= 0) return "In Process";
-  if (furthestIndex >= WORKFLOW_STEPS.length - 1) return "Completed";
-  return timelineStepLabel(WORKFLOW_STEPS[furthestIndex + 1].key);
+  if (!visited.has("momentum") && !visited.has("split_manifest")) return "In Process";
+  return statusLabel(visited.has("momentum") ? "split_manifest" : "momentum");
 }

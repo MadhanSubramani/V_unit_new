@@ -7,9 +7,6 @@ export interface FreightForwardCounts {
   splitManifest: number;
   completedCount: number;
   incompleteCount: number;
-  pendingBilling: number;
-  pendingReceivable: number;
-  pendingPayable: number;
   updatedAt?: Timestamp;
 }
 

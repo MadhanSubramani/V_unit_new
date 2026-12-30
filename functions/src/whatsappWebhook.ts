@@ -14,6 +14,11 @@
  * When every container has its truck, the message also completes Transport, or
  * leaves importTransportByWhatsapp so that completing Z type BE does it.
  *
+ * A truck without a pickup date gets the day the message was sent.
+ *
+ * A route through CCTL, CITPL, Ennore or Kattupalli also starts the port out lookup
+ * (portOutTracking.ts).
+ *
  * Every text message is logged in whatsappMessages/{messageId} with its result.
  * The log also makes Meta's repeat deliveries harmless.
  */
@@ -35,6 +40,7 @@ import {
   type TruckJob,
   type TruckMessage,
 } from "./truckMessage";
+import { waitingForPortOut } from "./portTracking";
 import { allowedSenders, whatsappEnv } from "./whatsappSenders";
 
 const WHATSAPP_APP_SECRET = defineSecret("WHATSAPP_APP_SECRET");
@@ -136,6 +142,12 @@ async function findJob(
   return { result: jobs.length ? "transport_completed" : "job_not_found" };
 }
 
+/** Day a message was sent, in India: YYYY-MM-DD. */
+function sentOn(message: IncomingMessage) {
+  const millis = Number(message.timestamp) * 1000 || Date.now();
+  return new Date(millis + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 async function handleMessage(env: Env, message: IncomingMessage) {
   const text = message.text?.body ?? "";
   // Message ids are base64 and may contain "/", which a document id cannot.
@@ -171,7 +183,7 @@ async function handleMessage(env: Env, message: IncomingMessage) {
       const job = (await tx.get(jobRef)).data() as TruckJob | undefined;
       const patch =
         job && isImportJob(job) && jobHasContainer(job, parsed.containerNumber)
-          ? buildTruckPatch(job, parsed)
+          ? buildTruckPatch(job, parsed, sentOn(message))
           : null;
       if (!job || !patch) {
         final = "job_not_found";
@@ -189,6 +201,9 @@ async function handleMessage(env: Env, message: IncomingMessage) {
           importScanningResult:
             patch.fields.importTruckDetails[0].importScanningResult ?? FieldValue.delete(),
           importTransportByWhatsapp: true,
+          ...(!job.importPortTrackingSince && waitingForPortOut({ ...job, ...patch.fields }).length
+            ? { importPortTrackingSince: Timestamp.now() }
+            : {}),
           ...(completed
             ? {
                 importTransportCompleted: true,

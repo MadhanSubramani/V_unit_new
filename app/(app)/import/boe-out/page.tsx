@@ -564,7 +564,7 @@ function BoeOutExpansion({
               {getImportJobNo(item) || "Import"} — EZ ref, inward OOC, T type & duty
             </h3>
             <p className="mt-1 text-[12px] text-zinc-500">
-              Z EZ {item.ezRefNumber || "—"} · {item.ezDate || "—"}
+              Z EZ {item.ezRefNumber || "—"}
             </p>
           </div>
           {isAdmin && (tTypeCompleted || dispatched) && (
@@ -589,8 +589,8 @@ function BoeOutExpansion({
           type="t"
           busy={busy}
           canAct={canAct}
-          onSave={(number, date) =>
-            void run(() => updateImportEzRef(item.id!, "t", number, date, username))
+          onSave={(number) =>
+            void run(() => updateImportEzRef(item.id!, "t", number, username))
           }
         />
 

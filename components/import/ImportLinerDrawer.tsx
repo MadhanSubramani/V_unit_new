@@ -88,7 +88,6 @@ const SCANNED_FIELDS = new Set([
   "blType",
   "tradeTerms",
   "vesselName",
-  "voyageNo",
   "eta",
   "consignmentName",
   "descriptionOfGoods",
@@ -105,7 +104,6 @@ const emptyForm = (): Partial<FreightForwardFormData> => ({
   loadType: "lcl",
   hblEntries: [],
   vesselName: "",
-  voyageNo: "",
   eta: "",
   locationType: "cfs",
   cfs: "",
@@ -419,7 +417,7 @@ export default function ImportLinerDrawer({
         ...(form as FreightForwardFormData),
         consignmentName: form.consignmentName!.trim(),
         mbl: form.mbl!.trim(),
-        voyageNo: form.voyageNo?.trim() ?? "",
+        vesselName: form.vesselName?.trim() ?? "",
         ...hblPayload,
         shipmentMode: getShipmentMode(form),
         loadType: getLoadType(form),
@@ -460,7 +458,6 @@ export default function ImportLinerDrawer({
               mbl: payload.mbl,
               hblNumbers: hblDrafts.map((item) => item.number),
               vesselName: payload.vesselName ?? "",
-              voyageNo: payload.voyageNo ?? "",
             };
         void learnFromJob(scan, saved, learnedBy).catch((error) =>
           console.error("learnFromJob", error)
@@ -607,27 +604,16 @@ export default function ImportLinerDrawer({
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-zinc-700">Vessel</span>
-                <ConfigTypeahead
-                  value={form.vesselName ?? ""}
-                  options={vesselOptions.map((item) => item.value)}
-                  onChange={(value) => setForm({ ...form, vesselName: value })}
-                  placeholder="Type vessel name"
-                  className={fieldClass("vesselName")}
-                />
-              </label>
-              <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-zinc-700">Voy No</span>
-                <input
-                  value={form.voyageNo ?? ""}
-                  onChange={(e) => setForm({ ...form, voyageNo: e.target.value.toUpperCase() })}
-                  placeholder="e.g. W048"
-                  className={fieldClass("voyageNo")}
-                />
-              </label>
-            </div>
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-zinc-700">Vessel / Voy No</span>
+              <ConfigTypeahead
+                value={form.vesselName ?? ""}
+                options={vesselOptions.map((item) => item.value)}
+                onChange={(value) => setForm({ ...form, vesselName: value })}
+                placeholder="e.g. SNL HAIKOU 2610W"
+                className={fieldClass("vesselName")}
+              />
+            </label>
 
             <label className="block space-y-1.5 text-xs">
               <span className="font-medium text-zinc-700">

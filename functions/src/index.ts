@@ -13,6 +13,7 @@ import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore, type DocumentSnapshot } from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
+import { ICEGATE_RUN_OPTIONS, forceIcegateUpdate, icegateEnv } from "./icegateInbox";
 import { loginEmailFor, type AuthEnv } from "./loginEmail";
 import { normalizeMobile } from "./mobile";
 import { MAX_SENDERS, allowedSenders, saveAllowedSenders, whatsappEnv } from "./whatsappSenders";
@@ -20,6 +21,7 @@ import { MAX_SENDERS, allowedSenders, saveAllowedSenders, whatsappEnv } from "./
 export { sendAccountsMail } from "./accountsMail";
 export { whatsappWebhook } from "./whatsappWebhook";
 export { icegateInbox } from "./icegateInbox";
+export { portOutTracking } from "./portOutTracking";
 
 initializeApp();
 setGlobalOptions({ region: "us-central1", maxInstances: 5 });
@@ -388,6 +390,25 @@ export const adminWhatsappSenders = onCall(async (request) => {
     // The webhook updates only one set of data; the other site's list is not used.
     inUse: whatsappEnv() === env,
   };
+});
+
+/**
+ * "Update now" on the Users page: tries every waiting ICEGATE mail at once, instead
+ * of when its job is next saved or its daily try comes.
+ */
+export const adminIcegateUpdate = onCall(ICEGATE_RUN_OPTIONS, async (request) => {
+  const env = parseEnv(request.data?.env);
+  if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+  if (!isAdminCaller(request, env)) {
+    throw new HttpsError("permission-denied", "Only admins can update from ICEGATE mails.");
+  }
+  // The mails update only the data of ICEGATE_ENV. For now the button on the dev site
+  // updates live data too, on purpose; the page says so.
+  if (env === "prod" && icegateEnv() !== "prod") {
+    throw new HttpsError("failed-precondition", "ICEGATE mails do not update the live site at the moment.");
+  }
+  const { userId, env: userEnv } = request.auth.token;
+  return forceIcegateUpdate(`${userEnv}:${userId ?? ""}`);
 });
 
 /**

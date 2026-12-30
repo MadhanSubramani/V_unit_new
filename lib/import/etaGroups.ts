@@ -25,6 +25,12 @@ export function daysUntilEta(eta?: string | null, now = new Date()) {
   return Math.round((date.getTime() - today.getTime()) / DAY_MS);
 }
 
+/** Today as YYYY-MM-DD, on the clock of this computer. */
+export function localDay(now = new Date()) {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** 2026-12-28 → 28 Dec 2026; anything that is not a date is shown as typed. */

@@ -54,5 +54,7 @@ export const cacheKeys = {
   kyc: "lookup:kyc",
   cfs: "lookup:cfs",
   sez: "lookup:sez",
+  drivers: "lookup:drivers",
+  vehicles: "lookup:vehicles",
   config: (category: string) => `lookup:config:${category}`,
 } as const;

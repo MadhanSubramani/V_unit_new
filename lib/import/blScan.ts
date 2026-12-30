@@ -1,5 +1,6 @@
 import { getCfsList } from "@/lib/cfs/cfs";
 import { getConfigByCategory } from "@/lib/configurations/configurations";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import { extractReadings } from "@/lib/import/blReader/extract";
 import { getLearnedFormats, saveLearnedFormat } from "@/lib/import/blReader/formatStore";
 import type { Page } from "@/lib/import/blReader/layout";
@@ -11,6 +12,7 @@ import {
   OWN_COMPANY_ONLY,
   parseBl,
 } from "@/lib/import/blReader/parse";
+import { cleanVessel, voyageAfterVessel } from "@/lib/import/blReader/parse";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { getSezList } from "@/lib/sez/sez";
 import type { FreightContainer, FreightForwardFormData } from "@/types/freightForward";
@@ -56,7 +58,19 @@ export async function scanBl(file: File): Promise<BlScan> {
     throw new Error("No text could be read from this file.");
   }
   const results = readings.map((pages) => parseBl(pages, masters, formats, file.name));
-  return { result: results.reduce((a, b) => mergeReadings(a, b, masters.vessels)), pages: readings[0] };
+  const result = results.reduce((a, b) => mergeReadings(a, b, masters.vessels));
+  // The forms keep both in one field: "SNL HAIKOU 2610W".
+  if (result.vesselName) result.vesselName = formatVesselVoyage(result);
+  return { result, pages: readings[0] };
+}
+
+/** The vessel field back in its two parts, as they may be printed in separate boxes. */
+function splitVessel(text: string, voyageNo: string) {
+  const value = text.trim();
+  if (voyageNo && value.toUpperCase().endsWith(` ${voyageNo}`)) {
+    return { vesselName: value.slice(0, -voyageNo.length - 1).trim(), voyageNo };
+  }
+  return { vesselName: cleanVessel(value) || value, voyageNo: voyageAfterVessel(value) };
 }
 
 /**
@@ -68,7 +82,11 @@ export async function learnFromJob(
   saved: Parameters<typeof learnFormat>[1],
   username: string
 ) {
-  const format = learnFormat(pages, saved, result);
+  const format = learnFormat(
+    pages,
+    { ...saved, ...splitVessel(saved.vesselName, result.voyageNo) },
+    { ...result, ...splitVessel(result.vesselName, result.voyageNo) }
+  );
   if (format) await saveLearnedFormat(format, username);
 }
 
@@ -78,8 +96,7 @@ const TEXT_FIELDS = [
   ["mbl", "MBL"],
   ["blType", "BL type"],
   ["tradeTerms", "Trade terms"],
-  ["vesselName", "Vessel"],
-  ["voyageNo", "Voy No"],
+  ["vesselName", "Vessel / Voy No"],
   ["eta", "ETA"],
   ["consignmentName", "Consignee"],
   ["descriptionOfGoods", "Description of goods"],

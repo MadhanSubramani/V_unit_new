@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
 import { FreightForward } from "@/types/freightForward";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
+import { getCurrentFreightStatus } from "@/lib/freightForward/workflowStatus";
 import {
   formatDollar,
   formatExpenseItems,
@@ -27,9 +29,7 @@ export function exportFreightForwardToExcel(
     return {
       "Job Number": item.jobNumber ?? "",
       "Z EZ No": item.ezRefNumber ?? "",
-      "Z EZ Date": item.ezDate ?? "",
       "T EZ No": item.tEzRefNumber ?? "",
-      "T EZ Date": item.tEzDate ?? "",
       "Consignment Name": item.consignmentName ?? "",
       "Client Name": item.clientName ?? "",
       "Trade Terms": item.tradeTerms ?? "",
@@ -47,8 +47,7 @@ export function exportFreightForwardToExcel(
       "Container Type": item.containerType ?? "",
       ETD: item.etd ?? "",
       ETA: item.eta ?? "",
-      "Vessel Name": item.vesselName ?? "",
-      "Voy No": item.voyageNo ?? "",
+      "Vessel Name": formatVesselVoyage(item),
       POL: item.pol ?? "",
       POD: item.pod ?? "",
       Location: item.cfs ?? item.sez ?? "",
@@ -65,7 +64,7 @@ export function exportFreightForwardToExcel(
       "Profit / Loss": profitLoss > 0 ? "Profit" : "Loss",
       "Payment Type": item.paymentType ?? "",
       "Payment Date": item.paymentDate ?? "",
-      Status: item.status ?? "",
+      Status: getCurrentFreightStatus(item),
       "Created By": item.createdBy ?? "",
       "Updated By": item.updatedBy ?? "",
     };

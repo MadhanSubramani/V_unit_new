@@ -77,7 +77,7 @@ import {
   getTotalOceanFreight,
 } from "@/lib/freightForward/containers";
 import { formatVesselVoyage } from "@/lib/freightForward/vessel";
-import { canUpdateToStatus, getFreightListStatusLabel } from "@/lib/freightForward/workflowStatus";
+import { getFreightListStatusLabel } from "@/lib/freightForward/workflowStatus";
 import { computePipelineFlags } from "@/lib/freightForward/pipelineFlags";
 import { uploadDocument } from "@/lib/kyc/uploadDocument";
 import { getSezList } from "@/lib/sez/sez";
@@ -88,12 +88,10 @@ import {
   ExpenseItem,
   ExWorksItem,
   FreightContainer,
-  FREIGHT_FORWARD_STATUSES,
   FreightForward,
   FreightForwardDocument,
   FreightForwardFormData,
   FreightForwardStatus,
-  FreightForwardStatusObject,
   ImportMovementStatus,
 } from "@/types/freightForward";
 import { Sez } from "@/types/sez";
@@ -112,9 +110,6 @@ type CardFilter =
   | "next7Days"
   | "momentum"
   | "split_manifest"
-  | "billing"
-  | "receivable"
-  | "payable"
   | "completed"
   | null;
 type DrawerMode = "add" | "edit" | "view" | null;
@@ -169,9 +164,7 @@ function getLocationCode(
 const emptyForm = (): FreightForwardFormData => ({
   jobNumber: "",
   ezRefNumber: "",
-  ezDate: "",
   tEzRefNumber: "",
-  tEzDate: "",
   consignmentName: "",
   clientName: "",
   tradeTerms: "",
@@ -185,7 +178,6 @@ const emptyForm = (): FreightForwardFormData => ({
   etd: "",
   eta: "",
   vesselName: "",
-  voyageNo: "",
   pol: "",
   pod: "",
   locationType: "cfs",
@@ -224,9 +216,7 @@ function toFormData(item: FreightForward): FreightForwardFormData {
   return {
     jobNumber: item.jobNumber ?? "",
     ezRefNumber: item.ezRefNumber ?? "",
-    ezDate: item.ezDate ?? "",
     tEzRefNumber: item.tEzRefNumber ?? "",
-    tEzDate: item.tEzDate ?? "",
     consignmentName: item.consignmentName,
     clientName: item.clientName ?? "",
     tradeTerms: item.tradeTerms ?? "",
@@ -239,8 +229,7 @@ function toFormData(item: FreightForward): FreightForwardFormData {
     containerType: normalizedContainers[0]?.containerType ?? item.containerType ?? "",
     etd: item.etd ?? "",
     eta: item.eta ?? "",
-    vesselName: item.vesselName ?? "",
-    voyageNo: item.voyageNo ?? "",
+    vesselName: formatVesselVoyage(item),
     pol: item.pol ?? "",
     pod: item.pod ?? "",
     locationType: item.locationType ?? (item.sez ? "sez" : "cfs"),
@@ -293,9 +282,7 @@ function buildPayload(form: FreightForwardFormData): Record<string, unknown> {
   const raw: Record<string, unknown> = {
     jobNumber: form.jobNumber?.trim() || undefined,
     ezRefNumber: form.ezRefNumber?.trim() || undefined,
-    ezDate: form.ezDate || undefined,
     tEzRefNumber: form.tEzRefNumber?.trim() || undefined,
-    tEzDate: form.tEzDate || undefined,
     consignmentName: form.consignmentName.trim(),
     clientName: form.clientName?.trim() || undefined,
     tradeTerms: form.tradeTerms || undefined,
@@ -309,8 +296,8 @@ function buildPayload(form: FreightForwardFormData): Record<string, unknown> {
     etd: form.etd || undefined,
     eta: form.eta || undefined,
     vesselName: form.vesselName?.trim() || undefined,
-    // Saved even when blank, so a wrong number can be removed.
-    voyageNo: form.voyageNo?.trim() ?? "",
+    // Now part of vesselName; clears the separate number of an older job.
+    voyageNo: "",
     pol: form.pol?.trim() || undefined,
     pod: form.pod?.trim() || undefined,
     liner: form.liner?.trim() || undefined,
@@ -354,9 +341,6 @@ export default function FreightForwardPage() {
     next7Days: 0,
     momentum: 0,
     split_manifest: 0,
-    billing: 0,
-    receivable: 0,
-    payable: 0,
     completed: 0,
     incomplete: 0,
   });
@@ -461,26 +445,7 @@ export default function FreightForwardPage() {
   /** False when the admin gave this user View-only access to the FF Job List. */
   const canEdit = canEditAppModule(user, "freight_forward");
 
-  type UserRole = "admin" | "user" | "accountant";
-  const userRole: UserRole = (user?.role as UserRole) ?? "admin";
-  const allowedStatuses: Record<UserRole, FreightForwardStatus[]> = {
-    admin: FREIGHT_FORWARD_STATUSES.map((s) => s.value),
-    user: [
-      FreightForwardStatusObject.IN_PROCESS,
-      FreightForwardStatusObject.MOMENTUM,
-      FreightForwardStatusObject.SPLIT_MANIFEST,
-    ],
-    accountant: [
-      FreightForwardStatusObject.BILLING,
-      FreightForwardStatusObject.RECEIVABLE,
-      FreightForwardStatusObject.PAYABLE,
-      FreightForwardStatusObject.COMPLETED,
-    ],
-  };
-
-  const availableStatuses = FREIGHT_FORWARD_STATUSES.filter((status) =>
-    allowedStatuses[userRole].includes(status.value)
-  );
+  const userRole = user?.role ?? "admin";
 
   const totalExWorksAmount = sumExpenseItems(form.exWorks);
   const totalOtherExpensesAmount = sumExpenseItems(form.otherExpenses);
@@ -516,31 +481,8 @@ export default function FreightForwardPage() {
   );
 
   const handleCardClick = (card: CardFilter) => {
-    setActiveStatus(null);
     setCursors([null]);
     setActiveCard((prev) => (prev === card ? null : card));
-  };
-
-  const STATUS_CHIPS = [
-    { label: "Billing", value: "billing", count: cardCounts.billing },
-    { label: "Receivable", value: "receivable", count: cardCounts.receivable },
-    { label: "Payable", value: "payable", count: cardCounts.payable },
-  ];
-
-  const [activeStatus, setActiveStatus] = useState<string | null>(null);
-
-  const loadStatusRecords = (status: string) => {
-    setActiveCard(null);
-    // Tapping the selected card again shows all jobs, like the other cards.
-    setActiveStatus((current) => (current === status ? null : status));
-    setCursors([null]);
-    setPage(0);
-  };
-
-  const clearStatusFilter = () => {
-    setActiveStatus(null);
-    setCursors([null]);
-    setPage(0);
   };
 
   const summaryCards = [
@@ -583,7 +525,6 @@ export default function FreightForwardPage() {
         const pageCursors = cursorList ?? cursors;
         const result = await getFreightForwardPaginated({
           activeCard,
-          activeStatus,
           etaFrom: dateFrom || undefined,
           etaTo: dateTo || undefined,
           searchField: "all",
@@ -619,7 +560,6 @@ export default function FreightForwardPage() {
     },
     [
       activeCard,
-      activeStatus,
       cursors,
       dateFrom,
       dateTo,
@@ -630,23 +570,12 @@ export default function FreightForwardPage() {
     ]
   );
 
-  const WORKFLOW = [
-    FreightForwardStatusObject.IN_PROCESS,
-    FreightForwardStatusObject.MOMENTUM,
-    FreightForwardStatusObject.SPLIT_MANIFEST,
-    FreightForwardStatusObject.BILLING,
-    FreightForwardStatusObject.RECEIVABLE,
-    FreightForwardStatusObject.PAYABLE,
-    FreightForwardStatusObject.COMPLETED,
-  ];
-
 const handleStatusUpdate = async (
   nextStatus: FreightForwardStatus,
   record?: FreightForward
 ) => {
     const target = record ?? selected;
     if (!target?.id || !user || !canEdit) return;
-    if (!canUpdateToStatus(nextStatus, target.statusTimeline)) return;
 
     await updateWorkflowStatus(
         target.id,
@@ -741,7 +670,7 @@ const handleStatusUpdate = async (
     loadCounts();
     loadPage(0, [null]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCard, activeStatus, dateFrom, dateTo, debouncedSearchValue, pageSize, sortKey, sortDir]);
+  }, [activeCard, dateFrom, dateTo, debouncedSearchValue, pageSize, sortKey, sortDir]);
 
   const reload = async () => {
     await loadPage(page);
@@ -996,7 +925,6 @@ const handleStatusUpdate = async (
     const findCandidates = async (searchField: string, searchValue: string) => {
       const result = await getFreightForwardPaginated({
         activeCard: null,
-        activeStatus: null,
         etaFrom: undefined,
         etaTo: undefined,
         searchField,
@@ -1481,16 +1409,8 @@ const handleStatusUpdate = async (
                   <input value={form.ezRefNumber ?? ""} onChange={(e) => { setForm({ ...form, ezRefNumber: e.target.value }); clearError("ezRefNumber"); }} className={fieldClass("ezRefNumber")} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">Z EZ Date</label>
-                  <input type="date" value={form.ezDate ?? ""} onChange={(e) => setForm({ ...form, ezDate: e.target.value })} className={fieldClass("ezDate")} />
-                </div>
-                <div>
                   <label className="mb-1 block text-[12px] font-medium text-zinc-600">T EZ No</label>
                   <input value={form.tEzRefNumber ?? ""} onChange={(e) => setForm({ ...form, tEzRefNumber: e.target.value })} className={fieldClass("tEzRefNumber")} />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[12px] font-medium text-zinc-600">T EZ Date</label>
-                  <input type="date" value={form.tEzDate ?? ""} onChange={(e) => setForm({ ...form, tEzDate: e.target.value })} className={fieldClass("tEzDate")} />
                 </div>
               </>
             )}
@@ -1665,26 +1585,15 @@ const handleStatusUpdate = async (
         </FormSection>
 
         <FormSection step={5} title="Voyage & Route" description="Vessel schedule and port movement.">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Vessel Name</label>
-              <ConfigTypeahead
-                value={form.vesselName ?? ""}
-                options={vesselOptions.map((item) => item.value)}
-                onChange={(value) => setForm({ ...form, vesselName: value })}
-                placeholder="Type vessel name"
-                className={fieldClass("vesselName")}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[12px] font-medium text-zinc-600">Voy No</label>
-              <input
-                value={form.voyageNo ?? ""}
-                onChange={(e) => setForm({ ...form, voyageNo: e.target.value.toUpperCase() })}
-                placeholder="e.g. W048"
-                className={fieldClass("voyageNo")}
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-[12px] font-medium text-zinc-600">Vessel / Voy No</label>
+            <ConfigTypeahead
+              value={form.vesselName ?? ""}
+              options={vesselOptions.map((item) => item.value)}
+              onChange={(value) => setForm({ ...form, vesselName: value })}
+              placeholder="e.g. SNL HAIKOU 2610W"
+              className={fieldClass("vesselName")}
+            />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -2144,8 +2053,8 @@ const handleStatusUpdate = async (
                 {selected.importJobNumber ? (
                   <Info label="Import Job Number" value={selected.importJobNumber} />
                 ) : null}
-                <Info label="Z EZ No" value={[selected.ezRefNumber, selected.ezRefNumber && selected.ezDate].filter(Boolean).join(" · ")} />
-                <Info label="T EZ No" value={[selected.tEzRefNumber, selected.tEzRefNumber && selected.tEzDate].filter(Boolean).join(" · ")} />
+                <Info label="Z EZ No" value={selected.ezRefNumber} />
+                <Info label="T EZ No" value={selected.tEzRefNumber} />
                 <Info label="Trade Terms" value={selected.tradeTerms} />
                 <Info label="Consignment" value={selected.consignmentName} />
                 <Info label="Client Name" value={selected.clientName} />
@@ -2292,28 +2201,16 @@ const handleStatusUpdate = async (
   };
 
   // ── JSX ───────────────────────────────────────────────────────────────────
-  const filterLabel = activeStatus
-    ? STATUS_CHIPS.find((chip) => chip.value === activeStatus)?.label ?? activeStatus
-    : summaryCards.find((card) => card.key === activeCard)?.label;
-  const hasFilters = !!(activeStatus || activeCard || searchValue || dateFrom || dateTo);
+  const filterLabel = summaryCards.find((card) => card.key === activeCard)?.label;
+  const hasFilters = !!(activeCard || searchValue || dateFrom || dateTo);
   const clearFilters = () => {
-    clearStatusFilter();
+    setCursors([null]);
+    setPage(0);
     setActiveCard(null);
     setSearchValue("");
     setDateFrom("");
     setDateTo("");
   };
-  const statusCards = STATUS_CHIPS.map((chip) => (
-    <StatCard
-      key={chip.value}
-      label={chip.label}
-      value={chip.count}
-      loading={!countsReady}
-      selected={activeStatus === chip.value}
-      tone="pending"
-      onClick={() => loadStatusRecords(chip.value)}
-    />
-  ));
   const topCards = summaryCards.map((card) => (
     <StatCard
       key={card.key}
@@ -2346,10 +2243,8 @@ const handleStatusUpdate = async (
           }
         />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {topCards.slice(0, 4)}
-          {statusCards}
-          {topCards.slice(4)}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {topCards}
         </div>
 
         {/* Filters */}

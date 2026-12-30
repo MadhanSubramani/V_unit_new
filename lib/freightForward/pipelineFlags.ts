@@ -1,4 +1,5 @@
 import { StatusTimeline } from "@/types/freightForward";
+import { isWorkflowCompleted } from "@/lib/freightForward/workflowStatus";
 
 export type PipelineFlags = {
   pendingMomentum: boolean;
@@ -18,6 +19,6 @@ export function computePipelineFlags(timeline?: StatusTimeline[]): PipelineFlags
     pendingBilling: !visited.has("billing"),
     pendingReceivable: !visited.has("receivable"),
     pendingPayable: !visited.has("payable"),
-    workflowCompleted: visited.has("completed"),
+    workflowCompleted: isWorkflowCompleted(timeline),
   };
 }

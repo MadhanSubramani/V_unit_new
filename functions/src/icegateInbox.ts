@@ -25,7 +25,10 @@
  * A mail is tried when it arrives. When it fits no job yet it waits, and is tried
  * again as soon as a job with its EZ No or BE number is saved (updatedAt moves).
  * Trying every waiting mail on a timer costs far too many reads, so that is only
- * a daily safety net.
+ * a daily safety net. An admin can also try all of them at once with "Update now"
+ * on the Users page (forceIcegateUpdate(), adminIcegateUpdate in index.ts). That also
+ * reads the mails of the last month once, which the timer never saw: it starts with
+ * only its look-back days.
  *
  * icegateMails/{id} logs every mail with its result:
  *   applied   the job was updated (or already had the data)
@@ -34,6 +37,7 @@
  *   failed    cannot be used, see `reason`
  * icegateMails/_state (main) and _state_hvs hold the last mail read of each
  * mailbox. Delete one to read its look-back days again; mails already logged are not repeated.
+ * icegateMails/_state_month and _state_month_hvs: the same for "Update now".
  * icegateMails/_state_jobs holds up to when changed jobs were looked at.
  */
 import { FieldValue, Filter, Timestamp, getFirestore } from "firebase-admin/firestore";
@@ -56,6 +60,7 @@ import {
   jobMailKeys,
   jobPort,
   keepsPdf,
+  mailStatus,
   parseAck,
   parseSubject,
   pdfFilePrefix,
@@ -78,12 +83,19 @@ const ICEGATE_LOOKBACK_DAYS = defineString("ICEGATE_LOOKBACK_DAYS", { default: "
 
 type MailboxId = "main" | "hvs";
 const MAILBOXES = [
-  { id: "main", user: ICEGATE_MAIL_USER, password: ICEGATE_MAIL_PASSWORD, stateDoc: "_state" },
+  {
+    id: "main",
+    user: ICEGATE_MAIL_USER,
+    password: ICEGATE_MAIL_PASSWORD,
+    stateDoc: "_state",
+    monthStateDoc: "_state_month",
+  },
   {
     id: "hvs",
     user: ICEGATE_HVS_MAIL_USER,
     password: ICEGATE_HVS_MAIL_PASSWORD,
     stateDoc: "_state_hvs",
+    monthStateDoc: "_state_month_hvs",
   },
 ] as const satisfies { id: MailboxId; [key: string]: unknown }[];
 type Mailbox = (typeof MAILBOXES)[number];
@@ -104,8 +116,15 @@ const MAX_CHANGED_JOBS = 300;
 const CHANGED_OVERLAP = 10 * 1000;
 /** Firestore's limit for one "in" search. */
 const MAX_IN = 30;
+/** Firestore's limit for one batch of writes. */
+const MAX_BATCH = 500;
+/** Job searches at the same time when an admin asks for all waiting mails. */
+const PARALLEL_SEARCHES = 20;
 /** Start nothing new after this long; the function itself stops at 270 seconds. */
 const RUN_TIME = 3.5 * MINUTE;
+/** "Update now" stops reading older mails after this long, so there is time to use them. */
+const MONTH_READ_TIME = 2.5 * MINUTE;
+const MAX_MONTH_MAILS_PER_RUN = 2000;
 /** A mail that keeps failing to load is logged and skipped, so it cannot block later mails. */
 const MAX_READ_ATTEMPTS = 12;
 const WAIT_DAYS = 30;
@@ -150,7 +169,8 @@ const mails = (env: Env) => col(env, "icegateMails");
 const mailId = (messageId: string) =>
   createHash("sha256").update(messageId).digest("hex").slice(0, 40);
 
-function currentEnv(): Env {
+/** Which data the mails update. */
+export function icegateEnv(): Env {
   const env = ICEGATE_ENV.value().trim();
   if (env === "dev" || env === "prod") return env;
   throw new Error(`ICEGATE_ENV must be "dev" or "prod", not "${env}".`);
@@ -188,7 +208,8 @@ async function logMail(
     receivedAt: Timestamp;
     auth?: string;
   },
-  result: { tasks: Task[] } | { fail: FailReason }
+  result: { tasks: Task[] } | { fail: FailReason },
+  nextTryAt: Timestamp
 ) {
   const id = mailId(mail.messageId);
   const common = {
@@ -216,8 +237,7 @@ async function logMail(
         ...common,
         ...task,
         status: "waiting",
-        // Oldest first: the .ack comes before the PDFs of the same BOE.
-        nextTryAt: mail.receivedAt,
+        nextTryAt,
       });
     });
   });
@@ -235,34 +255,39 @@ async function readTasks(client: ImapFlow, uid: number, subject: MailSubject) {
   return { auth, result: { tasks: records.map((record) => ({ kind: "ack" as const, ...record })) } };
 }
 
+/**
+ * Logs the mails that came since the last reading. With `month` it goes through the
+ * last WAIT_DAYS instead, with a place of its own to continue from, so the timer's
+ * reading is not affected. `unread` is what there was no time for.
+ */
 async function logNewMails(
   env: Env,
   mailbox: Mailbox,
   client: ImapFlow,
   folder: string,
-  deadline: number
-) {
-  const stateRef = mails(env).doc(mailbox.stateDoc);
+  deadline: number,
+  month = false
+): Promise<{ logged: number; unread: number }> {
+  const stateRef = mails(env).doc(month ? mailbox.monthStateDoc : mailbox.stateDoc);
   const state = ((await stateRef.get()).data() ?? {}) as State;
   const uidValidity = client.mailbox ? `${folder}:${client.mailbox.uidValidity}` : folder;
   const lastUid =
     state.uidValidity === uidValidity && state.version === MAIL_KINDS_VERSION
       ? (state.lastUid ?? 0)
       : 0;
-  const lookback = Number(ICEGATE_LOOKBACK_DAYS.value()) || 7;
+  const lookback = month ? WAIT_DAYS : Number(ICEGATE_LOOKBACK_DAYS.value()) || 7;
+  const since = new Date(Date.now() - lookback * DAY);
   const senders = [...new Set(Object.values(MAIL_SENDER))].map((from) => ({ from }));
   const found = await client.search(
     lastUid
-      ? { or: senders, uid: `${lastUid + 1}:*` }
-      : { or: senders, since: new Date(Date.now() - lookback * DAY) },
+      ? { or: senders, uid: `${lastUid + 1}:*`, ...(month ? { since } : {}) }
+      : { or: senders, since },
     { uid: true }
   );
   // "n:*" always includes the newest mail, even when it is older than n.
-  const uids = (found || [])
-    .filter((uid) => uid > lastUid)
-    .sort((a, b) => a - b)
-    .slice(0, MAX_MAILS_PER_RUN);
-  if (!uids.length) return;
+  const all = (found || []).filter((uid) => uid > lastUid).sort((a, b) => a - b);
+  const uids = all.slice(0, month ? MAX_MONTH_MAILS_PER_RUN : MAX_MAILS_PER_RUN);
+  if (!uids.length) return { logged: 0, unread: 0 };
 
   const query = { uid: true, envelope: true, internalDate: true } as const;
   const listed = new Map<number, FetchMessageObject>();
@@ -296,6 +321,12 @@ async function logNewMails(
           subject: text,
           receivedAt: Timestamp.fromDate(new Date(item.internalDate ?? Date.now())),
         };
+        // Oldest first: the .ack comes before the PDFs of the same BOE. "Update now" tries
+        // the mails of the month itself; on the timer they only get their last try, so
+        // they do not hold up new mails. A saved job still brings them back at once.
+        const nextTryAt = month
+          ? Timestamp.fromMillis(info.receivedAt.toMillis() + WAIT_DAYS * DAY)
+          : info.receivedAt;
         try {
           if (!wanted) throw new Error("The mail came without its subject.");
           // Known from an earlier reading; do not download it again.
@@ -304,7 +335,7 @@ async function logNewMails(
             continue;
           }
           const { auth, result } = await readTasks(client, uid, wanted);
-          await logMail(env, { ...info, auth }, result);
+          await logMail(env, { ...info, auth }, result, nextTryAt);
         } catch (error) {
           const attempts = state.failedUid === uid ? (state.attempts ?? 0) + 1 : 1;
           if (attempts < MAX_READ_ATTEMPTS) {
@@ -312,7 +343,7 @@ async function logNewMails(
             throw error;
           }
           logger.error("ICEGATE mail skipped", { mailbox: mailbox.id, uid, error });
-          await logMail(env, info, { fail: "mail_not_readable" });
+          await logMail(env, info, { fail: "mail_not_readable" }, nextTryAt);
         }
         logged += 1;
       }
@@ -320,8 +351,15 @@ async function logNewMails(
     }
   } finally {
     await stateRef.set({ version: MAIL_KINDS_VERSION, uidValidity, lastUid: done, ...failed });
-    logger.info("ICEGATE mailbox read", { env, mailbox: mailbox.id, listed: uids.length, logged });
+    logger.info("ICEGATE mailbox read", {
+      env,
+      mailbox: mailbox.id,
+      ...(month ? { month } : {}),
+      listed: uids.length,
+      logged,
+    });
   }
+  return { logged, unread: all.filter((uid) => uid > done).length };
 }
 
 // ── log → job ──────────────────────────────────────────────────────────────
@@ -467,7 +505,9 @@ async function applyEntry(
   clients: Clients,
   logRef: FirebaseFirestore.DocumentReference,
   entry: LogEntry
-) {
+): Promise<{ outcome: string; updatedJob?: string }> {
+  /** Set when the mail changed the job, not when the job already had the data. */
+  let updatedJob: string | undefined;
   let found = await findJob(env, entry);
   let files: StoredFile[] = [];
   if ("id" in found && entry.kind !== "ack" && keepsPdf(found.section ?? "z", entry.kind)) {
@@ -479,14 +519,20 @@ async function applyEntry(
         nextTryAt: FieldValue.delete(),
       });
       logger.warn("ICEGATE mail rejected", { env, id: logRef.id, reason: pdfs.fail });
-      return pdfs.fail;
+      return { outcome: pdfs.fail };
     }
     if ("reason" in pdfs) found = pdfs;
     else files = pdfs.files;
   }
   const target = found;
   const outcome = await db().runTransaction(async (tx) => {
-    if ((await tx.get(logRef)).get("status") !== "waiting") return "already_done";
+    updatedJob = undefined;
+    const log = await tx.get(logRef);
+    if (log.get("status") !== "waiting") {
+      // The timer and "Update now" can meet at one mail; it must not come back every run.
+      if (log.get("nextTryAt")) tx.update(logRef, { nextTryAt: FieldValue.delete() });
+      return "already_done";
+    }
 
     let reason: WaitReason | undefined = "reason" in target ? target.reason : undefined;
     if ("id" in target) {
@@ -503,8 +549,16 @@ async function applyEntry(
               : null
             : applyPdf(job, entry, files, saved);
       if (update?.ok) {
+        const arrived =
+          update.section === "z" && Object.keys(update.fields).length
+            ? entry.kind === "ack" || entry.kind === "ooc"
+              ? entry.kind
+              : undefined
+            : undefined;
+        Object.assign(update.fields, mailStatus({ ...job, ...update.fields }, saved, arrived));
         const changed = Object.keys(update.fields);
         if (changed.length) {
+          updatedJob = job?.importJobNumber || job?.jobNumber || target.id;
           tx.update(jobRef, {
             ...update.fields,
             ...(changed.includes("importInwardBoeEntries")
@@ -551,7 +605,7 @@ async function applyEntry(
       jobId: "id" in target ? target.id : FieldValue.delete(),
       nextTryAt: expired ? FieldValue.delete() : nextTry(entry.receivedAt, reason),
     });
-    return reason;
+    return reason ?? "job_not_found";
   });
   logger.info("ICEGATE mail processed", {
     env,
@@ -562,7 +616,7 @@ async function applyEntry(
     ...(entry.kind === "ack" ? { ezRef: entry.ezRef, mailPort: entry.port } : {}),
     outcome,
   });
-  return outcome;
+  return { outcome, updatedJob };
 }
 
 /** PDFs of a BOE that were waiting for its inward number, oldest first. */
@@ -626,6 +680,143 @@ async function mailsOfChangedJobs(
   };
 }
 
+/** What an admin's update did. */
+type Tally = {
+  /** Jobs that got new data. */
+  jobs: Set<string>;
+  /** Jobs whose status was still behind the mails they already had. */
+  moved: Set<string>;
+  /** Mails that still wait, or cannot be used, by reason. */
+  reasons: Map<string, number>;
+  /** Mails with a job that were not tried in time; the next runs do them. */
+  left: number;
+};
+
+/**
+ * Every waiting mail that has its one job now, whenever its next try is. The others
+ * only get their reason in `outcomes`: they keep their next try, which saves a write for each.
+ */
+async function allMailsWithJob(env: Env, outcomes: Map<string, string>): Promise<MailDoc[]> {
+  const waiting = await mails(env).where("status", "==", "waiting").get();
+  // The PDFs of a BE number all belong to the same job; look for it once.
+  const groups = new Map<string, MailDoc[]>();
+  for (const docSnap of waiting.docs) {
+    const { kind, boeNo, ...entry } = docSnap.data() as LogEntry & Partial<AckRecord>;
+    const key = kind === "ack" ? ["ack", entry.ezRef, entry.port, boeNo].join("|") : boeNo;
+    groups.set(key, [...(groups.get(key) ?? []), docSnap]);
+  }
+  const list = [...groups.values()];
+  const found: MailDoc[] = [];
+  for (let start = 0; start < list.length; start += PARALLEL_SEARCHES) {
+    await Promise.all(
+      list.slice(start, start + PARALLEL_SEARCHES).map(async (docs) => {
+        const job = await findJob(env, docs[0].data() as LogEntry);
+        if ("id" in job) found.push(...docs);
+        else docs.forEach((docSnap) => outcomes.set(docSnap.id, job.reason));
+      })
+    );
+  }
+  return found.sort((a, b) => a.get("receivedAt").toMillis() - b.get("receivedAt").toMillis());
+}
+
+/**
+ * Sets the status of jobs that got their mails before mails set it (see mailStatus()).
+ * An applied mail is not tried again, so this looks at the jobs themselves.
+ */
+async function catchUpStatus(env: Env, tally: Tally) {
+  const saved = () => ({ savedBy: UPDATED_BY, savedAt: Timestamp.now() });
+  const behind = (job: ZtypeJob | undefined) =>
+    job && isImportJob(job as TruckJob) ? mailStatus(job, saved()) : {};
+  const snap = await col(env, "freightForward").where("inwardBoeNo", ">", "").get();
+  const refs = snap.docs
+    .filter((docSnap) => Object.keys(behind(docSnap.data() as ZtypeJob)).length)
+    .map((docSnap) => docSnap.ref);
+  for (let start = 0; start < refs.length; start += PARALLEL_SEARCHES) {
+    await Promise.all(
+      refs.slice(start, start + PARALLEL_SEARCHES).map(async (ref) => {
+        const name = await db().runTransaction(async (tx) => {
+          const job = (await tx.get(ref)).data() as ZtypeJob | undefined;
+          const fields = behind(job);
+          if (!job || !Object.keys(fields).length) return "";
+          tx.update(ref, {
+            ...fields,
+            updatedBy: UPDATED_BY,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          return job.importJobNumber || job.jobNumber || ref.id;
+        });
+        if (name) tally.moved.add(name);
+      })
+    );
+  }
+}
+
+/** Tries all waiting mails now, for an admin who does not want to wait for their next try. */
+async function applyAllWaiting(
+  env: Env,
+  clients: Clients,
+  deadline: number,
+  unread: number
+): Promise<Tally> {
+  const tally: Tally = {
+    jobs: new Set(),
+    moved: new Set(),
+    reasons: new Map(),
+    left: 0,
+  };
+  // The page calls again until everything is read; going through all waiting mails
+  // each time would only cost reads.
+  if (unread) return tally;
+  // The mails can still be tried when this fails.
+  await catchUpStatus(env, tally).catch((error) =>
+    logger.error("ICEGATE status of jobs could not be updated", { env, error })
+  );
+  /** The last result of each mail: a PDF without a job gets one once its .ack is in. */
+  const outcomes = new Map<string, string>();
+  const queue = await allMailsWithJob(env, outcomes);
+  const tried = new Set<string>();
+  for (let docSnap = queue.shift(); docSnap; docSnap = queue.shift()) {
+    if (Date.now() > deadline) {
+      queue.unshift(docSnap);
+      break;
+    }
+    if (tried.has(docSnap.id)) continue;
+    tried.add(docSnap.id);
+    try {
+      const entry = docSnap.data() as LogEntry;
+      const { outcome, updatedJob } = await applyEntry(env, clients, docSnap.ref, entry);
+      outcomes.set(docSnap.id, outcome);
+      if (updatedJob) tally.jobs.add(updatedJob);
+      if (entry.kind === "ack" && outcome === "applied") {
+        const pdfs = await waitingPdfs(env, entry.boeNo);
+        pdfs.forEach((pdf) => tried.delete(pdf.id));
+        queue.unshift(...pdfs);
+      }
+    } catch (error) {
+      logger.error("ICEGATE mail could not be applied", { env, id: docSnap.id, error });
+      outcomes.set(docSnap.id, "error");
+    }
+  }
+  for (const outcome of outcomes.values()) {
+    if (outcome === "applied" || outcome === "already_done") continue;
+    tally.reasons.set(outcome, (tally.reasons.get(outcome) ?? 0) + 1);
+  }
+  const left = new Map(
+    queue.filter((docSnap) => !tried.has(docSnap.id)).map((docSnap) => [docSnap.id, docSnap.ref])
+  );
+  tally.left = left.size;
+  // In batches: there can be thousands, and one by one they outlast the function.
+  const refs = [...left.values()];
+  for (let start = 0; start < refs.length; start += MAX_BATCH) {
+    const batch = db().batch();
+    for (const ref of refs.slice(start, start + MAX_BATCH)) {
+      batch.update(ref, { nextTryAt: Timestamp.now() });
+    }
+    await batch.commit();
+  }
+  return tally;
+}
+
 async function applyWaiting(env: Env, clients: Clients, deadline: number) {
   // When this fails, new mails are still handled and the same jobs are looked at next time.
   const changed = await mailsOfChangedJobs(env).catch((error) => {
@@ -651,7 +842,7 @@ async function applyWaiting(env: Env, clients: Clients, deadline: number) {
     if (appliedIds.has(docSnap.id)) continue;
     try {
       const entry = docSnap.data() as LogEntry;
-      const outcome = await applyEntry(env, clients, docSnap.ref, entry);
+      const { outcome } = await applyEntry(env, clients, docSnap.ref, entry);
       open.delete(docSnap.id);
       if (outcome !== "applied") continue;
       appliedIds.add(docSnap.id);
@@ -700,46 +891,88 @@ async function openMailbox(mailbox: Mailbox) {
   }
 }
 
-async function run(env: Env) {
+async function run<T>(
+  env: Env,
+  apply: (env: Env, clients: Clients, deadline: number, unread: number) => Promise<T>,
+  month = false
+) {
   const deadline = Date.now() + RUN_TIME;
+  const monthDeadline = Date.now() + MONTH_READ_TIME;
   // A mailbox that fails must not hold up the other one, nor the mails already logged.
-  const errors: unknown[] = [];
+  const errors = new Map<MailboxId, unknown>();
   const failed = (mailbox: Mailbox, error: unknown) => {
     logger.error("ICEGATE mailbox could not be read", { mailbox: mailbox.id, error });
-    errors.push(error);
+    errors.set(mailbox.id, error);
   };
   const results = await Promise.all(
     MAILBOXES.map((mailbox) => openMailbox(mailbox).catch((error) => failed(mailbox, error)))
   );
   const open = results.flatMap((result) => (result ? [result] : []));
   try {
+    let newMails = 0;
+    let unread = 0;
     await Promise.all(
-      open.map(({ mailbox, client, folder }) =>
-        logNewMails(env, mailbox, client, folder, deadline).catch((error) => failed(mailbox, error))
-      )
+      open.map(async ({ mailbox, client, folder }) => {
+        try {
+          newMails += (await logNewMails(env, mailbox, client, folder, deadline)).logged;
+          if (!month) return;
+          const read = await logNewMails(env, mailbox, client, folder, monthDeadline, true);
+          newMails += read.logged;
+          unread += read.unread;
+        } catch (error) {
+          failed(mailbox, error);
+        }
+      })
     );
-    await applyWaiting(
+    const result = await apply(
       env,
       new Map(open.map(({ mailbox, client }) => [mailbox.id, client])),
-      deadline
+      deadline,
+      unread
     );
+    return { result, errors, newMails, unread };
   } finally {
     await Promise.all(open.map(({ client }) => client.logout().catch(() => client.close())));
   }
-  // Marks the run as failed in the function's log.
-  if (errors.length) throw errors[0];
 }
 
+/** Shared by the timer and the admin's update. One run of each at a time. */
+export const ICEGATE_RUN_OPTIONS = {
+  region: "us-central1",
+  maxInstances: 1,
+  concurrency: 1,
+  timeoutSeconds: 270,
+  memory: "512MiB" as const,
+  secrets: MAILBOXES.flatMap((mailbox) => [mailbox.user, mailbox.password]),
+};
+
 export const icegateInbox = onSchedule(
-  {
-    schedule: "every 5 minutes",
-    region: "us-central1",
-    maxInstances: 1,
-    timeoutSeconds: 270,
-    memory: "512MiB",
-    secrets: MAILBOXES.flatMap((mailbox) => [mailbox.user, mailbox.password]),
-  },
+  { ...ICEGATE_RUN_OPTIONS, schedule: "every 5 minutes" },
   async () => {
-    await run(currentEnv());
+    const { errors } = await run(icegateEnv(), applyWaiting);
+    // Marks the run as failed in the function's log.
+    for (const error of errors.values()) throw error;
   }
 );
+
+/**
+ * An admin's "Update now": reads the new mails and those of the last month, and tries
+ * every waiting mail. When `unread` is not 0 there were too many mails for one call and
+ * none were tried yet: call again to go on. It may overlap with the timer; a mail is
+ * still applied only once (see applyEntry()).
+ */
+export async function forceIcegateUpdate(userId: string) {
+  const env = icegateEnv();
+  const { result, errors, newMails, unread } = await run(env, applyAllWaiting, true);
+  const summary = {
+    newMails,
+    unread,
+    jobs: [...result.jobs].sort(),
+    moved: [...result.moved].sort(),
+    reasons: Object.fromEntries(result.reasons),
+    left: result.left,
+    failedMailboxes: [...errors.keys()],
+  };
+  logger.info("ICEGATE update by an admin", { env, userId, ...summary });
+  return summary;
+}

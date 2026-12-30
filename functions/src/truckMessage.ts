@@ -158,10 +158,10 @@ export type TruckJob = Record<string, unknown> & {
   importBoeOutCompleted?: boolean;
 };
 
-const normalizeContainer = (value: unknown) =>
+export const normalizeContainer = (value: unknown) =>
   String(value ?? "").toUpperCase().replace(/\s+/g, "");
 
-function jobContainers(job: TruckJob): string[] {
+export function jobContainers(job: TruckJob): string[] {
   if (Array.isArray(job.containers) && job.containers.length) {
     return job.containers.map((row) => String(row?.containerNumber ?? ""));
   }
@@ -181,7 +181,7 @@ export function jobHasContainer(job: TruckJob, containerNumber: string): boolean
 }
 
 /** Same slots, in the same order, as getImportTruckDetails in the app. */
-function truckSlots(job: TruckJob): Truck[] {
+export function truckSlots(job: TruckJob): Truck[] {
   const containers = jobContainers(job);
   const count = job.shipmentMode === "air" ? 1 : Math.max(1, containers.length);
   const stored = Array.isArray(job.importTruckDetails) ? job.importTruckDetails : [];
@@ -195,6 +195,7 @@ function truckSlots(job: TruckJob): Truck[] {
       importVehicleNo: "",
       importDriverName: "",
       importDriverPhone: "",
+      importPickupDate: "",
       importScanningEnabled: false,
     };
     const saved = stored[index];
@@ -260,8 +261,9 @@ export function acceptsMessage(job: TruckJob, now: number): boolean {
 /**
  * Fields to write for this message, or null when the job has no truck for the
  * container. Only that truck changes; its status, files and scanning are kept.
+ * `sentOn` (YYYY-MM-DD) becomes the pickup date of a truck without one.
  */
-export function buildTruckPatch(job: TruckJob, message: TruckMessage) {
+export function buildTruckPatch(job: TruckJob, message: TruckMessage, sentOn: string) {
   const trucks = truckSlots(job);
   const matches = (value: unknown) => normalizeContainer(value) === message.containerNumber;
   let index = trucks.findIndex((truck) => matches(truck.containerNumber));
@@ -285,6 +287,7 @@ export function buildTruckPatch(job: TruckJob, message: TruckMessage) {
     next.importDriverPhone = message.driverPhone;
   }
   if (message.driverName) next.importDriverName = message.driverName;
+  if (!String(truck.importPickupDate ?? "").trim()) next.importPickupDate = sentOn;
   trucks[index] = next;
 
   const first = trucks[0];

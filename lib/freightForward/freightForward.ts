@@ -29,6 +29,7 @@ import {
   ImportBoeFilingStatus,
   ImportBoeOutDutyStatus,
   ImportBoeOutInwardOccStatus,
+  ImportBooking,
   ImportCfsReachedStatus,
   ImportTTypeEntry,
   ImportInwardBoeEntry,
@@ -39,6 +40,7 @@ import {
   ImportDoStatus,
   ImportFreeRemark,
   ImportMovementStatus,
+  ImportContainerTracking,
   ImportPortDirection,
   ImportRemarkSection,
   ImportYesNo,
@@ -52,6 +54,7 @@ import {
   normalizeAttachments,
 } from "@/lib/import/attachments";
 import { getContainersFromRecord } from "@/lib/freightForward/containers";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import {
   ensureFreightForwardCounterSeeded,
   ensureImportCounterSeeded,
@@ -78,7 +81,6 @@ import {
   syncFreightForwardCounts,
 } from "./freightForwardCounts";
 import { usesBalanceCardFilter } from "./statusBalance";
-import { sortFreightRecords } from "./sortRecords";
 import { fetchAllImportLinerRecords, fetchAllFreightForwardRecords } from "./chunkedFetch";
 import { buildFreightSearchIndex } from "./searchIndex";
 import {
@@ -106,6 +108,17 @@ import {
   isTransportReadyFromWhatsapp,
   isVehicleChangeComplete,
 } from "@/lib/import/transportWorkflow";
+import {
+  bookingFromForm,
+  findBookingIndex,
+  validateBookingForm,
+  type BookingForm,
+} from "@/lib/import/bookingWorkflow";
+import {
+  getContainerTracking,
+  needsPortTracking,
+  summarizeContainerTracking,
+} from "@/lib/import/portTracking";
 import {
   canUnlockImportDutySection,
   canUnlockImportEwaySection,
@@ -1116,9 +1129,6 @@ export async function updateImportBoeFiling(
   if (!isBoeChecklistAllItemsDone(before)) {
     throw new Error("Tick all checklist items before updating BOE status.");
   }
-  if (!hasNamedAttachment(before.importBoeChecklistAttachment)) {
-    throw new Error("Upload the checklist attachment before updating BOE status.");
-  }
   if (!isBoeIgmInwardDone(before)) {
     throw new Error("Mark IGM inward before updating BOE status.");
   }
@@ -1169,9 +1179,6 @@ export async function saveImportBoeInInward(
   const { docRef, before } = await loadActiveImportJob(id);
   if (!isBoeChecklistAllItemsDone(before)) {
     throw new Error("Tick all checklist items before saving inward BOE.");
-  }
-  if (!hasNamedAttachment(before.importBoeChecklistAttachment)) {
-    throw new Error("Upload the checklist attachment before saving inward BOE.");
   }
   if (!isBoeIgmInwardDone(before)) {
     throw new Error("Mark IGM inward before saving inward BOE.");
@@ -1329,7 +1336,6 @@ export async function revertImportBoeInAdmin(
     patch.importBoeIgmInwardAudit = deleteField();
     patch.importBoeChecklistCheckedAt = deleteField();
     patch.importBoeChecklistCheckedBy = deleteField();
-    patch.importBoeChecklistAttachment = deleteField();
     patch.importZtypeOtherAttachments = deleteField();
     patch.importBoeFilingStatus = "unfiled";
     patch.importBoeFilingAudit = deleteField();
@@ -1373,54 +1379,61 @@ export async function revertImportBoeInAdmin(
   } as FreightForward;
 }
 
-export async function updateImportTransportPortDirection(
+/** Port or CFS status of one container; an empty value clears it. */
+export async function updateImportContainerTracking(
   id: string,
-  direction: ImportPortDirection,
+  container: { index: number; containerNumber: string },
+  change: { portDirection: ImportPortDirection | "" } | { cfsReached: ImportCfsReachedStatus | "" },
   updatedBy: string
 ) {
-  const { docRef, before } = await loadActiveImportJob(id);
-  if (!isImportBoeInCompleted(before)) {
-    throw new Error("Complete BOE In before updating transport tracking.");
-  }
+  const { docRef } = await loadActiveImportJob(id);
   const audit = stamp(updatedBy);
-  await updateDoc(docRef, {
-    importPortDirection: direction,
-    importPortDirectionAudit: audit,
-    updatedBy,
-    updatedAt: serverTimestamp(),
+  // In a transaction: the port out lookup writes the same list.
+  const updated = await runTransaction(db, async (transaction) => {
+    const before = {
+      id,
+      ...(await transaction.get(docRef)).data(),
+    } as FreightForward;
+    if (!isImportBoeInCompleted(before)) {
+      throw new Error("Complete BOE In before updating transport tracking.");
+    }
+    const rows = getContainerTracking(before);
+    if (rows[container.index]?.containerNumber !== container.containerNumber) {
+      throw new Error("The containers of this job have changed. Please try again.");
+    }
+    rows[container.index] = {
+      ...rows[container.index],
+      ...("portDirection" in change
+        ? { portDirection: change.portDirection || undefined, portDirectionAudit: audit }
+        : { cfsReached: change.cfsReached || undefined, cfsReachedAudit: audit }),
+    };
+    const { importPortDirection, importCfsReached } = summarizeContainerTracking(rows);
+    const importContainerTracking = rows.map(
+      (row) => stripUndefinedDeep(row) as ImportContainerTracking
+    );
+    const jobAudit =
+      "portDirection" in change
+        ? { importPortDirectionAudit: audit }
+        : { importCfsReachedAudit: audit };
+    transaction.update(docRef, {
+      importContainerTracking,
+      importPortDirection: importPortDirection ?? deleteField(),
+      importCfsReached: importCfsReached ?? deleteField(),
+      ...jobAudit,
+      updatedBy,
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      ...before,
+      importContainerTracking,
+      importPortDirection,
+      importCfsReached,
+      ...jobAudit,
+      updatedBy,
+    } as FreightForward;
   });
   invalidateFreightForwardListCache();
-  return {
-    ...before,
-    importPortDirection: direction,
-    importPortDirectionAudit: audit,
-    updatedBy,
-  } as FreightForward;
-}
-
-export async function updateImportTransportCfsReached(
-  id: string,
-  status: ImportCfsReachedStatus,
-  updatedBy: string
-) {
-  const { docRef, before } = await loadActiveImportJob(id);
-  if (!isImportBoeInCompleted(before)) {
-    throw new Error("Complete BOE In before updating transport tracking.");
-  }
-  const audit = stamp(updatedBy);
-  await updateDoc(docRef, {
-    importCfsReached: status,
-    importCfsReachedAudit: audit,
-    updatedBy,
-    updatedAt: serverTimestamp(),
-  });
-  invalidateFreightForwardListCache();
-  return {
-    ...before,
-    importCfsReached: status,
-    importCfsReachedAudit: audit,
-    updatedBy,
-  } as FreightForward;
+  return updated;
 }
 
 function normalizeOneTruck(
@@ -1462,6 +1475,7 @@ function normalizeOneTruck(
     importVehicleNo,
     importDriverName,
     importDriverPhone,
+    importPickupDate: (data.importPickupDate ?? "").trim().slice(0, 10),
     importScanningEnabled,
   };
   if (stashAttachments.length) {
@@ -1489,6 +1503,16 @@ function trucksToLegacyPatch(trucks: ImportTruckDetail[]) {
   };
 }
 
+/** Starts the port out lookup when a saved route needs it. */
+function portTrackingPatch(
+  before: FreightForward,
+  patch: Pick<FreightForward, "importTruckDetails">
+): Pick<FreightForward, "importPortTrackingSince"> {
+  return !before.importPortTrackingSince && needsPortTracking({ ...before, ...patch })
+    ? { importPortTrackingSince: Timestamp.now() }
+    : {};
+}
+
 export async function saveImportTransportDraft(
   id: string,
   trucks: ImportTruckDetail[],
@@ -1508,6 +1532,7 @@ export async function saveImportTransportDraft(
   const patch = trucksToLegacyPatch(normalized);
   await updateDoc(docRef, {
     ...patch,
+    ...portTrackingPatch(before, patch),
     importScanningResult: patch.importScanningResult ?? deleteField(),
     updatedBy,
     updatedAt: serverTimestamp(),
@@ -1537,6 +1562,7 @@ export async function completeImportTransport(
   const audit = stamp(updatedBy);
   await updateDoc(docRef, {
     ...patch,
+    ...portTrackingPatch(before, patch),
     importScanningResult: patch.importScanningResult ?? deleteField(),
     importTransportCompleted: true,
     importTransportCompleteAudit: audit,
@@ -1552,6 +1578,55 @@ export async function completeImportTransport(
     importTransportCompleteAudit: audit,
     updatedBy,
   } as FreightForward;
+}
+
+/** Creates the booking of one truck, or changes it when `editing`. */
+export async function saveImportBooking(
+  id: string,
+  truck: { index: number; containerNumber: string },
+  form: BookingForm,
+  updatedBy: string,
+  editing: boolean
+) {
+  const problem = Object.values(validateBookingForm(form))[0];
+  if (problem) throw new Error(problem);
+  const { docRef } = await loadActiveImportJob(id);
+  const audit = stamp(updatedBy);
+  // In a transaction: the bookings of all trucks are one list.
+  const updated = await runTransaction(db, async (transaction) => {
+    const before = {
+      id,
+      ...(await transaction.get(docRef)).data(),
+    } as FreightForward;
+    const slot = getImportTruckDetails(before)[truck.index];
+    if (!slot || (slot.containerNumber ?? "") !== truck.containerNumber) {
+      throw new Error("The containers of this job have changed. Please open it again.");
+    }
+    const bookings = [...(before.importBookings ?? [])];
+    const at = findBookingIndex(before, truck.index);
+    if (at >= 0 && !editing) {
+      throw new Error(
+        `${bookings[at].createdAudit.updatedBy} has already created this booking. Please open the job again.`
+      );
+    }
+    const booking = {
+      ...bookingFromForm(form),
+      containerNumber: truck.containerNumber,
+      truckIndex: truck.index,
+      createdAudit: at >= 0 ? bookings[at].createdAudit : audit,
+      ...(at >= 0 ? { updatedAudit: audit } : {}),
+    };
+    bookings.splice(at >= 0 ? at : bookings.length, at >= 0 ? 1 : 0, booking);
+    const importBookings = stripUndefinedDeep(bookings) as ImportBooking[];
+    transaction.update(docRef, {
+      importBookings,
+      updatedBy,
+      updatedAt: serverTimestamp(),
+    });
+    return { ...before, importBookings, updatedBy } as FreightForward;
+  });
+  invalidateFreightForwardListCache();
+  return updated;
 }
 
 function requireImportTransportCompleted(before: FreightForward) {
@@ -1745,25 +1820,22 @@ export async function updateImportJobRemarks(
   } as FreightForward;
 }
 
-/** Save the Z or T EZ No and date from its own section. The other one is not touched. */
+/** Save the Z or T EZ No from its own section. The other one is not touched. */
 export async function updateImportEzRef(
   id: string,
   type: "z" | "t",
   ezNumber: string,
-  ezDate: string,
   updatedBy: string
 ) {
   const { docRef, before } = await loadActiveImportJob(id);
   const label = type === "z" ? "Z EZ" : "T EZ";
   const number = ezNumber.trim();
-  const date = ezDate.trim().slice(0, 10);
   if (!number) throw new Error(`${label} No is required.`);
-  if (!date) throw new Error(`${label} Date is required.`);
   const audit = stamp(updatedBy);
   const fields =
     type === "z"
-      ? { ezRefNumber: number, ezDate: date, importZEzRefAudit: audit }
-      : { tEzRefNumber: number, tEzDate: date, importEzRefAudit: audit };
+      ? { ezRefNumber: number, importZEzRefAudit: audit }
+      : { tEzRefNumber: number, importEzRefAudit: audit };
   const patch = {
     ...fields,
     ...buildFreightSearchIndex({ ...before, ...fields }),
@@ -2500,7 +2572,6 @@ export type ImportNamedAttachmentField =
   | "importDoEmptyAttachment"
   | "importDoPortAttachment"
   | "importDoInvoiceAttachment"
-  | "importBoeChecklistAttachment"
   | "importZtypeOtherAttachments"
   | "importCommercialInvoiceAttachment"
   | "importPackingListAttachment"
@@ -2565,7 +2636,7 @@ export async function findImportJobsByVesselName(vesselName: string) {
     .filter(
       (item) =>
         isImportWorklistJob(item) &&
-        (item.vesselName ?? "").trim().toLowerCase().includes(needle)
+        formatVesselVoyage(item).toLowerCase().includes(needle)
     )
     .sort((a, b) => (a.jobNumber ?? "").localeCompare(b.jobNumber ?? ""));
 }
@@ -2620,7 +2691,7 @@ export async function findFreightByVesselName(vesselName: string) {
       (item) =>
         !item.isDeleted &&
         !isImportJobNumber(item.jobNumber) &&
-        (item.vesselName ?? "").trim().toLowerCase().includes(needle)
+        formatVesselVoyage(item).toLowerCase().includes(needle)
     )
     .sort((a, b) => (a.jobNumber ?? "").localeCompare(b.jobNumber ?? ""));
 }
@@ -2782,16 +2853,4 @@ export async function permanentlyDeleteFreightForwards(ids: string[]) {
 /** @deprecated use softDeleteFreightForward — kept for compatibility */
 export async function deleteFreightForward(id: string) {
   await softDeleteFreightForward(id, "unknown");
-}
-
-// Legacy helpers — prefer getFreightForwardPaginated
-export async function getFreightForwardByStatus(status: string) {
-  const result = await getFreightForwardPaginated({
-    activeStatus: status,
-    sortKey: "eta",
-    sortDir: "asc",
-    pageSize: 2000,
-    pageIndex: 0,
-  });
-  return sortFreightRecords(result.items, "eta", "asc");
 }

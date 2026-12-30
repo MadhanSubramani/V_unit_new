@@ -595,7 +595,59 @@ const storedDocs = (value: unknown) =>
 const isFirstCopy = (doc: StoredDoc, boeNo: string) =>
   Boolean(doc.url?.includes(pdfFilePrefix("first", boeNo)));
 
-/** Adds the PDFs to the card with this BE number. Status and completion stay with staff. */
+/**
+ * The steps a mail proves, for a job that already has the mail's data:
+ * - Z type BE is Filed: ICEGATE gave it a number.
+ * - Inward OOC (the first step of T type BE) is done: every Z type BE has its Final OOC.
+ *
+ * Both hold even when the checklist or Transport, which the app asks for first, is not
+ * finished yet. A status that somebody set by hand is changed only by a mail that just
+ * `arrived` with something new. Completing a section always stays with staff.
+ */
+export function mailStatus(
+  job: ZtypeJob,
+  saved: { savedBy: string; savedAt: unknown },
+  arrived?: "ack" | "ooc"
+): Record<string, unknown> {
+  const audit = { updatedBy: saved.savedBy, updatedAt: saved.savedAt };
+  const cards = inwardCards(job);
+  const docs = storedDocs(job.importInwardBoeAttachment);
+  const mailed = (card: InwardCard, kind: PdfKind) => {
+    const boeNo = card.boeNo.trim();
+    return Boolean(boeNo) && docs.some((doc) => doc.url?.includes(pdfFilePrefix(kind, boeNo)));
+  };
+  const fields: Record<string, unknown> = {};
+
+  const filing = job.importBoeFilingStatus;
+  if (
+    filing !== "filed" &&
+    (!filing || arrived === "ack") &&
+    job.importBoeInCompleted !== true &&
+    cards.some(
+      (card) =>
+        card.boeNo.trim() &&
+        (card.savedBy === saved.savedBy || mailed(card, "first") || mailed(card, "ooc"))
+    )
+  ) {
+    fields.importBoeFilingStatus = "filed";
+    fields.importBoeFilingAudit = audit;
+  }
+
+  const inwardOoc = job.importBoeOutInwardOccStatus;
+  if (
+    inwardOoc !== "occ" &&
+    (!inwardOoc || arrived === "ooc") &&
+    job.importBoeOutCompleted !== true &&
+    cards.some((card) => mailed(card, "ooc")) &&
+    cards.every((card) => card.boeNo.trim() && (card.clearance === "ooc" || mailed(card, "ooc")))
+  ) {
+    fields.importBoeOutInwardOccStatus = "occ";
+    fields.importBoeOutInwardOccAudit = audit;
+  }
+  return fields;
+}
+
+/** Adds the PDFs to the card with this BE number. */
 export function applyPdf(
   job: ZtypeJob,
   mail: { kind: PdfKind; boeNo: string; boeDate: string },

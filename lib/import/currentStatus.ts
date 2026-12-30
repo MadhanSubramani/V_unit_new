@@ -8,6 +8,7 @@ import {
 import {
   getBoeFilingStatus,
   isBoeChecklistComplete,
+  isBoeDocsPending,
   isBoeIgmInwardDone,
   isImportBoeInCompleted,
 } from "@/lib/import/boeInWorkflow";
@@ -26,6 +27,7 @@ import {
   // getImportAccountsPaymentStatus, (payment removed from Accounts)
   isImportAccountsCompleted,
 } from "@/lib/import/accountsWorkflow";
+import { getImportBookingStatus } from "@/lib/import/bookingWorkflow";
 import type { ImportModuleKey } from "@/lib/import/permissions";
 
 export function getImportLinerCurrentStatus(item: FreightForward) {
@@ -50,7 +52,7 @@ export function getImportZtypeCurrentStatus(item: FreightForward) {
     return "Checklist Complete";
   }
   if (isBoeChecklistComplete(item)) return "IGM Inward Pending";
-  return "Checklist Pending";
+  return isBoeDocsPending(item) ? "Docs Pending" : "Checklist Pending";
 }
 
 export function getImportTransportCurrentStatus(item: FreightForward) {
@@ -122,6 +124,8 @@ export function getImportCurrentStatus(
       return "In & Out Pending";
     case "transport":
       return getImportTransportCurrentStatus(item);
+    case "bookings":
+      return getImportBookingStatus(item);
     case "ttype":
       return getImportTtypeCurrentStatus(item);
     case "accounts":

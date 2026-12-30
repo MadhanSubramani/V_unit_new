@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { FreightForward } from "@/types/freightForward";
 import { getContainersFromRecord } from "@/lib/freightForward/containers";
-import { getDeliveryEz } from "@/lib/import/hbl";
+import { getDeliveryEzNo } from "@/lib/import/hbl";
 import { getTTypeBoeDateDisplay, getTTypeBoeNoDisplay } from "@/lib/import/boeOutWorkflow";
 import { getImportTruckDetails } from "@/lib/import/transportWorkflow";
 import { getImportJobNo, getImportZonePrefixForItem } from "@/lib/import/jobNumber";
@@ -129,7 +129,7 @@ export async function generateDeliveryChallanPdf(item: FreightForward) {
     ["Client Name", item.clientName || "—"],
     ["Client Number", item.importDoNumber || "—"],
     ["Place of Delivery", item.importDoPlaceOfDelivery || "—"],
-    ["EZ Ref / Date", `${getDeliveryEz(item).number || "—"} / ${getDeliveryEz(item).date || "—"}`],
+    ["EZ Ref", getDeliveryEzNo(item) || "—"],
   ];
   meta.forEach((row, index) => {
     const rowY = y + index * 5;

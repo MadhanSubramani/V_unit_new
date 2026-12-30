@@ -9,6 +9,7 @@ export default function ConfigTypeahead({
   disabled,
   placeholder = "Type to search",
   className,
+  listAll = false,
 }: {
   value: string;
   options: string[];
@@ -16,15 +17,19 @@ export default function ConfigTypeahead({
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  /** Offer every option when the field is opened, until something is typed. */
+  listAll?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(false);
   const filtered = useMemo(() => {
+    if (listAll && !typed) return options;
     const needle = value.trim().toLowerCase();
     if (!needle) return options.slice(0, 12);
     return options
       .filter((option) => option.toLowerCase().includes(needle))
       .slice(0, 12);
-  }, [options, value]);
+  }, [options, value, listAll, typed]);
 
   return (
     <div className="relative">
@@ -33,9 +38,16 @@ export default function ConfigTypeahead({
         disabled={disabled}
         placeholder={placeholder}
         autoComplete="off"
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setTyped(false);
+          setOpen(true);
+        }}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          setTyped(true);
+          setOpen(true);
+          onChange(event.target.value);
+        }}
         className={className}
       />
       {open && !disabled && filtered.length > 0 && (

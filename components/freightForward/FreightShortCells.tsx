@@ -3,17 +3,17 @@
 import { FreightForward } from "@/types/freightForward";
 import {
   getVisitedStatuses,
-  timelineStepLabel,
+  isWorkflowCompleted,
   WORKFLOW_STEPS,
 } from "@/lib/freightForward/workflowStatus";
 import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import { ContainerNumbers, ImportContainersCell } from "@/components/import/ImportJobTableCells";
 import { EtaText, ShortNames, summarizeContainers } from "@/components/import/ImportShortColumns";
 
-/** Seven small bars, one per workflow step, with the next open step below. */
+/** Small bars, one per workflow step, with the next open step below. */
 export function FreightProgress({ item }: { item: FreightForward }) {
   const visited = getVisitedStatuses(item.statusTimeline);
-  const finished = visited.has("completed");
+  const finished = isWorkflowCompleted(item.statusTimeline);
   const next = finished ? undefined : WORKFLOW_STEPS.find((step) => !visited.has(step.key));
   return (
     <>
@@ -32,7 +32,7 @@ export function FreightProgress({ item }: { item: FreightForward }) {
         ))}
       </span>
       <span className="mt-1.5 block whitespace-nowrap text-[12px] text-zinc-500">
-        {next ? `Next: ${timelineStepLabel(next.key)}` : "All steps done"}
+        {next ? `Next: ${next.label}` : "All steps done"}
       </span>
     </>
   );

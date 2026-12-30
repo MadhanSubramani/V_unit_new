@@ -1,13 +1,11 @@
 import { FreightForward, FreightForwardStatus } from "@/types/freightForward";
+import { getCurrentFreightStatus, isWorkflowCompleted } from "@/lib/freightForward/workflowStatus";
 
 export type BalanceCardFilter =
   | "inProcess"
   | "next7Days"
   | "momentum"
   | "split_manifest"
-  | "billing"
-  | "receivable"
-  | "payable"
   | "completed";
 
 function formatLocalDate(date: Date) {
@@ -57,23 +55,15 @@ export function matchesBalanceCard(
 ) {
   switch (activeCard) {
     case "inProcess":
-      return item.status === "in_process";
+      return getCurrentFreightStatus(item) === "in_process";
     case "momentum":
       return isStatusPending(item, "momentum");
     case "split_manifest":
       return isStatusPending(item, "split_manifest");
-    case "billing":
-      return isStatusPending(item, "billing");
-    case "receivable":
-      return isStatusPending(item, "receivable");
-    case "payable":
-      return isStatusPending(item, "payable");
     case "completed":
-      return hasStatusInTimeline(item, "completed");
+      return isWorkflowCompleted(item.statusTimeline);
     case "next7Days":
-      return (
-        isEtaInNext7Days(item.eta) && !hasStatusInTimeline(item, "completed")
-      );
+      return isEtaInNext7Days(item.eta) && !isWorkflowCompleted(item.statusTimeline);
     default:
       return true;
   }
@@ -81,9 +71,7 @@ export function matchesBalanceCard(
 
 /** Card counts: workflow steps count pending records; Completed counts updated records. */
 export function computeBalanceCounts(records: FreightForward[]) {
-  const completed = records.filter((item) =>
-    hasStatusInTimeline(item, "completed")
-  ).length;
+  const completed = records.filter((item) => matchesBalanceCard(item, "completed")).length;
   // Active jobs that are not completed (deleted records must be excluded by caller).
   const incomplete = records.length - completed;
 
@@ -94,10 +82,6 @@ export function computeBalanceCounts(records: FreightForward[]) {
     split_manifest: records.filter((item) =>
       matchesBalanceCard(item, "split_manifest")
     ).length,
-    billing: records.filter((item) => matchesBalanceCard(item, "billing")).length,
-    receivable: records.filter((item) => matchesBalanceCard(item, "receivable"))
-      .length,
-    payable: records.filter((item) => matchesBalanceCard(item, "payable")).length,
     completed,
     incomplete,
   };

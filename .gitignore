@@ -50,3 +50,6 @@ package-lock.json
 
 # bulk DO script reports
 /bulkCompleteImportDo-*.json
+
+# checklist file removal reports
+/removeChecklistAttachments-*.json

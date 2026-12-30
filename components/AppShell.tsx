@@ -7,6 +7,7 @@ import {
   Anchor,
   ArrowLeftRight,
   ArrowUpFromLine,
+  CalendarCheck,
   CalendarClock,
   ChevronDown,
   ClipboardList,
@@ -30,7 +31,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  canViewImportSection,
+  canOpenBookings,
   hasAppModuleAccess,
   hasImportModuleAccess,
   isImportAdmin,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/import/permissions";
 import type { ImportModuleKey } from "@/types/importRoles";
 import { IS_DEV_DB } from "@/lib/firebaseEnv";
+import { BOOKINGS_ENABLED } from "@/lib/import/bookingWorkflow";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import {
@@ -75,6 +77,7 @@ const IMPORT_SUB: {
   { href: "/import/liner", label: "Liner", icon: Anchor, enabled: true, module: "liner" },
   { href: "/import/boe-in", label: "Z type BE", icon: FileInput, enabled: true, module: "ztype" },
   { href: "/import/transport", label: "Transport", icon: Truck, enabled: true, module: "transport" },
+  { href: "/import/bookings", label: "Bookings", icon: CalendarCheck, enabled: true, module: "bookings" },
   { href: "/import/boe-out", label: "T type BE", icon: FileOutput, enabled: true, module: "ttype" },
   { href: "/import/in-out", label: "In & Out", icon: ArrowLeftRight, enabled: true, module: "inout" },
   { href: "/import/accounts", label: "Accounts", icon: Receipt, enabled: true, module: "accounts" },
@@ -87,6 +90,7 @@ function canSeeImportItem(
   module: ImportModuleKey | "trash" | undefined
 ) {
   if (module === "trash") return isImportAdmin(user);
+  if (module === "bookings") return BOOKINGS_ENABLED && canOpenBookings(user);
   return !!module && hasImportModuleAccess(user, module);
 }
 
@@ -205,7 +209,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const showExport = hasAppModuleAccess(user, "export");
   const showNotepad = hasAppModuleAccess(user, "notepad");
   const importSubItems = IMPORT_SUB.filter((item) => canSeeImportItem(user, item.module));
-  const showImport = canViewImportSection(user) && importSubItems.length > 0;
+  const showImport = importSubItems.length > 0;
 
   const itemClass = (active: boolean) =>
     `flex items-center text-xs font-medium transition-colors duration-200 ${

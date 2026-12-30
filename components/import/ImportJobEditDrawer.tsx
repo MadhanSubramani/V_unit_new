@@ -34,6 +34,7 @@ import { getCfsList } from "@/lib/cfs/cfs";
 import { getSezList } from "@/lib/sez/sez";
 import { getConfigByCategory } from "@/lib/configurations/configurations";
 import ConfigTypeahead from "@/components/import/ConfigTypeahead";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import { LINER_NAMES } from "@/lib/freightForward/liners";
 import { getKyc } from "@/lib/kyc/getKyc";
 import { deleteStorageFileByUrl } from "@/lib/freightForward/deleteStorage";
@@ -96,11 +97,8 @@ export default function ImportJobEditDrawer({
     hbl: item.hbl ?? "",
     shipmentMode: getShipmentMode(item),
     loadType: getLoadType(item),
-    ezDate: item.ezDate ?? "",
     tEzRefNumber: item.tEzRefNumber ?? "",
-    tEzDate: item.tEzDate ?? "",
-    vesselName: item.vesselName ?? "",
-    voyageNo: item.voyageNo ?? "",
+    vesselName: formatVesselVoyage(item),
     eta: item.eta ?? "",
     locationType: item.locationType ?? "cfs",
     cfs: item.cfs ?? "",
@@ -314,9 +312,7 @@ export default function ImportJobEditDrawer({
 
       const payload: Partial<FreightForwardFormData> = {
         ezRefNumber: form.ezRefNumber?.trim() ?? "",
-        ezDate: form.ezDate ?? "",
         tEzRefNumber: form.tEzRefNumber?.trim() ?? "",
-        tEzDate: form.tEzDate ?? "",
         consignmentName: form.consignmentName!.trim(),
         clientName: form.clientName?.trim() ?? "",
         descriptionOfGoods: form.descriptionOfGoods?.trim() ?? "",
@@ -327,7 +323,8 @@ export default function ImportJobEditDrawer({
         shipmentMode: getShipmentMode(form),
         loadType: getLoadType(form),
         vesselName: form.vesselName?.trim() ?? "",
-        voyageNo: form.voyageNo?.trim() ?? "",
+        // Now part of vesselName; clears the separate number of an older job.
+        voyageNo: "",
         eta: form.eta!.trim(),
         locationType: form.locationType ?? "cfs",
         cfs: form.cfs ?? "",
@@ -496,29 +493,17 @@ export default function ImportJobEditDrawer({
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-zinc-700">Vessel</span>
-                <ConfigTypeahead
-                  value={form.vesselName ?? ""}
-                  options={vesselOptions.map((entry) => entry.value)}
-                  onChange={(value) => setForm({ ...form, vesselName: value })}
-                  disabled={readOnly}
-                  placeholder="Type vessel name"
-                  className={fieldClass("vesselName")}
-                />
-              </label>
-              <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-zinc-700">Voy No</span>
-                <input
-                  value={form.voyageNo ?? ""}
-                  onChange={(e) => setForm({ ...form, voyageNo: e.target.value.toUpperCase() })}
-                  disabled={readOnly}
-                  placeholder="e.g. W048"
-                  className={fieldClass("voyageNo")}
-                />
-              </label>
-            </div>
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-zinc-700">Vessel / Voy No</span>
+              <ConfigTypeahead
+                value={form.vesselName ?? ""}
+                options={vesselOptions.map((entry) => entry.value)}
+                onChange={(value) => setForm({ ...form, vesselName: value })}
+                disabled={readOnly}
+                placeholder="e.g. SNL HAIKOU 2610W"
+                className={fieldClass("vesselName")}
+              />
+            </label>
 
             <label className="block space-y-1.5 text-xs">
               <span className="font-medium text-zinc-700">Liner</span>

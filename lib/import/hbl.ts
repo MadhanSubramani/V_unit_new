@@ -5,30 +5,9 @@ import {
   ImportShipmentMode,
 } from "@/types/freightForward";
 
-/** Z EZ Date. Old jobs with an EZ No but no date use the day they were created. */
-export function formatEzDate(item: FreightForward) {
-  const stored = item.ezDate?.trim();
-  if (stored) return stored;
-  if (!item.ezRefNumber?.trim()) return "";
-  const created = item.createdAt;
-  if (
-    created &&
-    typeof created === "object" &&
-    "toDate" in created &&
-    typeof (created as { toDate: () => Date }).toDate === "function"
-  ) {
-    return (created as { toDate: () => Date }).toDate().toISOString().slice(0, 10);
-  }
-  if (created instanceof Date) return created.toISOString().slice(0, 10);
-  return "";
-}
-
-/** The EZ ref printed on the Delivery Challan: the T type one, or Z on jobs without it. */
-export function getDeliveryEz(item: FreightForward) {
-  const tEz = item.tEzRefNumber?.trim();
-  return tEz
-    ? { number: tEz, date: item.tEzDate?.trim() ?? "" }
-    : { number: item.ezRefNumber?.trim() ?? "", date: formatEzDate(item) };
+/** The EZ No printed on the Delivery Challan: the T type one, or Z on jobs without it. */
+export function getDeliveryEzNo(item: FreightForward) {
+  return item.tEzRefNumber?.trim() || item.ezRefNumber?.trim() || "";
 }
 
 export function getShipmentMode(item: Pick<FreightForward, "shipmentMode">) {

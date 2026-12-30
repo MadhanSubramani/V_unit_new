@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { FreightForward } from "@/types/freightForward";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import { Kyc } from "@/types/kyc";
 import { sumExpenseItems, getRecordProfitLoss } from "@/lib/freightForward/amounts";
 import {
@@ -190,7 +191,7 @@ function taxFromPercent(
   };
 }
 
-async function loadRasterImageDataUrl(
+export async function loadRasterImageDataUrl(
   path: string,
   size = 128
 ): Promise<string> {
@@ -400,7 +401,7 @@ export async function generateProformaPdf(
   doc.text(`Container Size : ${record.containerSize || "—"}`, rightX, y);
   y += 12;
   doc.text(`Container Type : ${record.containerType || "—"}`, leftX, y);
-  doc.text(`Vessel Name : ${record.vesselName || "—"}`, rightX, y);
+  doc.text(`Vessel Name : ${formatVesselVoyage(record) || "—"}`, rightX, y);
   y += 12;
   if (record.blType) {
     doc.text(`BL Type : ${record.blType}`, leftX, y);

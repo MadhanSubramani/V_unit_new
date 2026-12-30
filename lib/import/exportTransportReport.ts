@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import { FreightForward } from "@/types/freightForward";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
 import { Cfs } from "@/types/cfs";
 import { Sez } from "@/types/sez";
 import { resolveImportLocationCode } from "@/lib/import/location";
@@ -10,6 +11,7 @@ import {
   getImportVehicleChanges,
   isImportTransportCompleted,
 } from "@/lib/import/transportWorkflow";
+import { getContainerTracking } from "@/lib/import/portTracking";
 import { buildImportTableExportRows } from "@/lib/import/exportImportExcel";
 
 const PORT_DIRECTION: Record<string, string> = { port_in: "Port In", port_out: "Port Out" };
@@ -32,20 +34,18 @@ export function buildTransportReportRows(
       Consignee: item.consignmentName ?? "",
       Client: item.clientName ?? "",
       Location: resolveImportLocationCode(item, cfsList, sezList),
-      Vessel: item.vesselName ?? "",
-      "Voy No": item.voyageNo ?? "",
+      Vessel: formatVesselVoyage(item),
       ETA: item.eta ?? "",
       MBL: item.mbl ?? "",
     };
     const tracking = {
-      "Port Direction": PORT_DIRECTION[item.importPortDirection ?? ""] ?? "",
-      "CFS / FTWZ": CFS_REACHED[item.importCfsReached ?? ""] ?? "",
       "Transport Status": isImportTransportCompleted(item) ? "Completed" : "In Process",
       "Completed By": item.importTransportCompleteAudit?.updatedBy ?? "",
       "Completed At": item.importTransportCompleteAudit?.updatedAt
         ? formatImportAuditDate(item.importTransportCompleteAudit.updatedAt)
         : "",
     };
+    const containers = getContainerTracking(item);
     const list = trucks.length ? trucks : [{}];
     list.forEach((truck, index) => {
       const change =
@@ -64,10 +64,16 @@ export function buildTransportReportRows(
         "Vehicle No": truck.importVehicleNo ?? "",
         "Driver Name": truck.importDriverName ?? "",
         "Driver Phone": truck.importDriverPhone ?? "",
+        "Pickup Date": truck.importPickupDate ?? "",
         Status: truck.importTruckStash ? "Yes" : trucks.length ? "No" : "",
         // No longer entered; kept for older jobs.
         Scanning: truck.importScanningEnabled ? "Yes" : "",
         "Scanning Result": SCAN_RESULT[truck.importScanningResult ?? ""] ?? "",
+        "Port Direction": PORT_DIRECTION[containers[index]?.portDirection ?? ""] ?? "",
+        "Port Out Date": containers[index]?.portOutAt
+          ? formatImportAuditDate(containers[index].portOutAt)
+          : "",
+        "CFS / FTWZ": CFS_REACHED[containers[index]?.cfsReached ?? ""] ?? "",
         ...tracking,
         "Vehicle Changed": changed ? "Yes" : "No",
         "New Transporter": changed ? change?.newTransporter ?? "" : "",

@@ -45,8 +45,7 @@ import {
   completeImportTransport,
   addImportSectionRemark,
   saveImportTransportDraft,
-  updateImportTransportCfsReached,
-  updateImportTransportPortDirection,
+  updateImportContainerTracking,
 } from "@/lib/freightForward/freightForward";
 import { getInwardBoeNoDisplay } from "@/lib/import/linerWorkflow";
 import {
@@ -62,6 +61,8 @@ import {
   hasNamedAttachment,
   normalizeAttachments,
 } from "@/lib/import/attachments";
+import { getContainerTracking } from "@/lib/import/portTracking";
+import { formatImportAuditDate } from "@/lib/import/auditDisplay";
 import { getImportModuleProgressSteps } from "@/lib/import/sectionProgress";
 import {
   canActOnImportModule,
@@ -690,7 +691,19 @@ function TruckDetailCard({
                   className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
                 />
               </label>
-              <label className="block text-xs sm:col-span-2">
+              <label className="block text-xs">
+                <span className="font-medium text-zinc-700">Pickup date</span>
+                <input
+                  type="date"
+                  value={truck.importPickupDate ?? ""}
+                  disabled={fieldsLocked}
+                  onChange={(event) =>
+                    updateTruck(index, { importPickupDate: event.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
+                />
+              </label>
+              <label className="block text-xs">
                 <span className="font-medium text-zinc-700">Ph no</span>
                 <input
                   value={truck.importDriverPhone ?? ""}
@@ -823,6 +836,8 @@ function TransportTrackingSection({
     }
   };
 
+  const containers = getContainerTracking(item);
+
   return (
     <section
       className="mx-4 mb-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
@@ -832,51 +847,67 @@ function TransportTrackingSection({
         <StepBadge step={2} />
         <h3 className="text-sm font-semibold text-zinc-900">Port & CFS tracking</h3>
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="block text-xs">
-          <span className="font-medium text-zinc-700">Port</span>
-          <select
-            value={item.importPortDirection ?? ""}
-            disabled={busy || !actionable}
-            onChange={(event) =>
-              void run(() =>
-                updateImportTransportPortDirection(
-                  item.id!,
-                  event.target.value as ImportPortDirection,
-                  username
-                )
-              )
-            }
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
-          >
-            <option value="">Select</option>
-            <option value="port_in">Port in</option>
-            <option value="port_out">Port out</option>
-          </select>
-          <ImportAuditLine audit={item.importPortDirectionAudit} emptyLabel="" />
-        </label>
-        <label className="block text-xs">
-          <span className="font-medium text-zinc-700">CFS</span>
-          <select
-            value={item.importCfsReached ?? ""}
-            disabled={busy || !actionable}
-            onChange={(event) =>
-              void run(() =>
-                updateImportTransportCfsReached(
-                  item.id!,
-                  event.target.value as ImportCfsReachedStatus,
-                  username
-                )
-              )
-            }
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
-          >
-            <option value="">Select</option>
-            <option value="reached">Reached FTWZ</option>
-            <option value="not_reached">Pending</option>
-          </select>
-          <ImportAuditLine audit={item.importCfsReachedAudit} emptyLabel="" />
-        </label>
+      <div className="mt-3 space-y-3">
+        {containers.map((row, index) => {
+          const container = { index, containerNumber: row.containerNumber };
+          return (
+            <div
+              key={`${index}-${row.containerNumber}`}
+              className="rounded-lg border border-zinc-200 p-3"
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                Container {index + 1}
+                {row.containerNumber ? ` — ${row.containerNumber}` : ""}
+              </p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs">
+                  <span className="font-medium text-zinc-700">Port</span>
+                  <select
+                    value={row.portDirection ?? ""}
+                    disabled={busy || !actionable}
+                    onChange={(event) => {
+                      const portDirection = event.target.value as ImportPortDirection | "";
+                      void run(() =>
+                        updateImportContainerTracking(item.id!, container, { portDirection }, username)
+                      );
+                    }}
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
+                  >
+                    <option value="">Select</option>
+                    <option value="port_in">Port in</option>
+                    <option value="port_out">Port out</option>
+                  </select>
+                  {row.portOutAt && (
+                    <p className="mt-1.5 text-[11px] text-zinc-700">
+                      <span className="font-medium">Port out date:</span>{" "}
+                      {formatImportAuditDate(row.portOutAt)}
+                    </p>
+                  )}
+                  <ImportAuditLine audit={row.portDirectionAudit} emptyLabel="" />
+                </label>
+                <label className="block text-xs">
+                  <span className="font-medium text-zinc-700">CFS</span>
+                  <select
+                    value={row.cfsReached ?? ""}
+                    disabled={busy || !actionable}
+                    onChange={(event) => {
+                      const cfsReached = event.target.value as ImportCfsReachedStatus | "";
+                      void run(() =>
+                        updateImportContainerTracking(item.id!, container, { cfsReached }, username)
+                      );
+                    }}
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[12px] outline-none focus:border-primary"
+                  >
+                    <option value="">Select</option>
+                    <option value="reached">Reached FTWZ</option>
+                    <option value="not_reached">Pending</option>
+                  </select>
+                  <ImportAuditLine audit={row.cfsReachedAudit} emptyLabel="" />
+                </label>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

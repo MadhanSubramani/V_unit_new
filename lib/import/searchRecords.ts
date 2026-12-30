@@ -95,6 +95,13 @@ export function buildImportSearchHaystack(
     parts.push(getImportCurrentStatus(item, module));
   }
 
+  (item.importBookings ?? []).forEach((booking) => {
+    push(
+      [booking.payingCustomer, booking.vehicleNo, booking.driverName, booking.driverPhone],
+      parts
+    );
+  });
+
   (item.containers ?? []).forEach((container) => {
     push(
       [

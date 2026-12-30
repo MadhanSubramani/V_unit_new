@@ -44,7 +44,6 @@ import {
   updateImportEzRef,
 } from "@/lib/freightForward/freightForward";
 import ImportNamedFileField from "@/components/import/ImportNamedFileField";
-import { hasNamedAttachment } from "@/lib/import/attachments";
 import { boeCardTitle, getBoeCardDocs } from "@/lib/import/boeCards";
 import {
   BOE_CHECKLIST_ITEMS,
@@ -133,6 +132,7 @@ export default function ImportBoeInPage() {
     value: string | number;
   }[] = [
     { key: "inProcess", label: "Joblist", value: counts.inProcess },
+    { key: "docsPending", label: "Docs Pending", value: counts.docsPending },
     {
       key: "pendingChecklist",
       label: "Pending Checklist",
@@ -184,7 +184,7 @@ export default function ImportBoeInPage() {
         description="Import jobs run in parallel with Liner. Complete checklist and IGM inward, file BOE, then capture inward details."
       />
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
         {cards.map((card) => (
           <StatCard
             key={card.key}
@@ -419,11 +419,10 @@ function BoeExpansion({
   const [adminEdit, setAdminEdit] = useState(false);
   const locked = completed && !(isAdmin && adminEdit);
   const readOnly = locked || !canAct;
-  const checklistAttached = hasNamedAttachment(item.importBoeChecklistAttachment);
   const allItemsDone = isBoeChecklistAllItemsDone(item);
   const checklistDone = isBoeChecklistComplete(item);
   const igmInwardDone = isBoeIgmInwardDone(item);
-  const readyToFile = allItemsDone && igmInwardDone && checklistAttached;
+  const readyToFile = allItemsDone && igmInwardDone;
   const cards = getImportInwardBoeCards(item);
 
   const run = async (task: () => Promise<FreightForward>) => {
@@ -520,8 +519,8 @@ function BoeExpansion({
           type="z"
           busy={busy}
           canAct={canAct}
-          onSave={(number, date) =>
-            void run(() => updateImportEzRef(item.id!, "z", number, date, username))
+          onSave={(number) =>
+            void run(() => updateImportEzRef(item.id!, "z", number, username))
           }
         />
 
@@ -595,22 +594,6 @@ function BoeExpansion({
               )}
               </div>
             ))}
-            <div className="px-3 py-3">
-              <ImportNamedFileField
-                item={item}
-                field="importBoeChecklistAttachment"
-                label="Checklist attachment"
-                folder="import/checklist"
-                username={username}
-                disabled={busy || readOnly}
-                onUpdated={onUpdated}
-              />
-              {!hasNamedAttachment(item.importBoeChecklistAttachment) && (
-                <p className="mt-1 text-[11px] text-amber-700">
-                  Attachment is required before filing.
-                </p>
-              )}
-            </div>
           </div>
           <ImportAuditLine audit={item.importBoeChecklistAudit} />
           {isAdmin && adminEdit && canAct && (
@@ -703,9 +686,7 @@ function BoeExpansion({
               <LockKeyhole size={12} />
               {!allItemsDone
                 ? "Tick all checklist items first"
-                : !igmInwardDone
-                  ? "Mark IGM inward first"
-                  : "Upload checklist attachment first"}
+                : "Mark IGM inward first"}
             </p>
           ) : (
             <div

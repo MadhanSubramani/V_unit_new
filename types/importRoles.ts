@@ -5,6 +5,7 @@ export type ImportModuleKey =
   /** Legacy: CMFC module was removed; kept so stored roles still type-check. */
   | "cmfc"
   | "transport"
+  | "bookings"
   | "ttype"
   | "inout"
   | "accounts"
@@ -28,6 +29,7 @@ export const IMPORT_MODULE_OPTIONS: {
   { value: "liner", label: "Liner" },
   { value: "ztype", label: "Z type BE" },
   { value: "transport", label: "Transport" },
+  { value: "bookings", label: "Bookings" },
   { value: "ttype", label: "T type BE" },
   { value: "inout", label: "In & Out" },
   { value: "accounts", label: "Accounts" },
@@ -49,9 +51,20 @@ export const APP_MODULE_OPTIONS: {
   { value: "freight_eta", label: "ETA Updater", group: "Freight Forward" },
 ];
 
+/**
+ * Tabs of Bookings that show salaries and loans. Unlike a module they are open
+ * only to admins and to users with a level for them in `moduleAccess`.
+ */
+export type BookingTabKey = "booking_reports" | "booking_masters";
+
+export const BOOKING_TAB_OPTIONS: { value: BookingTabKey; label: string }[] = [
+  { value: "booking_reports", label: "Reports" },
+  { value: "booking_masters", label: "Masters (driver, vehicle)" },
+];
+
 /** Per-module access level. A checked module with no level = "edit" (legacy). */
 export type ModuleAccessLevel = "view" | "edit";
-export type ModuleAccessKey = AppModuleKey | ImportModuleKey;
+export type ModuleAccessKey = AppModuleKey | ImportModuleKey | BookingTabKey;
 export type ModuleAccessMap = Partial<Record<ModuleAccessKey, ModuleAccessLevel>>;
 
 export interface ImportSessionUser {

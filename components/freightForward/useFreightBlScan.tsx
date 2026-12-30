@@ -36,7 +36,6 @@ const SCANNED_FIELDS = new Set([
   "blType",
   "tradeTerms",
   "vesselName",
-  "voyageNo",
   "eta",
   "consignmentName",
   "liner",
@@ -207,7 +206,6 @@ export function useFreightBlScan({
           mbl: hbl ? "" : saved.mbl,
           hblNumbers: [saved.hbl],
           vesselName: hbl ? "" : (saved.vesselName ?? ""),
-          voyageNo: hbl ? "" : (saved.voyageNo ?? ""),
           ...(!hbl && { pol: saved.pol, pod: saved.pod }),
         },
         username

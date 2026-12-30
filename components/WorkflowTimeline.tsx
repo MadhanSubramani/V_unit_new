@@ -2,13 +2,11 @@
 
 import { useMemo, useState } from "react";
 import {
-  canUpdateToStatus,
-  getMissingPrerequisites,
+  getCompletionEntry,
+  getCurrentFreightStatus,
   getNextAllowedStatus,
   getStatusDropdownOptions,
   getVisitedStatuses,
-  statusLabel,
-  timelineStepLabel,
   WORKFLOW_STEPS,
 } from "@/lib/freightForward/workflowStatus";
 
@@ -26,9 +24,6 @@ import StatusChip from "@/components/shared/StatusChip";
 const WORKFLOW = WORKFLOW_STEPS.map((step) => ({
   ...step,
   role:
-    step.key === "billing" ||
-    step.key === "receivable" ||
-    step.key === "payable" ||
     step.key === "completed"
       ? ("accountant" as const)
       : ("operations" as const),
@@ -56,7 +51,11 @@ function getStepState(
   const current = currentStatus === stepKey;
   const completed = visited.has(stepKey) && !current;
 
-  return { current, completed, history: timeline?.find((x) => x.status === stepKey) };
+  const history =
+    stepKey === "completed"
+      ? getCompletionEntry(timeline)
+      : timeline?.find((x) => x.status === stepKey);
+  return { current, completed, history };
 }
 
 function formatTimelineDate(value: unknown) {
@@ -81,6 +80,7 @@ export default function WorkflowTimeline({
   onComplete,
   onMovementStatusChange,
 }: Props) {
+  const currentStatus = getCurrentFreightStatus(selected);
   const dropdownOptions = useMemo(
     () =>
       getStatusDropdownOptions(currentUserRole, selected.statusTimeline).map(
@@ -96,7 +96,6 @@ export default function WorkflowTimeline({
     dropdownOptions.find((option) => !option.disabled)?.value ?? selected.status
   );
   const [updating, setUpdating] = useState(false);
-  const [jumpError, setJumpError] = useState("");
   const [movementStatus, setMovementStatus] = useState<ImportMovementStatus>(
     getImportMovementStatus(selected)
   );
@@ -108,15 +107,9 @@ export default function WorkflowTimeline({
     dropdownOptions[0]?.value ??
     jumpStatus;
 
-  const missingForJump = useMemo(
-    () => getMissingPrerequisites(effectiveJumpStatus, selected.statusTimeline),
-    [effectiveJumpStatus, selected.statusTimeline]
-  );
-
   const canJumpStatus =
     !readOnly &&
     (currentUserRole === "admin" ||
-      currentUserRole === "accountant" ||
       currentUserRole === "user");
 
   const selectedOption = dropdownOptions.find(
@@ -131,18 +124,10 @@ export default function WorkflowTimeline({
     !selectedOption.disabled &&
     (isImportMovementUpdate
       ? movementStatus !== getImportMovementStatus(selected)
-      : effectiveJumpStatus !== selected.status) &&
-    canUpdateToStatus(effectiveJumpStatus, selected.statusTimeline);
+      : effectiveJumpStatus !== selected.status);
 
   const handleJump = async () => {
-    setJumpError("");
     if (!isImportMovementUpdate && effectiveJumpStatus === selected.status) return;
-    if (!canUpdateToStatus(effectiveJumpStatus, selected.statusTimeline)) {
-      setJumpError(
-        `Update these statuses first: ${missingForJump.map(statusLabel).join(", ")}`
-      );
-      return;
-    }
     setUpdating(true);
     try {
       if (isImportMovementUpdate) {
@@ -155,7 +140,7 @@ export default function WorkflowTimeline({
     }
   };
 
-  const nextStatus = getNextAllowedStatus(selected.status, selected.statusTimeline);
+  const nextStatus = getNextAllowedStatus(currentStatus, selected.statusTimeline);
   const nextStep = nextStatus
     ? WORKFLOW.find((step) => step.key === nextStatus)
     : undefined;
@@ -165,8 +150,7 @@ export default function WorkflowTimeline({
     currentUserRole === "user" &&
     nextStep &&
     nextStep.role === "operations" &&
-    nextStatus !== null &&
-    canUpdateToStatus(nextStatus, selected.statusTimeline);
+    nextStatus !== null;
   const isNextImportMovement =
     nextStatus === "momentum" &&
     selected.useForImport &&
@@ -196,7 +180,7 @@ export default function WorkflowTimeline({
     >
       {!compact && <h3 className="mb-4 text-base font-bold text-zinc-900">Workflow Timeline</h3>}
 
-      {canJumpStatus && dropdownOptions.length > 0 && (
+      {canJumpStatus && dropdownOptions.some((option) => !option.disabled) && (
         <div
           className={`rounded-xl border border-[#c9dafb] bg-primary-light ${
             compact ? "mb-3 p-3" : "mb-5 p-4"
@@ -213,7 +197,6 @@ export default function WorkflowTimeline({
             <select
               value={effectiveJumpStatus}
               onChange={(e) => {
-                setJumpError("");
                 setJumpStatus(e.target.value as FreightForwardStatus);
               }}
               className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
@@ -255,17 +238,6 @@ export default function WorkflowTimeline({
                   : "Complete Status"}
             </button>
           </div>
-          {jumpError && (
-            <p className="mt-2 text-[12px] text-red-500">{jumpError}</p>
-          )}
-          {selectedOption?.disabled &&
-            effectiveJumpStatus === "completed" &&
-            missingForJump.length > 0 &&
-            !jumpError && (
-              <p className="mt-2 text-[12px] text-amber-600">
-                Complete all stages first: {missingForJump.map(statusLabel).join(", ")}
-              </p>
-            )}
         </div>
       )}
 
@@ -318,7 +290,7 @@ export default function WorkflowTimeline({
       {WORKFLOW.map((step, index) => {
         const { current, completed, history } = getStepState(
           step.key,
-          selected.status,
+          currentStatus,
           selected.statusTimeline
         );
 
@@ -353,7 +325,7 @@ export default function WorkflowTimeline({
 
             <div className={`flex-1 ${compact ? "pb-4" : "pb-8"}`}>
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-zinc-900">{timelineStepLabel(step.key)}</h4>
+                <h4 className="text-sm font-semibold text-zinc-900">{step.label}</h4>
 
                 {completed && (
                   <StatusChip label="Completed" tone="done" />
@@ -361,7 +333,7 @@ export default function WorkflowTimeline({
 
                 {current && (
                   <StatusChip
-                    label="Last updated"
+                    label={step.key === "completed" ? "Completed" : "Last updated"}
                     tone={step.key === "completed" ? "done" : "pending"}
                   />
                 )}

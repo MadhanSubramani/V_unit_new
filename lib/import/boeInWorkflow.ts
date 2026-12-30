@@ -5,11 +5,12 @@ import {
   ImportInwardBoeEntry,
 } from "@/types/freightForward";
 import { alignBoeEntries, getBoeHblNumbers, newBoeCardId } from "@/lib/import/boeCards";
-import { hasNamedAttachment, normalizeAttachments } from "@/lib/import/attachments";
+import { normalizeAttachments } from "@/lib/import/attachments";
 import { isImportWorklistJob } from "@/lib/import/linerWorkflow";
 
 export type ImportBoeInCard =
   | "inProcess"
+  | "docsPending"
   | "pendingChecklist"
   | "inwardPending"
   | "unfiledBoe"
@@ -42,14 +43,14 @@ export function hasImportPreAllot(item: FreightForward) {
   return getImportPreAllotDocs(item).length > 0;
 }
 
+/** Until the Pre allot is uploaded and "Doc received" is ticked; both are needed. */
+export function isBoeDocsPending(item: FreightForward) {
+  return item.importBoeChecklist?.docReceived !== true || !hasImportPreAllot(item);
+}
+
 /** IGM inward is tracked as its own Z type section (stored on importBoeChecklist.igmInward). */
 export function isBoeIgmInwardDone(item: FreightForward) {
   return item.importBoeChecklist?.igmInward === true;
-}
-
-/** Checklist attachment uploaded (required before filing, not for the checklist stage). */
-export function hasBoeChecklistAttachment(item: FreightForward) {
-  return hasNamedAttachment(item.importBoeChecklistAttachment);
 }
 
 /** All checklist checkboxes ticked (required before filing). */
@@ -58,13 +59,9 @@ export function isBoeChecklistAllItemsDone(item: FreightForward) {
   return BOE_CHECKLIST_ITEMS.every((entry) => checklist[entry.key] === true);
 }
 
-/** All checklist items + attachment + IGM inward — BOE can be filed. */
+/** All checklist items + IGM inward — BOE can be filed. */
 export function isBoeReadyToFile(item: FreightForward) {
-  return (
-    isBoeChecklistAllItemsDone(item) &&
-    hasBoeChecklistAttachment(item) &&
-    isBoeIgmInwardDone(item)
-  );
+  return isBoeChecklistAllItemsDone(item) && isBoeIgmInwardDone(item);
 }
 
 /**
@@ -130,9 +127,11 @@ export function matchesImportBoeInCard(
     case "inProcess":
       return !completed;
     // Sequential stages — a job sits in exactly one card at a time:
-    // Pending Checklist → Inward Pending → Unfiled BOE → Filed BOE → Completed
+    // Docs Pending → Pending Checklist → Inward Pending → Unfiled BOE → Filed BOE → Completed
+    case "docsPending":
+      return !completed && !filed && !checklistDone && isBoeDocsPending(item);
     case "pendingChecklist":
-      return !completed && !filed && !checklistDone;
+      return !completed && !filed && !checklistDone && !isBoeDocsPending(item);
     case "inwardPending":
       return !completed && !filed && checklistDone && !igmInwardDone;
     case "unfiledBoe":
@@ -148,6 +147,9 @@ export function computeImportBoeInCounts(records: FreightForward[]) {
   const completed = records.filter(isImportBoeInCompleted).length;
   return {
     inProcess: records.length - completed,
+    docsPending: records.filter((item) =>
+      matchesImportBoeInCard(item, "docsPending")
+    ).length,
     pendingChecklist: records.filter((item) =>
       matchesImportBoeInCard(item, "pendingChecklist")
     ).length,

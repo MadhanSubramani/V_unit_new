@@ -12,13 +12,12 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { col } from "@/lib/firebaseEnv";
-import { FreightForward, FreightForwardStatus } from "@/types/freightForward";
+import { FreightForward } from "@/types/freightForward";
 import { normalizeEtaSort } from "@/lib/freightForward/etaSort";
 import {
   BalanceCardFilter,
   computeBalanceCounts,
   getNext7DayEtaRange,
-  isStatusPending,
   matchesBalanceCard,
 } from "@/lib/freightForward/statusBalance";
 import { FreightSortDir, FreightSortKey, requiresClientNaturalSort, sortFreightRecords } from "@/lib/freightForward/sortRecords";
@@ -38,7 +37,6 @@ const SERVER_PAGE_FETCH_MULTIPLIER = 3;
 
 export interface FreightListRequest {
   activeCard?: BalanceCardFilter | null;
-  activeStatus?: string | null;
   etaFrom?: string;
   etaTo?: string;
   searchField?: string;
@@ -93,20 +91,13 @@ function isFirestoreIndexError(error: unknown): boolean {
 
 function buildFilterConstraints(
   activeCard?: BalanceCardFilter | null,
-  activeStatus?: string | null,
   etaFrom?: string,
   etaTo?: string
 ): { constraints: QueryConstraint[]; hasEtaRange: boolean } {
   const constraints: QueryConstraint[] = [];
   let hasEtaRange = false;
 
-  if (activeStatus === "billing") {
-    constraints.push(where("pendingBilling", "==", true));
-  } else if (activeStatus === "receivable") {
-    constraints.push(where("pendingReceivable", "==", true));
-  } else if (activeStatus === "payable") {
-    constraints.push(where("pendingPayable", "==", true));
-  } else if (activeCard === "inProcess") {
+  if (activeCard === "inProcess") {
     constraints.push(where("status", "==", "in_process"));
   } else if (activeCard === "completed") {
     constraints.push(where("workflowCompleted", "==", true));
@@ -114,12 +105,6 @@ function buildFilterConstraints(
     constraints.push(where("pendingMomentum", "==", true));
   } else if (activeCard === "split_manifest") {
     constraints.push(where("pendingSplitManifest", "==", true));
-  } else if (activeCard === "billing") {
-    constraints.push(where("pendingBilling", "==", true));
-  } else if (activeCard === "receivable") {
-    constraints.push(where("pendingReceivable", "==", true));
-  } else if (activeCard === "payable") {
-    constraints.push(where("pendingPayable", "==", true));
   } else if (activeCard === "next7Days") {
     const { from, to } = getNext7DayEtaRange();
     constraints.push(where("workflowCompleted", "==", false));
@@ -194,11 +179,7 @@ function filterRecordsForRequest(
     (item) => !item.isDeleted && !isImportJobNumber(item.jobNumber)
   );
 
-  if (request.activeStatus) {
-    filtered = filtered.filter((item) =>
-      isStatusPending(item, request.activeStatus as FreightForwardStatus)
-    );
-  } else if (request.activeCard) {
+  if (request.activeCard) {
     filtered = filtered.filter((item) =>
       matchesBalanceCard(item, request.activeCard as BalanceCardFilter)
     );
@@ -257,7 +238,6 @@ async function fetchServerListPage(
   const ref = REF();
   const { constraints: filterConstraints, hasEtaRange } = buildFilterConstraints(
     request.activeCard,
-    request.activeStatus,
     request.etaFrom,
     request.etaTo
   );

@@ -28,13 +28,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── DRIVERS AND VEHICLES ───────────────────────────────────────────────
+    // Salaries, loans, suppliers and phone numbers: on live these need a login already.
+    match /drivers/{driverId} {
+      allow read, write: if signedIn() && request.auth.token.env == 'prod';
+    }
+    match /vehicles/{vehicleId} {
+      allow read, write: if signedIn() && request.auth.token.env == 'prod';
+    }
+
     // ── LIVE (unchanged for now) + every other dev_ collection ─────────────
     match /{collection}/{document=**} {
       // The WhatsApp and ICEGATE mail logs, and the numbers allowed to send
       // truck messages, are only for Cloud Functions.
       allow read, write: if !(collection in ['whatsappMessages', 'dev_whatsappMessages',
                                              'whatsappSettings', 'dev_whatsappSettings',
-                                             'icegateMails', 'dev_icegateMails'])
+                                             'icegateMails', 'dev_icegateMails',
+                                             'drivers', 'vehicles'])
         && (!collection.matches('dev_.*')
           || (collection != 'dev_users' && devMember()));
     }

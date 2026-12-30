@@ -111,8 +111,9 @@ const TYPE_WORDS: [string, RegExp][] = [
   ["TK", /TANK|TK/],
   ["GP", /GENERAL|STANDARD|DRY|GP|DC|DV|ST|SD/],
 ];
+/** "40HCF" is a full 40HC. */
 const SIZE_TYPE = new RegExp(
-  `(?<!\\d)(20|40|45) ?['’\`]?(?: ?FT)? ?(${TYPE_WORDS.map(([, p]) => p.source).join("|")})(?![A-Z])|(?<![A-Z])(HC|HQ|GP|DC) ?(20|40|45)(?!\\d)`,
+  `(?<!\\d)(20|40|45) ?['’\`]?(?: ?FT)? ?(${TYPE_WORDS.map(([, p]) => p.source).join("|")})(?=F?(?![A-Z]))|(?<![A-Z])(HC|HQ|GP|DC) ?(20|40|45)(?!\\d)`,
   "g"
 );
 
@@ -204,11 +205,13 @@ function valuesNear(page: Page, label: Segment, rest: string): string[] {
     .filter(Boolean);
 }
 
+/** Before a label: a box border that OCR reads as "|", and the box number ("8.Port of Discharge"). */
+const BEFORE_LABEL = /^[|[\]\s]*(\d{1,2} ?[.,)] ?)?/;
+
 function* labelled(pages: Page[], pattern: RegExp): Generator<string[]> {
   for (const page of pages) {
     for (const segment of page.segments) {
-      // OCR reads the box border as "|".
-      const text = segment.text.replace(/^[|[\]\s]+/, "");
+      const text = segment.text.replace(BEFORE_LABEL, "");
       const match = text.match(pattern);
       if (match) yield valuesNear(page, segment, text.slice(match[0].length));
     }
@@ -247,7 +250,16 @@ function labelledNumber(pages: Page[], label: RegExp) {
   return "";
 }
 
-/** Without labels: the only BL-like number in the top right of page 1. */
+/** A forwarder's letterhead: this is a house BL. */
+const isForwarderPage = (page: Page) =>
+  page.segments.some(
+    (s) => s.x > 0.45 && s.y < 0.3 && /\b(LOGISTICS|FORWARD(ER|ING)|FREIGHT|TRANSITOS?)\b/.test(upper(s.text))
+  );
+
+/**
+ * Without labels: the only BL-like number in the top right of page 1. When the
+ * booking number is printed there too, the one that starts like a liner's MBL.
+ */
 function topRightNumber(page: Page) {
   const numbers = new Set(
     page.segments
@@ -255,7 +267,10 @@ function topRightNumber(page: Page) {
       .map((s) => blNumberIn(s.text))
       .filter(Boolean)
   );
-  return numbers.size === 1 ? [...numbers][0] : "";
+  if (numbers.size === 1) return [...numbers][0];
+  // A house BL may also mention its MBL number there, which must not be taken for its own.
+  const fromLiner = isForwarderPage(page) ? [] : [...numbers].filter((number) => findLiner("", number));
+  return fromLiner.length === 1 ? fromLiner[0] : "";
 }
 
 /** Company names, not brands: "WAN HAI 353" and "COSCO SHIPPING ROSE" are vessels. */
@@ -387,7 +402,20 @@ function findVessel(pages: Page[], vessels: string[]) {
     const vessel = cleanVessel(segment.text);
     if (vessel && known.has(squash(vessel))) return vessel;
   }
-  return "";
+  // A new vessel under an unreadable label. Its voyage number gives it away:
+  // "SNL HAIKOU 2610W" under "Voyage No" …
+  const withVoyage = (text: string) => (voyageAfterVessel(text) ? cleanVessel(text) : "");
+  for (const values of labelled(pages, VOYAGE_LABEL)) {
+    for (const value of values) if (withVoyage(value)) return withVoyage(value);
+  }
+  // … or beside the port of loading.
+  const { segments } = pages[0];
+  const ports = segments.filter((s) => s.y > 0.2 && s.y < 0.55 && FOREIGN_PORTS.test(cleanPort(s.text)));
+  const beside = segments.filter(
+    (s) => /\d{3,4}[NSEW]$/.test(upper(s.text)) && ports.some((port) => Math.abs(port.y - s.y) < 0.006 && s.x < port.x)
+  );
+  const names = new Set(beside.map((s) => withVoyage(s.text)).filter(Boolean));
+  return names.size === 1 ? [...names][0] : "";
 }
 
 // ── ports ───────────────────────────────────────────────────────────────────
@@ -427,7 +455,8 @@ function knownPort(page: Page, known: RegExp, vessel: string) {
   const hits = page.segments.filter(
     (s) => s.y > 0.2 && s.y < 0.55 && known.test(cleanPort(s.text))
   );
-  if (new Set(hits.map((s) => portCity(s.text))).size === 1) return cleanPort(hits[0].text);
+  // OCR can lose the comma: "CHENNAI" and "CHENNAI INDIA" are the same port.
+  if (new Set(hits.map((s) => cleanPort(s.text).match(known)?.[0])).size === 1) return cleanPort(hits[0].text);
   // The port of loading is printed next to the vessel; the place of receipt is not.
   const ship = vessel && page.segments.find((s) => cleanVessel(s.text) === vessel);
   const beside = ship ? hits.filter((s) => Math.abs(s.y - ship.y) < 0.006) : [];
@@ -488,8 +517,12 @@ const isOwnCompany = (name: string) => companyKey(name).startsWith("VUNITLOGISTI
 /** Party names down the left of page 1: shipper, consignee, notify party. */
 function partyNames(page: Page): string[] {
   const names: string[] = [];
-  for (const pattern of [/^CONSIGNEE\b/i, /^NOTIFY PART(Y|IES)\b/i]) {
-    const label = page.segments.find((s) => pattern.test(s.text) && s.x < 0.2);
+  // OCR may read "2.Consignee" as "iconsignee" or "Consignes".
+  const labels = page.ocr
+    ? [/^[IL]?CONSIGNE[ES]/i, /^[IL]?NOTIFY PART/i]
+    : [/^CONSIGNEE\b/i, /^NOTIFY PART(Y|IES)\b/i];
+  for (const pattern of labels) {
+    const label = page.segments.find((s) => pattern.test(s.text.replace(BEFORE_LABEL, "")) && s.x < 0.2);
     const name =
       label &&
       page.segments
@@ -788,7 +821,7 @@ export function parseBl(
   if (!mbl && !hbl) {
     const number = labelledNumber(pages, BL_LABEL) || topRightNumber(first);
     const fromLiner = !!findLiner("", number) || namesCarrier(text);
-    if (number && !fromLiner && /\b(LOGISTICS|FORWARD(ER|ING)|FREIGHT|TRANSITOS?)\b/.test(upper(first.segments.filter((s) => s.x > 0.45 && s.y < 0.3).map((s) => s.text).join("\n")))) {
+    if (number && !fromLiner && isForwarderPage(first)) {
       hbl = number;
     } else {
       mbl = number;

@@ -115,6 +115,16 @@ export type ImportDoRemarkCategory =
   | "payment_done";
 export type ImportPortDirection = "port_in" | "port_out";
 export type ImportCfsReachedStatus = "reached" | "not_reached";
+/** Port & CFS status of one container. */
+export interface ImportContainerTracking {
+  containerNumber: string;
+  portDirection?: ImportPortDirection;
+  portDirectionAudit?: ImportAuditStamp;
+  /** When it left the port, from the port's tracking website. */
+  portOutAt?: Timestamp;
+  cfsReached?: ImportCfsReachedStatus;
+  cfsReachedAudit?: ImportAuditStamp;
+}
 export interface ImportTruckDetail {
   containerNumber?: string;
   /** e.g. "CCTL TO SRICITY TO HYDERABAD"; also filled from WhatsApp messages. */
@@ -126,8 +136,39 @@ export interface ImportTruckDetail {
   importVehicleNo?: string;
   importDriverName?: string;
   importDriverPhone?: string;
+  /** YYYY-MM-DD. A WhatsApp message fills an empty one with the day it was sent. */
+  importPickupDate?: string;
   importScanningEnabled?: boolean;
   importScanningResult?: ImportScanningResult;
+}
+
+/** Booking of one truck; a job has one for each of its trucks. */
+export interface ImportBooking {
+  /** Container and position of the truck, to find the booking again. */
+  containerNumber: string;
+  truckIndex: number;
+  payingCustomer: string;
+  consignee: string;
+  /** YYYY-MM-DD */
+  pickupDate: string;
+  /** Row of the driver master; missing for a driver who is not in it. */
+  driverId?: string;
+  driverName: string;
+  driverPhone: string;
+  vehicleNo: string;
+  /** Set when the vehicle is a supplier's: its driver gets no payment from us. */
+  supplierName?: string;
+  material: string;
+  pickupAddress: string;
+  dropAddress: string;
+  driverAdvance: number;
+  driverNote: string;
+  otherExpenses: ExpenseItem[];
+  customerFreight: number;
+  /** What the supplier bills us; only for a supplier's vehicle. */
+  supplierFreight?: number;
+  createdAudit: ImportAuditStamp;
+  updatedAudit?: ImportAuditStamp;
 }
 
 export interface ImportVehicleChange {
@@ -229,10 +270,11 @@ export interface FreightForward {
   importJobNumber?: string;
   /** Z EZ No: the EZ ref of the Z type BE (the T type BE has its own below). */
   ezRefNumber?: string;
-  /** Z EZ Date, YYYY-MM-DD. Set to the creation day when the Import job is created. */
+  /** @deprecated Older jobs only: EZ dates are no longer entered or shown. */
   ezDate?: string;
-  /** T EZ No and date (YYYY-MM-DD): the EZ ref of the T type BE. */
+  /** T EZ No: the EZ ref of the T type BE. */
   tEzRefNumber?: string;
+  /** @deprecated See ezDate. */
   tEzDate?: string;
   shipmentMode?: ImportShipmentMode;
   loadType?: ImportLoadType;
@@ -257,8 +299,9 @@ export interface FreightForward {
   containers?: FreightContainer[];
   etd?: string;
   eta?: string;
+  /** Vessel with its voyage number: "SNL HAIKOU 2610W". */
   vesselName?: string;
-  /** Voyage number of the vessel, e.g. W048. */
+  /** Only on older jobs; the voyage number is now part of vesselName. */
   voyageNo?: string;
   pol?: string;
   pod?: string;
@@ -365,6 +408,7 @@ export interface FreightForward {
   importBoeChecklistAudit?: ImportAuditStamp;
   /** Set when IGM inward (Z type, own section) is marked. */
   importBoeIgmInwardAudit?: ImportAuditStamp;
+  /** No longer asked for; older jobs may still have files here. */
   importBoeChecklistAttachment?: ImportAttachmentValue;
   /** Other documents uploaded in Z type checklist. */
   importZtypeOtherAttachments?: ImportAttachmentValue;
@@ -396,14 +440,21 @@ export interface FreightForward {
   importScanningEnabled?: boolean;
   importScanningResult?: ImportScanningResult;
   importTruckDetails?: ImportTruckDetail[];
+  /** Per container; importPortDirection and importCfsReached sum it up for the job. */
+  importContainerTracking?: ImportContainerTracking[];
   importPortDirection?: ImportPortDirection;
   importPortDirectionAudit?: ImportAuditStamp;
+  /** Set while the portOutTracking function still has to look up a container. */
+  importPortTrackingSince?: Timestamp;
   importCfsReached?: ImportCfsReachedStatus;
   importCfsReachedAudit?: ImportAuditStamp;
   importTransportCompleted?: boolean;
   /** Truck details came from WhatsApp: completing Z type BE completes Transport too. */
   importTransportByWhatsapp?: boolean;
   importTransportCompleteAudit?: ImportAuditStamp;
+  importBookings?: ImportBooking[];
+  /** Sample job made by bookingTestData.ts, on dev data only. */
+  isBookingTest?: boolean;
   /** T type BE (BOE Out) — captured after Transport completion. */
   importBoeOutInwardOccStatus?: ImportBoeOutInwardOccStatus;
   importBoeOutInwardOccAudit?: ImportAuditStamp;

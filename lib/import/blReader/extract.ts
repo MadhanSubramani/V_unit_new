@@ -1,5 +1,6 @@
 import type { PSM } from "tesseract.js";
 import { buildSegments, type Page, pdfSegments, type Segment } from "@/lib/import/blReader/layout";
+import { eraseLines } from "@/lib/import/blReader/lines";
 
 /** Copied into public/ by next.config.ts. */
 const FILES = "/bl-reader";
@@ -23,10 +24,25 @@ function newCanvas(width: number, height: number) {
   return { canvas, context };
 }
 
-/** Two separate readings of the same picture; parse.ts compares them. */
+function withoutLines(source: HTMLCanvasElement) {
+  const { canvas, context } = newCanvas(source.width, source.height);
+  context.drawImage(source, 0, 0);
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  eraseLines(image.data, canvas.width, canvas.height);
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/**
+ * Two separate readings of the same picture; parse.ts compares them. The second
+ * one is without the form's borders, for values printed on top of a border.
+ */
 async function readPictures(canvases: HTMLCanvasElement[]): Promise<Page[][]> {
   const { PSM } = await import("tesseract.js");
-  return Promise.all([PSM.AUTO, PSM.SPARSE_TEXT].map((mode) => readPicture(canvases, mode)));
+  return Promise.all([
+    readPicture(canvases, PSM.AUTO),
+    readPicture(canvases.map(withoutLines), PSM.SPARSE_TEXT),
+  ]);
 }
 
 async function readPicture(canvases: HTMLCanvasElement[], mode: PSM): Promise<Page[]> {

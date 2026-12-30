@@ -13,7 +13,8 @@
     "db:copy-to-dev": "tsx scripts/copyToDev.ts",
     "db:repair-timestamps": "tsx scripts/repairServerTimestamps.ts",
     "auth:migrate": "tsx scripts/migrateUsers.ts",
-    "import:complete-do": "tsx scripts/bulkCompleteImportDo.ts"
+    "import:complete-do": "tsx scripts/bulkCompleteImportDo.ts",
+    "db:remove-checklist-files": "tsx scripts/removeChecklistAttachments.ts"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.1.18",

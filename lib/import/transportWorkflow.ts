@@ -88,6 +88,7 @@ export function emptyTruckDetail(containerNumber = ""): ImportTruckDetail {
     importVehicleNo: "",
     importDriverName: "",
     importDriverPhone: "",
+    importPickupDate: "",
     importScanningEnabled: false,
     importScanningResult: undefined,
   };

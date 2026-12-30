@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import { FreightForward } from "@/types/freightForward";
-import { formatEzDate, formatHblDisplay } from "@/lib/import/hbl";
+import { formatVesselVoyage } from "@/lib/freightForward/vessel";
+import { formatHblDisplay } from "@/lib/import/hbl";
 import { formatContainersDisplay } from "@/lib/freightForward/containers";
 import { Cfs } from "@/types/cfs";
 import { Sez } from "@/types/sez";
@@ -26,14 +27,11 @@ export function buildImportTableExportRows(
     "Job No": getImportJobNo(item),
     "FF Job No": getLinkedFfJobNo(item),
     "Z EZ No": item.ezRefNumber ?? "",
-    "Z EZ Date": formatEzDate(item),
     "T EZ No": item.tEzRefNumber ?? "",
-    "T EZ Date": item.tEzDate ?? "",
     "BL Type": item.blType ?? "",
     "Trade Terms": item.tradeTerms ?? "",
     Location: resolveImportLocationCode(item, cfsList, sezList),
-    Vessel: item.vesselName ?? "",
-    "Voy No": item.voyageNo ?? "",
+    Vessel: formatVesselVoyage(item),
     ETA: item.eta ?? "",
     Consignee: item.consignmentName ?? "",
     Client: item.clientName ?? "",

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Anchor,
   ArrowLeftRight,
+  CalendarCheck,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -49,6 +50,7 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   Liner: Anchor,
   "Z type BE": FileInput,
   Transport: Truck,
+  Bookings: CalendarCheck,
   "T type BE": FileOutput,
   "In & Out": ArrowLeftRight,
   Accounts: Receipt,

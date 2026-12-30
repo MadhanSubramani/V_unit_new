@@ -1,5 +1,6 @@
 import type {
   AppModuleKey,
+  BookingTabKey,
   ImportModuleKey,
   ImportSessionUser,
   ModuleAccessKey,
@@ -100,6 +101,24 @@ export function canActOnImportModule(
   );
 }
 
+/** Level of a Bookings tab with salaries, or null when the user may not open it. */
+export function getBookingTabLevel(
+  user: ImportSessionUser | null,
+  tab: BookingTabKey
+): ModuleAccessLevel | null {
+  if (isImportAdmin(user)) return "edit";
+  return user?.moduleAccess?.[tab] ?? null;
+}
+
+/** Bookings opens for its module, and for a user who was given only one of the tabs. */
+export function canOpenBookings(user: ImportSessionUser | null) {
+  return (
+    hasImportModuleAccess(user, "bookings") ||
+    getBookingTabLevel(user, "booking_reports") !== null ||
+    getBookingTabLevel(user, "booking_masters") !== null
+  );
+}
+
 export function canManageImportSupportingDocs(
   user: ImportSessionUser | null,
   module?: ImportModuleKey
@@ -112,6 +131,7 @@ export function canManageImportSupportingDocs(
     canActOnImportModule(user, "liner") ||
     canActOnImportModule(user, "ztype") ||
     canActOnImportModule(user, "transport") ||
+    canActOnImportModule(user, "bookings") ||
     canActOnImportModule(user, "ttype") ||
     canActOnImportModule(user, "inout") ||
     canActOnImportModule(user, "accounts")
